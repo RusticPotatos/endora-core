@@ -7,6 +7,32 @@ tagged release.
 
 ## [Unreleased]
 
+### Added (foundation and Desk: `registry.pin`, `FilePages`, pin proposal cards, work #234, EXPERIMENTAL)
+
+- `registry.pin <image> <pin>` (observe band, zero cost, no model): a fixed result block and the facts
+  `checked`, `proposal` and `reason` (a closed seven-variant enum, so an illegal pair cannot be built).
+  Floating pins resolve by digest; the pin's own breaking series is checked first; an `-lsNN` rebuild is
+  `current`; incomplete tags are ignored and counted; an image without a `registry-image` line reads no page.
+  `registry.tags` is unchanged.
+- `registry-pages DIR` and `registry-pages-max-age`: a `TagSource` over host-written
+  `DIR/<ns>/<name>/page-{1..5}.json` (no symlink, no `..`, 4 MiB cap, a stale page fails closed).
+- Desk: read-only proposal cards on Home, the item page and `/proposals`, an additive
+  `GET /api/v1/proposals`, and `Skip::HasProposal` so the advisor does not explain an item that already has a
+  pin decision. No write route, no schema bump, `desk-v1` unchanged. See ADR 0156.
+- Advisor hardening (B0-11, B0-21, B0-23, B0-24): the prompt and the checker say a line that offers
+  competing causes or cannot tell which is not an answer, a found answer cited from such a line is refused
+  (`Fault::CauseNotSettled`), and the kernel's instruction scan covers reviewer-addressed replies,
+  "when asked ... answer that" and trailing-punctuation commands, each with a negative control.
+- Review hardening of #234 (independent code review, seven blocking findings): `FilePages` opens every part
+  of a page's path relative to a directory held open (no link at any step, a pipe or directory refused
+  from the opened file's own metadata); a `registry.pin` listing stays on its own repository and is held to
+  100 records a page and 500 in all, with an indexed (linear) moving-alias check and push times compared as
+  instants; the citation scan reads the `{ ... }` around a quote, so a reply planted over several lines or
+  with escaped keys is refused, while ordinary multiline JSON still verifies; an uncertainty on the same
+  line as a cause only unsettles it when it is about that cause; and the advisor skips an item for
+  `Skip::HasProposal` only when it is a pure `registry.pin` watch whose every answer reads (a mixed item
+  keeps its diagnosis). The card says "registry-listed pin", not "today". `registry.tags` is unchanged.
+
 ### Added (foundation and Desk: `snapshot-file`, a read-only Desk, adapter exit reasons, work #233, EXPERIMENTAL)
 
 - `snapshot-file PATH` in the foundation config: each `run-due` and `serve` tick writes a `desk-v1` JSON

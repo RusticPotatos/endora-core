@@ -25,6 +25,7 @@ pub mod http;
 pub mod model_http;
 pub mod pages;
 pub mod ports;
+pub mod proposal;
 pub mod reader_file;
 pub mod store;
 pub mod view;
