@@ -1,0 +1,20 @@
+sandbox-roster/py-unittest task t-20261214T153000Z-a1b2c3: failed
+model: Qwen4-oQ3e
+submitted: 2026-12-14T15:30:00Z
+finished: 2026-12-14T15:31:10Z
+elapsed: 34120 ms
+guard: ok
+stop: finish
+recheck: failed
+edits: 1
+diff: sha256:77aa6bf21f6f67fa41f478d5067250440ccfef0e9cd45d1a72b2bdecb3b229ca 212 bytes
+tool: sha256:bbd6aba81f294f5d9968f9e5fc22b830375f079c8db1dd31da1ab7281861e4fb
+receipt: sha256:60df80573e95763534417cc2739758d9434ea5245122cdc63962f87a6c5a43c4
+withheld: 0 lines
+shown: out 4 of 4 lines
+out| FAIL: test_escapes (tests.test_roster.Escapes)
+out| AssertionError: "a/b" != "c\d"
+out| <Roster size=3> & <Roster size=4>
+out| FAILED (failures=1)
+[facts] checked=true outcome=failed
+-- read 913 bytes of sandbox-roster/py-unittest/latest.json

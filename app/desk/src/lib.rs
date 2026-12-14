@@ -28,4 +28,5 @@ pub mod ports;
 pub mod proposal;
 pub mod reader_file;
 pub mod store;
+pub mod task_receipt;
 pub mod view;

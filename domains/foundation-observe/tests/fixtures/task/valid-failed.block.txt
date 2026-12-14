@@ -1,0 +1,21 @@
+sandbox-roster/py-unittest task t-20261214T153000Z-a1b2c3: failed
+model: Qwen4-oQ3e
+submitted: 2026-12-14T15:30:00Z
+finished: 2026-12-14T15:31:50Z
+elapsed: 71800 ms
+guard: ok
+stop: max_turns
+recheck: skipped
+edits: 2
+diff: sha256:d3385d9c639065d7151eaf239ed0b1a9207c89b5e14b5aff44f739b982d9e56e 388 bytes
+tool: sha256:bbd6aba81f294f5d9968f9e5fc22b830375f079c8db1dd31da1ab7281861e4fb
+receipt: sha256:c8cbac13aa35d46bdb6b943809226f02aaa96cc1ca42e5055f52c8832ae28964
+withheld: 0 lines
+shown: out 5 of 5 lines
+out| F....
+out| FAIL: test_exact_multiple (test_roster.RosterTest)
+out| AssertionError: 3 != 4
+out| Ran 5 tests in 0.001s
+out| FAILED (failures=1)
+[facts] checked=true outcome=failed
+-- read 909 bytes of sandbox-roster/py-unittest/latest.json

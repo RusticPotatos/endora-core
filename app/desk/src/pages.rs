@@ -11,6 +11,7 @@ use crate::episode::{Episode, EpisodeState, fan_out_line};
 use crate::ports::ReadError;
 use crate::proposal::{self, Card, State};
 use crate::store::Advisory;
+use crate::task_receipt::{self, State as TaskState};
 use crate::view::{EvidenceRow, Item};
 
 /// Longest evidence line shown whole, in characters.
@@ -400,6 +401,7 @@ pub fn home(v: &View) -> String {
         b.push_str(&episode_card(v, e));
     }
     b.push_str(&proposal_sections(v));
+    b.push_str(&task_sections(v));
     b.push_str("<h2>Goals and routines</h2><div class=\"table-wrap\"><table><tr><th>Goal</th><th>Routine</th><th>Every</th><th>Failures</th><th>Status</th></tr>");
     for g in &s.goals {
         let mine: Vec<_> = s.routines.iter().filter(|r| r.goal == g.id).collect();
@@ -616,6 +618,158 @@ pub fn proposals(v: &View) -> String {
     layout("Pin decisions", &b)
 }
 
+/// The Home section for bounded tasks: the latest card per profile, at most eight, quiet, then a
+/// link to every card. Empty when Core wrote no `task.receipt` row.
+fn task_sections(v: &View) -> String {
+    let cards = task_receipt::cards(&v.snapshot);
+    if cards.is_empty() {
+        return String::new();
+    }
+    let mut b = String::from("<h2>Bounded tasks</h2>");
+    for c in cards.iter().take(8) {
+        b.push_str(&task_card_html(c, true));
+    }
+    let unreadable = cards
+        .iter()
+        .filter(|c| c.state == TaskState::Unreadable)
+        .count();
+    let _ = write!(
+        b,
+        "<p class=\"meta\"><a href=\"/tasks\">All tasks ({})</a>{}</p>",
+        cards.len(),
+        if unreadable == 0 {
+            String::new()
+        } else {
+            format!("; {unreadable} could not be read")
+        }
+    );
+    b
+}
+
+/// `/tasks`: every bounded-task card, newest first.
+#[must_use]
+pub fn tasks(v: &View) -> String {
+    let mut b = banners(v, false);
+    let cards = task_receipt::cards(&v.snapshot);
+    if cards.is_empty() {
+        b.push_str("<div class=\"banner\">Core has written no task receipt yet. A watch on <code>task.receipt</code> writes one each time it runs.</div>");
+    }
+    for c in &cards {
+        b.push_str(&task_card_html(c, false));
+    }
+    layout("Bounded tasks", &b)
+}
+
+/// One bounded-task card. Every word outside a quoted excerpt is fixed here; every value is escaped.
+fn task_card_html(c: &task_receipt::Card, quiet: bool) -> String {
+    let class = if quiet { "card quiet" } else { "card" };
+    let title = match (&c.workdir_label, &c.verifier_id) {
+        (Some(l), Some(vf)) => format!("{}/{}", line(l), line(vf)),
+        _ => format!("item #{}", c.item),
+    };
+    let mut s = format!(
+        "<div class=\"{class}\"><h3>{title} <span class=\"chip\">{}</span></h3>",
+        c.state.word()
+    );
+    let stop = c
+        .stop_reason
+        .as_deref()
+        .map_or("", task_receipt::stop_sentence);
+    match c.state {
+        TaskState::CheckFailed => {
+            let _ = write!(
+                s,
+                "<p><strong>This task receipt could not be checked.</strong> Core said: {}</p>",
+                line(c.detail.as_deref().unwrap_or(""))
+            );
+        }
+        TaskState::Unreadable => {
+            let _ = write!(
+                s,
+                "<p><strong>This row could not be read</strong> as a task receipt; it is shown as it was written.</p><pre>{}</pre>",
+                escape(&evidence_text(c.detail.as_deref().unwrap_or("")))
+            );
+        }
+        state => {
+            let verdict = match state {
+                TaskState::Verified => {
+                    "<strong>Verified.</strong> Verified means the named check passed. It does not mean the change is right: read the diff before you use it."
+                }
+                TaskState::Failed => {
+                    "<strong>The check did not pass.</strong> The model's loop ended without a change the named check accepts."
+                }
+                TaskState::GuardStop => {
+                    "<strong>No verdict.</strong> The host's memory guard stopped the run before the check could decide; this says nothing about the task."
+                }
+                _ => {
+                    "<strong>No verdict.</strong> Infrastructure failed before the check could decide; this says nothing about the task."
+                }
+            };
+            let _ = write!(s, "<p>{verdict}</p>");
+            let _ = write!(
+                s,
+                "<p>Run ended: {}. Patch recheck: {}.</p>",
+                line(stop),
+                line(
+                    c.recheck
+                        .as_deref()
+                        .map_or("", task_receipt::recheck_sentence)
+                )
+            );
+            if c.diff_bytes == Some(0) {
+                s.push_str("<p>The model made no change: the check already passed; nothing was changed.</p>");
+            } else if let (Some(bytes), Some(sha)) = (c.diff_bytes, &c.diff_sha256) {
+                let _ = write!(
+                    s,
+                    "<p>Patch: {bytes} bytes, <code>{}</code>; the patch itself stays on the host.</p>",
+                    line(sha)
+                );
+            }
+            if !c.output_lines.is_empty() {
+                let _ = write!(
+                    s,
+                    "<p class=\"meta\">Verifier output, last {} of {} lines{}:</p><pre>{}</pre>",
+                    c.out_shown.unwrap_or(0),
+                    c.out_total.unwrap_or(0),
+                    match c.withheld {
+                        Some(n) if n > 0 =>
+                            format!("; {n} withheld because they read as instructions"),
+                        _ => String::new(),
+                    },
+                    escape(&c.output_lines.join("\n"))
+                );
+            }
+            let _ = write!(
+                s,
+                "<p class=\"meta\">Task {}; model {}; submitted {}; finished {}; {} ms; {} edits; guard {}.<br>Tool <code>{}</code><br>Receipt <code>{}</code></p>",
+                line(c.task_id.as_deref().unwrap_or("")),
+                line(c.model.as_deref().unwrap_or("")),
+                line(c.submitted_at.as_deref().unwrap_or("")),
+                line(c.finished_at.as_deref().unwrap_or("")),
+                c.elapsed_ms.unwrap_or(0),
+                c.edits.unwrap_or(0),
+                if c.guard_ok == Some(true) {
+                    "quiet"
+                } else {
+                    "tripped"
+                },
+                line(c.tool_sha256.as_deref().unwrap_or("")),
+                line(c.receipt_sha256.as_deref().unwrap_or(""))
+            );
+        }
+    }
+    let _ = write!(
+        s,
+        "<p class=\"meta\">{}; <a href=\"/items/{}#evidence-{}\">evidence {}</a>. \
+Computed by the host task runner and read by Core's task.receipt. This page changes nothing; applying a patch is your action.</p></div>",
+        escape(&format_time(c.at_ms)),
+        c.item,
+        c.evidence_id,
+        c.evidence_id
+    );
+    s
+}
+
 /// `/goals`.
 #[must_use]
 pub fn goals(v: &View) -> String {
@@ -796,6 +950,16 @@ pub fn item(v: &View, id: i64) -> Option<String> {
         b.push_str("<h2>Pin decision</h2>");
         for c in &mine {
             b.push_str(&card_html(c, false));
+        }
+    }
+    let tasks: Vec<task_receipt::Card> = task_receipt::cards(&v.snapshot)
+        .into_iter()
+        .filter(|c| c.item == id)
+        .collect();
+    if !tasks.is_empty() {
+        b.push_str("<h2>Bounded task</h2>");
+        for c in &tasks {
+            b.push_str(&task_card_html(c, false));
         }
     }
     b.push_str("<h2>Evidence, verbatim</h2>");

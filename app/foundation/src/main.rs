@@ -65,6 +65,7 @@ use endora_foundation_git::{
 use endora_foundation_observe::pages::{DEFAULT_MAX_AGE_SECS, FilePages};
 use endora_foundation_observe::pin::{MOST_IMAGES, RegistryPin, image_repository};
 use endora_foundation_observe::registry::{ALLOWED_HOSTS, HubSource, RegistryTags, TagSource};
+use endora_foundation_observe::task::{MOST_PROFILES, TaskReceipt};
 use endora_kernel::{AppError, Clock, RepositoryError, Reversibility, Tier};
 
 use actions::{Action, Actions};
@@ -108,6 +109,14 @@ struct Settings {
     /// `registry-pages-max-age <seconds>`: how old a page may be (default 172800, 48 hours); an
     /// older one fails the call closed.
     registry_pages_max_age: Option<u64>,
+    /// `task-receipts <dir>`: the directory a host task runner writes `<label>/<verifier>/latest.json`
+    /// receipts under; read by `task.receipt` (observe band, `Beneath`, no network).
+    task_receipts: Option<PathBuf>,
+    /// `task-receipts-max-age <seconds>`: an optional bound on how old `latest.json` may be (default:
+    /// none, a receipt is a past event). An older one fails the call closed.
+    task_receipts_max_age: Option<u64>,
+    /// `task-profile <label> <verifier>` (repeatable, at most 16): the profiles `task.receipt` may read.
+    task_profiles: Vec<(String, String)>,
     git: Option<GitConfig>,
     /// `claude-code <binary> <model> <max-micro-usd> <max-turns> [max-seconds]` (amounts in micro-USD: 1 USD = 1,000,000): the real executor for `git.change`.
     claude: Option<(ClaudeCode, ClaudeLimits, Option<Duration>)>,
@@ -135,7 +144,9 @@ struct Settings {
 /// `action <name> reversible <command...>` (a repair; any other declaration is refused),
 /// `registry-host <host>` (the read-only `registry.tags` call; an allow-listed host only),
 /// `registry-image <name>` (an image `registry.pin` may read; repeatable), `registry-pages <dir>`
-/// and `registry-pages-max-age <seconds>` (host-written tag pages for `registry.pin`) and
+/// and `registry-pages-max-age <seconds>` (host-written tag pages for `registry.pin`),
+/// `task-receipts <dir>`, `task-receipts-max-age <seconds>` and `task-profile <label> <verifier>`
+/// (host-written bounded-task receipts for `task.receipt`) and
 /// `git <scratch-root> <template> -- <agent command line...>`. `#` starts a comment.
 fn read_config(path: &Path) -> Result<Settings, String> {
     let text =
@@ -203,6 +214,34 @@ fn read_config(path: &Path) -> Result<Settings, String> {
                     .map_err(|_| at("registry-pages-max-age must be seconds"))?;
                 s.registry_pages_max_age = Some(secs);
             }
+            Some("task-receipts") if t.len() == 2 => {
+                if s.task_receipts.is_some() {
+                    return Err(at("task-receipts is given twice"));
+                }
+                s.task_receipts = Some(t[1].into());
+            }
+            Some("task-receipts-max-age") if t.len() == 2 => {
+                if s.task_receipts_max_age.is_some() {
+                    return Err(at("task-receipts-max-age is given twice"));
+                }
+                let secs = t[1]
+                    .parse()
+                    .map_err(|_| at("task-receipts-max-age must be seconds"))?;
+                s.task_receipts_max_age = Some(secs);
+            }
+            Some("task-profile") if t.len() == 3 => {
+                if s.task_profiles.len() >= MOST_PROFILES {
+                    return Err(at(&format!("at most {MOST_PROFILES} task-profile lines")));
+                }
+                let pair = (t[1].to_owned(), t[2].to_owned());
+                if s.task_profiles.contains(&pair) {
+                    return Err(at(&format!(
+                        "task-profile {} {} is given twice",
+                        t[1], t[2]
+                    )));
+                }
+                s.task_profiles.push(pair);
+            }
             Some("adapter") => s
                 .adapters
                 .push(adapters::parse_line(&t).map_err(|m| at(&m))?),
@@ -268,7 +307,25 @@ fn read_config(path: &Path) -> Result<Settings, String> {
     // The pages source is checked once, here, so a bad directory or bound refuses the config
     // before any database is opened (it is made again when the capability is registered).
     registry_pages_source(&s)?;
+    task_receipt_capability(&s)?;
     Ok(s)
+}
+
+/// The `task.receipt` capability when `task-receipts` is configured. Checked once when the config
+/// loads, so a bad directory, bound or profile refuses the config before any database is opened
+/// (and made again when the capability is registered).
+fn task_receipt_capability(s: &Settings) -> Result<Option<TaskReceipt>, String> {
+    let Some(dir) = &s.task_receipts else {
+        if s.task_receipts_max_age.is_some() || !s.task_profiles.is_empty() {
+            return Err(
+                "config: task-receipts-max-age and task-profile need a task-receipts line".into(),
+            );
+        }
+        return Ok(None);
+    };
+    TaskReceipt::new(dir, &s.task_profiles, s.task_receipts_max_age)
+        .map(Some)
+        .map_err(|m| format!("config: {m}"))
 }
 
 /// The tag source for `registry.pin`: the host-written pages when `registry-pages` is configured,
@@ -2019,6 +2076,10 @@ fn run() -> Out {
             RegistryPin::new(host, source, &settings.registry_images).map_err(Fail::Error)?,
         ))
         .map_err(err)?;
+    }
+    // `task.receipt` reads the receipts a host task runner wrote; Core makes no task happen.
+    if let Some(cap) = task_receipt_capability(&settings).map_err(Fail::Error)? {
+        core.register(Arc::new(cap)).map_err(err)?;
     }
     if let Some(mut cfg) = settings.git.clone() {
         if a.words.first().map(String::as_str) == Some("git-task") {

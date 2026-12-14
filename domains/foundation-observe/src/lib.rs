@@ -11,6 +11,7 @@ pub mod pages;
 pub mod pin;
 pub mod registry;
 pub mod scrub;
+pub mod task;
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};

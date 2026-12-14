@@ -1,0 +1,27 @@
+{
+  "diff_bytes": 388,
+  "diff_sha256": "sha256:d3385d9c639065d7151eaf239ed0b1a9207c89b5e14b5aff44f739b982d9e56e",
+  "edits": 2,
+  "elapsed_ms": 71800,
+  "exit_code": 1,
+  "finished_at": "2026-12-14T15:31:50Z",
+  "mac_guard_ok": true,
+  "model": "Qwen4-oQ3e",
+  "offload_sha256": "sha256:bbd6aba81f294f5d9968f9e5fc22b830375f079c8db1dd31da1ab7281861e4fb",
+  "patch_recheck": "skipped",
+  "receipt_sha256": "sha256:c8cbac13aa35d46bdb6b943809226f02aaa96cc1ca42e5055f52c8832ae28964",
+  "schema": "task-receipt-v1",
+  "status": "failed",
+  "stop_reason": "max_turns",
+  "submitted_at": "2026-12-14T15:30:00Z",
+  "task_id": "t-20261214T153000Z-a1b2c3",
+  "verifier_id": "py-unittest",
+  "verifier_output_excerpt": [
+    "F....",
+    "FAIL: test_exact_multiple (test_roster.RosterTest)",
+    "AssertionError: 3 != 4",
+    "Ran 5 tests in 0.001s",
+    "FAILED (failures=1)"
+  ],
+  "workdir_label": "sandbox-roster"
+}

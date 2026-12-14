@@ -7,6 +7,7 @@ use crate::config::AdvisorMode;
 use crate::episode::{Episode, episodes};
 use crate::ports::{Clock, ReadError, SnapshotReader};
 use crate::store::{Advisory, DeskStore};
+use crate::task_receipt;
 use crate::view::Snapshot;
 
 /// How advisories are shown, who may read, and when data is stale.
@@ -142,11 +143,22 @@ impl View {
             .or_else(|| mine().next())
     }
 
+    /// Whether an item holds a `task.receipt` row: its advisories stay in shadow whatever the mode
+    /// (work #235, Q9) until the advisor has been calibrated on receipt-shaped evidence.
+    fn has_task_rows(&self, item: i64) -> bool {
+        self.snapshot
+            .evidence
+            .get(&item)
+            .is_some_and(|rows| task_receipt::has_task_row(rows))
+    }
+
     /// Whether an advisory is shown as the advisory panel: visible mode and an arm named
     /// validated. Anything else stays collapsed as an unvalidated (shadow) advisory.
     #[must_use]
     pub fn is_cleared(&self, a: &Advisory) -> bool {
-        self.mode == AdvisorMode::Visible && self.validated.contains(&a.model)
+        self.mode == AdvisorMode::Visible
+            && self.validated.contains(&a.model)
+            && !self.has_task_rows(a.item)
     }
 }
 
