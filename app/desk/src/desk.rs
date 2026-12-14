@@ -146,34 +146,63 @@ impl View {
     /// Whether the advisory's source evidence is positively known to hold no `task.receipt` row.
     /// It fails closed (work #235, Q9, Sol review B1): a task advisory stays in shadow whatever the
     /// mode until the advisor has been calibrated on receipt-shaped evidence, and the snapshot is
-    /// bounded and trims silently (items, rows per item, rows in all), so "no task row to be seen"
-    /// is not "no task row". Clearance needs all of:
+    /// bounded (items, rows per item, rows in all), so "no task row to be seen" is not enough on
+    /// its own. Clearance needs all of:
     ///
-    /// - the advisory's own item has evidence in the snapshot, with at least one non-empty probe row
-    ///   (not Core's own `core.*` control rows), none of them a `task.receipt` row;
-    /// - the same for the newest failed item of every episode the advisory is shown for (its own
-    ///   episode and its fan-out), so an advisory reused for a later failed item of a task-bearing
-    ///   episode is never cleared; and
-    /// - no item of the routines concerned holds a `task.receipt` row.
+    /// - the advisory's stored signature still matches its source item's retained evidence (so
+    ///   stripping a task row after an advisory was saved never clears it in `/api/v1/diagnoses`);
+    /// - the advisory's own item, the newest failed item of every episode it is shown for (its own
+    ///   episode and its fan-out), and the routines concerned are present in the snapshot, each
+    ///   resolves to a goal whose immutable `scope` names no `task.*` call, and each source item
+    ///   has at least one non-empty probe row (not Core's own `core.*` control rows) and no
+    ///   `task.receipt` row; and
+    /// - no item of the goals or routines concerned holds a `task.receipt` row.
     ///
-    /// An episode that lists no failed item, or an item with no evidence, never clears.
+    /// An episode that lists no failed item, a missing item, routine or goal, a mismatched
+    /// signature, or empty evidence never clears.
     fn source_is_task_free(&self, a: &Advisory) -> bool {
         let snap = &self.snapshot;
-        let known_clean = |item: i64| {
-            snap.evidence.get(&item).is_some_and(|rows| {
+        let goal_is_task_free = |goal_id: i64| {
+            snap.goals
+                .iter()
+                .find(|g| g.id == goal_id)
+                .is_some_and(|g| {
+                    !g.scope
+                        .iter()
+                        .any(|c| c == task_receipt::CALL || c.starts_with("task."))
+                })
+        };
+        let known_clean = |item_id: i64| {
+            let Some(item) = snap.items.iter().find(|i| i.id == item_id) else {
+                return false;
+            };
+            if !goal_is_task_free(item.goal) {
+                return false;
+            }
+            snap.evidence.get(&item_id).is_some_and(|rows| {
                 !task_receipt::has_task_row(rows)
                     && rows
                         .iter()
                         .any(|r| !r.call.starts_with("core.") && !r.output.trim().is_empty())
             })
         };
+        let source_sig_matches = snap
+            .evidence
+            .get(&a.item)
+            .and_then(|rows| crate::episode::signature(rows))
+            .is_some_and(|sig| sig == a.signature);
+        if !source_sig_matches {
+            return false;
+        }
         let mut sources = vec![a.item];
-        let mut routines: Vec<i64> = snap
-            .items
-            .iter()
-            .filter(|i| i.id == a.item)
-            .filter_map(|i| i.routine)
-            .collect();
+        let mut routines: Vec<i64> = Vec::new();
+        let mut goals: Vec<i64> = Vec::new();
+        if let Some(item) = snap.items.iter().find(|i| i.id == a.item) {
+            goals.push(item.goal);
+            if let Some(r) = item.routine {
+                routines.push(r);
+            }
+        }
         for e in self
             .episodes
             .iter()
@@ -184,12 +213,21 @@ impl View {
             };
             sources.push(item);
             routines.push(e.routine);
+            let Some(routine) = snap.routines.iter().find(|r| r.id == e.routine) else {
+                return false;
+            };
+            goals.push(routine.goal);
+        }
+        if !goals.iter().all(|&g| goal_is_task_free(g)) {
+            return false;
         }
         sources.iter().all(|&i| known_clean(i))
             && !snap
                 .items
                 .iter()
-                .filter(|i| i.routine.is_some_and(|r| routines.contains(&r)))
+                .filter(|i| {
+                    goals.contains(&i.goal) || i.routine.is_some_and(|r| routines.contains(&r))
+                })
                 .any(|i| {
                     snap.evidence
                         .get(&i.id)

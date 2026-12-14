@@ -52,9 +52,11 @@ becoming a verdict, an instruction or a claim of success.
    an item only when it holds no other call and every receipt answer is `unavailable` or `guard_stop`.
    An unreadable task row is not given to the model as evidence. An advisory on an item that holds a
    `task.receipt` row is shown as shadow whatever the Desk's mode, until the advisor has been
-   calibrated on receipt-shaped rows. Clearance fails closed: the snapshot is bounded and trims
-   silently, so an advisory whose source evidence is missing, empty, or sits on a task-bearing episode
-   or routine is shadow too.
+   calibrated on receipt-shaped rows. Clearance fails closed: Core snapshot trimming retains the
+   newest dropped `task.*` row on an item so provenance is not silently trimmed away, and the Desk
+   requires the advisory's signature to still match its source item's retained evidence, every
+   involved goal's immutable `scope` to name no `task.*` call, and every involved source item,
+   routine and goal to hold complete non-empty non-task evidence.
 8. **No action.** Nothing applies a patch, opens a change or pushes. The owner acts.
 
 ## Consequences

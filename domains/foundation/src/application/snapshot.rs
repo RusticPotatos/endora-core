@@ -118,11 +118,10 @@ pub fn snapshot_json(store: &Store, now_ms: i64, limits: SnapshotLimits) -> Res<
         if budget == 0 {
             break;
         }
-        let mut rows = store.evidence_for(id)?;
-        let keep = rows
-            .len()
-            .saturating_sub(limits.evidence_rows_per_item.min(budget));
-        let rows = rows.split_off(keep);
+        let rows = trim_evidence(
+            store.evidence_for(id)?,
+            limits.evidence_rows_per_item.min(budget),
+        );
         budget -= rows.len();
         evidence.insert(
             id.0.to_string(),
@@ -250,6 +249,35 @@ fn evidence_row(e: &Evidence, limits: SnapshotLimits) -> Value {
         "cost_micros": e.cost_micros,
         "profile": e.profile.as_deref().map(scrub_secrets),
     })
+}
+
+/// Keep at most `max_rows` newest evidence rows for one item. If trimming would drop every
+/// `task.*` row on that item, retain the newest dropped `task.*` row in slot 0 (chronological
+/// order) so the Desk's task cards and shadow-mode provenance check never lose sight of it
+/// (work #235, B1).
+fn trim_evidence(mut rows: Vec<Evidence>, max_rows: usize) -> Vec<Evidence> {
+    if rows.len() <= max_rows {
+        return rows;
+    }
+    if max_rows == 0 {
+        return Vec::new();
+    }
+    let keep = rows.len() - max_rows;
+    let kept_has_task = rows[keep..].iter().any(|e| e.call.starts_with("task."));
+    let dropped_task = if kept_has_task {
+        None
+    } else {
+        rows[..keep]
+            .iter()
+            .rev()
+            .find(|e| e.call.starts_with("task."))
+            .cloned()
+    };
+    let mut kept = rows.split_off(keep);
+    if let Some(task_row) = dropped_task {
+        kept[0] = task_row;
+    }
+    kept
 }
 
 /// At most `max` characters of `text`, with a marker saying that it was cut. The marker holds

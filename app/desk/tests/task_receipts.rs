@@ -774,7 +774,13 @@ fn advice_sources_skips_only_unreadable_task_rows() {
 fn a_task_advisory_stays_shadow_even_when_the_advisor_is_visible_and_the_arm_validated() {
     let (snap, task_item) = snap_with(&[("task.receipt", "result", &failed())]);
     let plain_item = snap.items.iter().map(|i| i.id).max().unwrap() + 1;
+    let plain_goal_id = snap.goals.iter().map(|g| g.id).max().unwrap() + 1;
     let mut snap = snap;
+    let mut plain_goal = snap.goals[0].clone();
+    plain_goal.id = plain_goal_id;
+    plain_goal.title = "plain watch".into();
+    plain_goal.scope = vec!["probe.run".into()];
+    snap.goals.push(plain_goal);
     add_item(
         &mut snap,
         plain_item,
@@ -782,6 +788,13 @@ fn a_task_advisory_stays_shadow_even_when_the_advisor_is_visible_and_the_arm_val
         5_000_000,
         &[("probe.run", "result", "disk full")],
     );
+    snap.items
+        .iter_mut()
+        .find(|i| i.id == plain_item)
+        .unwrap()
+        .goal = plain_goal_id;
+    let task_sig = endora_desk::episode::signature(&snap.evidence[&task_item]).unwrap();
+    let plain_sig = endora_desk::episode::signature(&snap.evidence[&plain_item]).unwrap();
     let mut cfg = settings();
     cfg.mode = AdvisorMode::Visible;
     cfg.validated = vec!["mac-35b".into()];
@@ -802,8 +815,8 @@ fn a_task_advisory_stays_shadow_even_when_the_advisor_is_visible_and_the_arm_val
         completion_tokens: 1,
         at_ms: 1_000,
     };
-    desk.store().insert(&make(task_item, "aaa")).unwrap();
-    desk.store().insert(&make(plain_item, "bbb")).unwrap();
+    desk.store().insert(&make(task_item, &task_sig)).unwrap();
+    desk.store().insert(&make(plain_item, &plain_sig)).unwrap();
     let v: serde_json::Value =
         serde_json::from_slice(&route(&desk, "/api/v1/diagnoses").body).unwrap();
     let by_item = |item: i64| {
@@ -1402,6 +1415,44 @@ fn a_mixed_task_and_probe_item_is_shadow_present_or_evicted() {
     let mut gone = snap;
     gone.evidence.remove(&item);
     assert_eq!(cleared_in(gone, &a, item), (false, false, false));
+}
+
+#[test]
+fn a_partially_trimmed_mixed_item_never_clears_an_existing_task_advisory() {
+    let (snap, item) = snap_with(&[("task.receipt", "result", &failed())]);
+    let a = advisory_on(&snap, item);
+    assert_eq!(cleared_in(snap.clone(), &a, item), (false, false, false));
+    // Drop only the task rows while retaining the probe rows (exact partial-trim loss).
+    let mut trimmed = snap;
+    trimmed
+        .evidence
+        .get_mut(&item)
+        .unwrap()
+        .retain(|r| r.call != "task.receipt");
+    assert_eq!(
+        cleared_in(trimmed, &a, item),
+        (false, false, false),
+        "existing task advisory must stay shadow in HTML, diagnoses JSON and episodes JSON"
+    );
+}
+
+#[test]
+fn a_task_scoped_goal_never_clears_even_if_all_task_rows_are_absent() {
+    let (mut snap, item) = snap_with(&[]);
+    let goal_id = snap.items.iter().find(|i| i.id == item).unwrap().goal;
+    snap.goals
+        .iter_mut()
+        .find(|g| g.id == goal_id)
+        .unwrap()
+        .scope
+        .push("task.receipt".into());
+    // Advisory created against the probe-only retained rows of a task-scoped goal.
+    let a = advisory_on(&snap, item);
+    assert_eq!(
+        cleared_in(snap, &a, item),
+        (false, false, false),
+        "goal.scope naming task.receipt must force shadow even with zero retained task rows"
+    );
 }
 
 // ---- B3: the "already passed" sentence belongs to a verified zero-diff card alone -------------
