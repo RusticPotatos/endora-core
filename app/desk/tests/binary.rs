@@ -6,7 +6,7 @@ use common::world;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStderr, ChildStdout, Command, Stdio};
 
 fn dir(name: &str) -> PathBuf {
     let d = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
@@ -16,16 +16,22 @@ fn dir(name: &str) -> PathBuf {
     d
 }
 
-struct Running(Child);
+/// The child plus its stdout and stderr pipes. The read ends stay open for the child's whole life:
+/// closing stdout early makes the child's next `println!` hit a broken pipe and panic.
+struct Running {
+    child: Child,
+    _stdout: BufReader<ChildStdout>,
+    _stderr: ChildStderr,
+}
 impl Drop for Running {
     fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
 
 fn start(cfg: &std::path::Path, extra: &[&str]) -> (Running, String) {
-    let mut c = Command::new(env!("CARGO_BIN_EXE_endora-desk"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_endora-desk"))
         .arg("--config")
         .arg(cfg)
         .args(extra)
@@ -33,12 +39,22 @@ fn start(cfg: &std::path::Path, extra: &[&str]) -> (Running, String) {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let stderr = child.stderr.take().unwrap();
     let mut first = String::new();
-    BufReader::new(c.stdout.take().unwrap())
-        .read_line(&mut first)
-        .unwrap();
+    stdout.read_line(&mut first).unwrap();
+    // Startup prints a second line (`advisor: ...`) before it serves; wait for it so startup
+    // output is complete before any connection is made.
+    let mut second = String::new();
+    stdout.read_line(&mut second).unwrap();
+    assert!(second.starts_with("advisor:"), "{second}");
     let addr = first.split_whitespace().nth(3).unwrap_or("").to_owned();
-    (Running(c), addr)
+    let run = Running {
+        child,
+        _stdout: stdout,
+        _stderr: stderr,
+    };
+    (run, addr)
 }
 
 fn get(addr: &str, method: &str, path: &str) -> String {
