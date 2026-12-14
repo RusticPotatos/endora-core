@@ -1,0 +1,32 @@
+[package]
+name = "endora-desk"
+description = "Endora Desk: a strictly read-only window on Core's desk-v1 snapshot, with an external advisory failure investigator"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lib]
+name = "endora_desk"
+path = "src/lib.rs"
+
+[[bin]]
+name = "endora-desk"
+path = "src/main.rs"
+
+# No new third-party crate: every dependency below is already in the lock file through Core
+# (`tests/boundaries.rs` fails the build if this list grows).
+[dependencies]
+# `domain::diagnosis` (the verbatim-quote and #162 checks, unchanged) and `application::advise`.
+endora-foundation = { path = "../../domains/foundation" }
+endora-kernel = { path = "../../shared/kernel" }
+serde_json = "1"
+# The Desk's own `desk.db`, the same bundled SQLite Core uses.
+rusqlite = { version = "0.40", features = ["bundled"] }
+# The failure signature (a hash of the evidence text).
+sha2 = "0.10"
+
+[lints]
+workspace = true

@@ -6,10 +6,12 @@ mod holders;
 mod legacy_evidence;
 mod notice_file;
 mod random;
+mod snapshot_file;
 mod store;
 
 pub use chain::{Broken, ChainReport, GENESIS};
 pub use clock::{ManualClock, SystemClock};
 pub use notice_file::FileSink;
 pub use random::os_random;
+pub use snapshot_file::write_snapshot_file;
 pub use store::{ItemCriterion, SCHEMA_VERSION, Store, hex};

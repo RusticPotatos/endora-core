@@ -1,0 +1,263 @@
+//! The `desk-v1` snapshot: one bounded, read-only JSON document of what Core holds, for a viewer
+//! in another process (work #233). It is built from the store's own reads, so it has no schema
+//! of its own to migrate and no write path. It never reads the owner's credential, the owner
+//! token file, a capability secret, or a stored hash of either: the list of fields below is the
+//! whole of it. Every free-text field it exports (goal, criterion, routine, item and notice
+//! titles, reasons, evidence output and its confinement profile, diagnosis answers and faults) goes through
+//! [`endora_kernel::secrets::scrub_secrets`] first, and evidence and answers through a length cap
+//! too. That scrubber recognizes credentials by shape and by the name they are given
+//! (`DB_PASSWORD=...`, `Bearer ...`, a private key block); it cannot recognize an arbitrary
+//! secret written as plain prose, so the guarantee is "known shapes are removed", not "no secret
+//! can ever appear". Protocol ids, timestamps and enum names pass through unchanged.
+
+use serde_json::{Map, Value, json};
+
+use endora_kernel::AppError;
+use endora_kernel::secrets::scrub_secrets;
+
+use crate::domain::{Evidence, GoalId, ItemId, ItemState, Notice, Routine, WorkItem};
+use crate::infrastructure::{SCHEMA_VERSION, Store};
+
+type Res<T> = Result<T, AppError>;
+
+/// The name and version of the document's shape. Additive changes only inside `desk-v1`.
+pub const SNAPSHOT_SCHEMA: &str = "desk-v1";
+
+/// How much the snapshot holds. Older history stays reachable through the command line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SnapshotLimits {
+    /// Most items listed per goal (the newest).
+    pub items_per_goal: usize,
+    /// Items per goal (the newest) whose evidence is always included, besides every listed item
+    /// that failed, is blocked or is running.
+    pub evidence_for_newest: usize,
+    /// Most evidence rows kept for one item (the newest of its rows).
+    pub evidence_rows_per_item: usize,
+    /// Most evidence rows in the whole document.
+    pub evidence_rows_total: usize,
+    /// Most characters of one row's text.
+    pub evidence_chars_per_row: usize,
+    /// Most notices listed (the newest).
+    pub notices: usize,
+    /// Most Core-side diagnoses listed (the newest).
+    pub diagnoses: usize,
+}
+
+impl Default for SnapshotLimits {
+    fn default() -> Self {
+        Self {
+            items_per_goal: 20,
+            evidence_for_newest: 5,
+            evidence_rows_per_item: 60,
+            evidence_rows_total: 600,
+            evidence_chars_per_row: 2_000,
+            notices: 200,
+            diagnoses: 50,
+        }
+    }
+}
+
+/// The snapshot of `store` at `now_ms`, as compact JSON text.
+///
+/// # Errors
+/// [`AppError::Repository`] when the store cannot be read.
+pub fn snapshot_json(store: &Store, now_ms: i64, limits: SnapshotLimits) -> Res<String> {
+    let goals = store.goals()?;
+    let routines = store.routines()?;
+    let items = store.items()?;
+    let mut goal_rows = Vec::new();
+    let mut listed: Vec<&WorkItem> = Vec::new();
+    let mut evidence_for: Vec<ItemId> = Vec::new();
+    for g in &goals {
+        let mine: Vec<&WorkItem> = items.iter().filter(|i| i.goal == g.id).collect();
+        let count = |s: ItemState| mine.iter().filter(|i| i.state == s).count();
+        let keep = mine.len().saturating_sub(limits.items_per_goal);
+        let newest = &mine[keep..];
+        for (n, i) in newest.iter().rev().enumerate() {
+            let wants = n < limits.evidence_for_newest
+                || matches!(
+                    i.state,
+                    ItemState::Failed | ItemState::Blocked | ItemState::Running
+                );
+            if wants {
+                evidence_for.push(i.id);
+            }
+        }
+        listed.extend(newest.iter().copied());
+        goal_rows.push(json!({
+            "id": g.id.0,
+            "title": scrub_secrets(&g.title),
+            "why": scrub_secrets(&g.why),
+            "criteria": g.criteria.iter().map(|c| json!({
+                "text": scrub_secrets(&c.text),
+                "has_check": c.check.is_some(),
+            })).collect::<Vec<_>>(),
+            "scope": g.scope.iter().map(|c| scrub_secrets(c)).collect::<Vec<_>>(),
+            "tier": g.tier.said(),
+            "spend_cap_micros": g.spend_cap_micros,
+            "acceptance": g.acceptance.name(),
+            "stopped": store.control(&goal_stop_key(g.id))? != 0,
+            "items_total": mine.len(),
+            "items_by_state": {
+                "open": count(ItemState::Open),
+                "running": count(ItemState::Running),
+                "blocked": count(ItemState::Blocked),
+                "failed": count(ItemState::Failed),
+                "done": count(ItemState::Done),
+            },
+        }));
+    }
+    // Newest first, so a total cap keeps the newest evidence.
+    listed.sort_by_key(|i| std::cmp::Reverse(i.id.0));
+    evidence_for.sort_by_key(|i| std::cmp::Reverse(i.0));
+    evidence_for.dedup();
+
+    let mut evidence = Map::new();
+    let mut budget = limits.evidence_rows_total;
+    for id in evidence_for {
+        if budget == 0 {
+            break;
+        }
+        let mut rows = store.evidence_for(id)?;
+        let keep = rows
+            .len()
+            .saturating_sub(limits.evidence_rows_per_item.min(budget));
+        let rows = rows.split_off(keep);
+        budget -= rows.len();
+        evidence.insert(
+            id.0.to_string(),
+            Value::Array(rows.iter().map(|e| evidence_row(e, limits)).collect()),
+        );
+    }
+
+    let mut needs_owner = Vec::new();
+    for i in items.iter().filter(|i| i.state == ItemState::Running) {
+        let c = store.criteria(i.id)?;
+        let met = c.iter().filter(|k| k.met_by.is_some()).count();
+        needs_owner.push(json!({
+            "kind": if met == c.len() { "accept" } else { "confirm" },
+            "item": i.id.0,
+            "goal": i.goal.0,
+            "title": scrub_secrets(&i.title),
+            "criteria_met": met,
+            "criteria_total": c.len(),
+        }));
+    }
+    for g in goal_rows.iter().filter(|g| g["stopped"] == true) {
+        needs_owner.push(json!({ "kind": "resume-goal", "goal": g["id"] }));
+    }
+
+    let notices = store.notices(true)?;
+    let skip = notices.len().saturating_sub(limits.notices);
+    let diagnoses = store.diagnoses()?;
+    let skip_d = diagnoses.len().saturating_sub(limits.diagnoses);
+
+    let doc = json!({
+        "schema": SNAPSHOT_SCHEMA,
+        "generated_at_ms": now_ms,
+        "core": {
+            "version": env!("CARGO_PKG_VERSION"),
+            "store_schema": SCHEMA_VERSION,
+        },
+        "stop_switch": store.control("stop")? != 0,
+        "goals": goal_rows,
+        "routines": routines.iter().map(routine_row).collect::<Vec<_>>(),
+        "items": listed.iter().map(|i| item_row(i)).collect::<Vec<_>>(),
+        "evidence": evidence,
+        "needs_owner": needs_owner,
+        "notices": notices[skip..].iter().map(notice_row).collect::<Vec<_>>(),
+        "diagnoses": diagnoses[skip_d..].iter().map(|d| json!({
+            "item": d.item.0,
+            "outcome": d.outcome.name(),
+            "answer": d.answer.as_deref().map(|a| clip(&scrub_secrets(a), limits.evidence_chars_per_row)),
+            "faults": d.faults.iter().map(|f| scrub_secrets(f)).collect::<Vec<_>>(),
+            "at_ms": d.at_ms,
+        })).collect::<Vec<_>>(),
+    });
+    Ok(doc.to_string())
+}
+
+fn goal_stop_key(goal: GoalId) -> String {
+    format!("goal_stop_{}", goal.0)
+}
+
+fn routine_row(r: &Routine) -> Value {
+    let status = if r.retired {
+        "retired"
+    } else if r.paused && r.consecutive_failures >= r.max_failures {
+        "paused_failures"
+    } else if r.paused {
+        "paused_owner"
+    } else {
+        "running"
+    };
+    json!({
+        "id": r.id.0,
+        "goal": r.goal.0,
+        "title": scrub_secrets(&r.title),
+        "every_ms": r.every_ms,
+        "next_due_ms": r.next_due_ms,
+        "auto_accept": r.auto_accept,
+        "max_failures": r.max_failures,
+        "consecutive_failures": r.consecutive_failures,
+        "paused": r.paused,
+        "retired": r.retired,
+        "status": status,
+    })
+}
+
+fn item_row(i: &WorkItem) -> Value {
+    json!({
+        "id": i.id.0,
+        "goal": i.goal.0,
+        "routine": i.routine.map(|r| r.0),
+        "title": scrub_secrets(&i.title),
+        "state": i.state.name(),
+        "attempts": i.attempts,
+        "due_ms": i.due_ms,
+        "missed": i.missed,
+        "reason": i.reason.as_deref().map(scrub_secrets),
+        "accepted_by": i.accepted_by.as_deref().map(scrub_secrets),
+    })
+}
+
+fn notice_row(n: &Notice) -> Value {
+    json!({
+        "id": n.id,
+        "key": n.key,
+        "routine": n.routine.0,
+        "routine_title": scrub_secrets(&n.routine_title),
+        "state": n.state.name(),
+        "at_ms": n.at_ms,
+        "delivered_ms": n.delivered_ms,
+        "acked_ms": n.acked_ms,
+    })
+}
+
+fn evidence_row(e: &Evidence, limits: SnapshotLimits) -> Value {
+    json!({
+        "id": e.id,
+        "item": e.item.map(|i| i.0),
+        "call": scrub_secrets(&e.call),
+        "actor": scrub_secrets(&e.actor),
+        "actor_kind": e.actor_kind.name(),
+        "band": e.band.name(),
+        "allowed": e.allowed,
+        "kind": e.kind.name(),
+        "intent_id": e.intent_id,
+        "output": clip(&scrub_secrets(&e.output), limits.evidence_chars_per_row),
+        "at_ms": e.at_ms,
+        "cost_micros": e.cost_micros,
+        "profile": e.profile.as_deref().map(scrub_secrets),
+    })
+}
+
+/// At most `max` characters of `text`, with a marker saying how much was cut.
+fn clip(text: &str, max: usize) -> String {
+    let n = text.chars().count();
+    if n <= max {
+        return text.to_owned();
+    }
+    let kept: String = text.chars().take(max).collect();
+    format!("{kept}\n[truncated: kept {max} of {n} characters]")
+}

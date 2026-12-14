@@ -344,6 +344,7 @@ of an existing record and take the next number.
 | [0152](0152-owner-notices-an-outbox-and-a-local-sink.md) | Owner notices: an outbox and a local sink. A watch failing for the grace is said once, its recovery once; no network sink | - |
 | [0153](0153-advisory-diagnosis-of-a-failed-watch.md) | Advisory diagnosis of a failed watch: a local model proposes with quotes, code verifies them and a fail-closed entailment check refuses the unsupported; advice only, never an input to `decide`; the live endpoint is off | - |
 | [0154](0154-pinned-parser-adapters-the-one-exception-to-text-is-never-a-fact.md) | Pinned parser adapters: the one exception to "text a command printed is never a fact"; an owner-classified, hash-pinned, confined, observe-band-only parser turns a command's text into declared facts, its own words never enter the record; practice run only, not enabled live | - |
+| [0155](0155-the-desk-a-read-only-window-on-core.md) | The Desk: a read-only window on Core; Core writes a `desk-v1` snapshot file, a separate loopback-only GET/HEAD binary reads it, and a shadow advisor outside Core reuses the diagnosis checks; adds the adapter exit-code reasons | - |
 
 The forty-nine decisions these consolidate are in [archive/](archive/) — kept in full,
 because the reasoning that produced a rule is the reason it survives an argument later.

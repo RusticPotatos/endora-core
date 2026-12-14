@@ -1,0 +1,659 @@
+//! The pages: server-rendered HTML, one inline stylesheet, no script, no external asset. Every
+//! character that came from Core (evidence above all, which probes and adapters can influence) is
+//! escaped, its control characters replaced and its lines cut before it is shown.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use crate::config::AdvisorMode;
+use crate::desk::{Desk, View};
+use crate::episode::{Episode, EpisodeState, fan_out_line};
+use crate::ports::ReadError;
+use crate::store::Advisory;
+use crate::view::{EvidenceRow, Item};
+
+/// Longest evidence line shown whole, in characters.
+const MAX_LINE: usize = 2_000;
+
+const CSS: &str = "\
+:root{color-scheme:light dark}\
+*{box-sizing:border-box}\
+body{margin:0;font:16px/1.45 system-ui,sans-serif;background:#f6f6f4;color:#1b1b1b}\
+@media(prefers-color-scheme:dark){body{background:#151515;color:#e8e8e6}a{color:#8ab4ff}.card,.ev-row,.banner{background:#202020!important;border-color:#3a3a3a!important}pre{background:#101010!important}}\
+header{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;padding:.6rem 1rem;background:#24304a;color:#fff}\
+header a{color:#fff;text-decoration:none;padding:.25rem .5rem;border-radius:.4rem}\
+header a:hover{background:#ffffff22}\
+main{max-width:70rem;margin:0 auto;padding:1rem}\
+h1{font-size:1.4rem;margin:.2rem 0 .8rem}h2{font-size:1.15rem;margin:1.2rem 0 .5rem}h3{font-size:1rem;margin:.6rem 0 .3rem}\
+.card,.ev-row{background:#fff;border:1px solid #d8d8d4;border-radius:.6rem;padding:.7rem .9rem;margin:.6rem 0}\
+.banner{border:1px solid #d8d8d4;border-left:.4rem solid #7a7a7a;border-radius:.4rem;padding:.5rem .8rem;margin:.6rem 0;background:#fff}\
+.bad{border-left-color:#c62828}.warn{border-left-color:#e08a00}.good{border-left-color:#2e7d32}\
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.3rem .5rem;border-bottom:1px solid #d8d8d4;vertical-align:top}\
+.table-wrap{overflow-x:auto}\
+pre{white-space:pre-wrap;word-break:break-word;background:#f0f0ec;border-radius:.4rem;padding:.5rem;margin:.3rem 0;font:13px/1.4 ui-monospace,monospace}\
+.meta{font-size:.85rem;opacity:.75}\
+.chip{display:inline-block;padding:.05rem .5rem;border-radius:1rem;border:1px solid #999;font-size:.8rem}\
+.chip-verified{border-color:#2e7d32}.chip-refused{border-color:#c62828}.chip-not_found{border-color:#7a7a7a}.chip-unavailable{border-color:#e08a00}\
+mark{background:#ffe58a;color:#000}\
+details{margin:.4rem 0}\
+@media(max-width:40rem){main{padding:.6rem}th,td{padding:.25rem .3rem}}";
+
+/// Escapes text for HTML (`& < > " '`). Everything shown goes through this.
+#[must_use]
+pub fn escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// Text of a one-line field: control characters become spaces.
+fn line(s: &str) -> String {
+    escape(
+        &s.chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .collect::<String>(),
+    )
+}
+
+/// Evidence text for a `<pre>`: newlines and tabs kept, other control characters replaced, each
+/// line cut at [`MAX_LINE`] characters. Not escaped yet.
+fn evidence_text(s: &str) -> String {
+    let cleaned: String = s
+        .chars()
+        .map(|c| {
+            if c.is_control() && c != '\n' && c != '\t' {
+                '\u{FFFD}'
+            } else {
+                c
+            }
+        })
+        .collect();
+    cleaned
+        .split('\n')
+        .map(|l| {
+            if l.chars().count() > MAX_LINE {
+                let head: String = l.chars().take(MAX_LINE).collect();
+                format!("{head} [cut for display]")
+            } else {
+                l.to_owned()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn civil(ms: i64) -> (i64, i64, i64, i64, i64) {
+    let secs = ms.div_euclid(1000);
+    let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    (year, month, day, rem / 3_600, rem % 3_600 / 60)
+}
+
+/// The `n`th Sunday (1-based) of `month` in `year`, as a day of month.
+fn nth_sunday(year: i64, month: i64, n: i64) -> i64 {
+    // Weekday of the 1st: days since 1970-01-01 (a Thursday), Sunday = 0.
+    let first = {
+        let (y, m) = if month <= 2 {
+            (year - 1, month + 9)
+        } else {
+            (year, month - 3)
+        };
+        let era = y.div_euclid(400);
+        let yoe = y.rem_euclid(400);
+        let doy = (153 * m + 2) / 5;
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        era * 146_097 + doe - 719_468
+    };
+    let weekday = (first + 4).rem_euclid(7);
+    1 + (7 - weekday).rem_euclid(7) + 7 * (n - 1)
+}
+
+/// Whether US daylight saving time is in force at this UTC instant (second Sunday of March 07:00
+/// UTC to first Sunday of November 06:00 UTC).
+fn dst(ms: i64) -> bool {
+    let (year, ..) = civil(ms);
+    let utc_of = |month: i64, day: i64, hour: i64| {
+        // Days from civil, then to milliseconds.
+        let (y, m) = if month <= 2 {
+            (year - 1, month + 9)
+        } else {
+            (year, month - 3)
+        };
+        let era = y.div_euclid(400);
+        let yoe = y.rem_euclid(400);
+        let doy = (153 * m + 2) / 5 + day - 1;
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        ((era * 146_097 + doe - 719_468) * 24 + hour) * 3_600_000
+    };
+    let start = utc_of(3, nth_sunday(year, 3, 2), 7);
+    let end = utc_of(11, nth_sunday(year, 11, 1), 6);
+    ms >= start && ms < end
+}
+
+/// `2026-12-13 17:02 ET (22:02 UTC)`: US Eastern first (the owner reads it), UTC beside it.
+#[must_use]
+pub fn format_time(ms: i64) -> String {
+    let offset = if dst(ms) { -4 } else { -5 };
+    let (y, mo, d, h, mi) = civil(ms + offset * 3_600_000);
+    let (_, _, _, uh, umi) = civil(ms);
+    format!("{y:04}-{mo:02}-{d:02} {h:02}:{mi:02} ET ({uh:02}:{umi:02} UTC)")
+}
+
+fn age_words(ms: i64) -> String {
+    let s = ms.max(0) / 1000;
+    match s {
+        0..=89 => format!("{s} s ago"),
+        90..=5_399 => format!("{} min ago", s / 60),
+        5_400..=172_800 => format!("{} h ago", s / 3_600),
+        _ => format!("{} days ago", s / 86_400),
+    }
+}
+
+fn layout(title: &str, body: &str) -> String {
+    let mut out = String::from(
+        "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
+<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
+<meta http-equiv=\"refresh\" content=\"30\">\
+<meta name=\"referrer\" content=\"no-referrer\">",
+    );
+    let _ = write!(
+        out,
+        "<title>{} - Endora Desk</title><style>{CSS}</style></head><body>",
+        line(title)
+    );
+    out.push_str(
+        "<header><strong>Endora Desk</strong>\
+<a href=\"/\">Home</a><a href=\"/goals\">Goals</a><a href=\"/routines\">Routines</a>\
+<a href=\"/episodes\">Failures</a><a href=\"/about\">About</a></header><main>",
+    );
+    let _ = write!(out, "<h1>{}</h1>{body}</main></body></html>", line(title));
+    out
+}
+
+/// The page shown when Core's snapshot cannot be read (served with 503).
+#[must_use]
+pub fn unavailable(e: &ReadError) -> String {
+    layout(
+        "Core's snapshot is not available",
+        &format!(
+            "<div class=\"banner bad\"><strong>Core's snapshot is not available.</strong> {}<br>\
+Nothing is wrong with this window; it only shows what Core writes. Core may be stopped, or not yet \
+configured with a <code>snapshot-file</code> line. This page retries by itself.</div>",
+            escape(&e.said())
+        ),
+    )
+}
+
+/// A page that is not there (served with 404).
+#[must_use]
+pub fn not_found() -> String {
+    layout(
+        "Not found",
+        "<p>There is nothing at that address. <a href=\"/\">Home</a></p>",
+    )
+}
+
+fn banners(v: &View, with_advisor: bool) -> String {
+    let mut b = String::new();
+    if v.stale {
+        let _ = write!(
+            b,
+            "<div class=\"banner bad\"><strong>The snapshot is stale</strong> (written {}). Core may not be running; \
+what follows is the last thing it said.</div>",
+            age_words(v.age_ms)
+        );
+    }
+    if v.snapshot.stop_switch {
+        b.push_str("<div class=\"banner warn\"><strong>The owner's stop switch is ON.</strong> Core runs nothing until it is resumed.</div>");
+    }
+    if with_advisor && v.mode == AdvisorMode::Shadow && !v.models.is_empty() {
+        b.push_str(
+            "<div class=\"banner\">The failure advisor is in shadow: advisories are kept and checked, but shown only \
+collapsed as <em>unvalidated</em> until its model has cleared the evaluation.</div>",
+        );
+    }
+    b
+}
+
+fn goal_title(v: &View, id: i64) -> String {
+    v.snapshot
+        .goals
+        .iter()
+        .find(|g| g.id == id)
+        .map_or_else(|| format!("goal {id}"), |g| g.title.clone())
+}
+
+fn item_link(i: &Item) -> String {
+    format!(
+        "<a href=\"/items/{}\">#{} {}</a> <span class=\"chip\">{}</span>",
+        i.id,
+        i.id,
+        line(&i.title),
+        line(&i.state)
+    )
+}
+
+/// The advisory block of an episode: the panel when cleared, collapsed in shadow otherwise.
+fn advisory_html(v: &View, e: &Episode, rows: &[EvidenceRow]) -> String {
+    let Some(a) = v.advisory_for(e) else {
+        return String::new();
+    };
+    let body = advisory_body(a, rows);
+    if v.is_cleared(a) {
+        return format!(
+            "<section class=\"card\"><h3>Advisory (not a decision)</h3>\
+<p><span class=\"chip chip-{}\">{}</span> <span class=\"meta\">checked with {}, {}, {} s, {} tokens in, {} out</span></p>{body}</section>",
+            line(&a.outcome),
+            line(&a.outcome),
+            line(&a.model),
+            escape(&format_time(a.at_ms)),
+            a.wall_ms / 1000,
+            a.prompt_tokens,
+            a.completion_tokens
+        );
+    }
+    format!(
+        "<details class=\"card\"><summary>unvalidated advisory (shadow)</summary>\
+<p><span class=\"chip chip-{}\">{}</span> <span class=\"meta\">arm {}, {}</span></p>{body}</details>",
+        line(&a.outcome),
+        line(&a.outcome),
+        line(&a.model),
+        escape(&format_time(a.at_ms))
+    )
+}
+
+fn advisory_body(a: &Advisory, rows: &[EvidenceRow]) -> String {
+    let mut s = String::new();
+    match a.outcome.as_str() {
+        "verified" => {
+            let _ = write!(s, "<p>{}</p>", line(a.answer.as_deref().unwrap_or("")));
+            for (doc, quote) in &a.citations {
+                let _ = write!(
+                    s,
+                    "<p class=\"meta\">quote from {}: <q>{}</q></p>",
+                    line(doc),
+                    line(quote)
+                );
+            }
+            let _ = rows;
+            s.push_str("<p class=\"meta\">A quote proves the text says it, not that it is the root cause.</p>");
+        }
+        "not_found" => s.push_str("<p>The evidence does not state a cause.</p>"),
+        "unavailable" => s.push_str("<p>No model could be reached. It will be tried again.</p>"),
+        _ => s.push_str("<p>The model's answer was refused by the checks, and none is kept.</p>"),
+    }
+    for f in &a.faults {
+        let _ = write!(s, "<p class=\"meta\">{}</p>", line(f));
+    }
+    s
+}
+
+fn episode_card(v: &View, e: &Episode) -> String {
+    let mut s = format!(
+        "<div class=\"card\"><h3>{} <span class=\"chip chip-{}\">{}</span></h3>\
+<p class=\"meta\">key {}; began {}; Core said it {}",
+        line(&e.routine_title),
+        e.state.name(),
+        e.state.name(),
+        line(&e.key),
+        escape(&format_time(e.since_ms)),
+        escape(&format_time(e.notified_ms)),
+    );
+    if let Some(r) = e.recovered_ms {
+        let _ = write!(s, "; recovered {}", escape(&format_time(r)));
+    }
+    let _ = write!(s, "; failures {} of {}</p>", e.failures, e.max_failures);
+    if let Some(f) = fan_out_line(e) {
+        let _ = write!(
+            s,
+            "<p><strong>{}</strong>: {} other watch(es) share it.</p>",
+            escape(&f),
+            e.shared_with.len()
+        );
+    }
+    if let Some(i) = e.item {
+        let _ = write!(
+            s,
+            "<p><a href=\"/items/{i}\">The failed item #{i} and its evidence</a></p>"
+        );
+    }
+    let rows: &[EvidenceRow] = e
+        .item
+        .and_then(|i| v.snapshot.evidence.get(&i))
+        .map_or(&[], Vec::as_slice);
+    s.push_str(&advisory_html(v, e, rows));
+    s.push_str("</div>");
+    s
+}
+
+/// `/`: what needs the owner, the failures, and the goals with their routines.
+#[must_use]
+pub fn home(v: &View) -> String {
+    let s = &v.snapshot;
+    let mut b = banners(v, true);
+    let _ = write!(
+        b,
+        "<p class=\"meta\">Core {} as of {} ({}). Stop switch: <strong>{}</strong>.</p>",
+        line(&s.core_version),
+        escape(&format_time(s.generated_at_ms)),
+        age_words(v.age_ms),
+        if s.stop_switch { "ON" } else { "off" }
+    );
+    b.push_str("<h2>Needs you</h2>");
+    let failing: Vec<&Episode> = v
+        .episodes
+        .iter()
+        .filter(|e| e.state == EpisodeState::Failing)
+        .collect();
+    if s.needs_owner.is_empty() && failing.is_empty() {
+        b.push_str("<div class=\"banner good\">Nothing needs you.</div>");
+    }
+    for n in &s.needs_owner {
+        let what = match n.kind.as_str() {
+            "accept" => format!(
+                "every criterion met: accept or decline item #{}",
+                n.item.unwrap_or(0)
+            ),
+            "confirm" => format!(
+                "{} of {} criteria met: item #{} waits for you",
+                n.criteria_met,
+                n.criteria_total,
+                n.item.unwrap_or(0)
+            ),
+            "resume-goal" => format!(
+                "goal {} is stopped after a cost violation",
+                n.goal.unwrap_or(0)
+            ),
+            other => other.to_owned(),
+        };
+        let _ = write!(
+            b,
+            "<div class=\"banner warn\">{} {}</div>",
+            line(&what),
+            line(&n.title)
+        );
+    }
+    for e in &failing {
+        b.push_str(&episode_card(v, e));
+    }
+    b.push_str("<h2>Goals and routines</h2><div class=\"table-wrap\"><table><tr><th>Goal</th><th>Routine</th><th>Every</th><th>Failures</th><th>Status</th></tr>");
+    for g in &s.goals {
+        let mine: Vec<_> = s.routines.iter().filter(|r| r.goal == g.id).collect();
+        if mine.is_empty() {
+            let _ = write!(
+                b,
+                "<tr><td><a href=\"/goals/{}\">{}</a></td><td colspan=\"4\">no routine</td></tr>",
+                g.id,
+                line(&g.title)
+            );
+        }
+        for r in mine {
+            let _ = write!(
+                b,
+                "<tr><td><a href=\"/goals/{}\">{}</a></td><td>{}</td><td>{} s</td><td>{} of {}</td><td>{}</td></tr>",
+                g.id,
+                line(&g.title),
+                line(&r.title),
+                r.every_ms / 1000,
+                r.consecutive_failures,
+                r.max_failures,
+                line(&r.status)
+            );
+        }
+    }
+    b.push_str("</table></div>");
+    layout("Home", &b)
+}
+
+/// `/goals`.
+#[must_use]
+pub fn goals(v: &View) -> String {
+    let mut b = banners(v, false);
+    for g in &v.snapshot.goals {
+        let _ = write!(
+            b,
+            "<div class=\"card\"><h3><a href=\"/goals/{}\">{}</a></h3><p class=\"meta\">{} items; acceptance {}; tier {}{}</p><p>{}</p></div>",
+            g.id,
+            line(&g.title),
+            g.items_total,
+            line(&g.acceptance),
+            line(&g.tier),
+            if g.stopped { "; STOPPED" } else { "" },
+            line(&g.why)
+        );
+    }
+    layout("Goals", &b)
+}
+
+/// `/goals/{id}`; `None` for an unknown goal.
+#[must_use]
+pub fn goal(v: &View, id: i64) -> Option<String> {
+    let g = v.snapshot.goals.iter().find(|g| g.id == id)?;
+    let mut b = banners(v, false);
+    let _ = write!(b, "<p>{}</p><h2>What done means</h2><ul>", line(&g.why));
+    for c in &g.criteria {
+        let _ = write!(b, "<li>{}</li>", line(c));
+    }
+    let _ = write!(
+        b,
+        "</ul><p class=\"meta\">Scope: {}. Tier {}. Acceptance {}. {} items ({}).</p><h2>Routines</h2>",
+        line(&g.scope.join(", ")),
+        line(&g.tier),
+        line(&g.acceptance),
+        g.items_total,
+        line(
+            &g.items_by_state
+                .iter()
+                .map(|(k, n)| format!("{n} {k}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    );
+    for r in v.snapshot.routines.iter().filter(|r| r.goal == id) {
+        let _ = write!(
+            b,
+            "<p>{}: every {} s, failures {} of {}, {}</p>",
+            line(&r.title),
+            r.every_ms / 1000,
+            r.consecutive_failures,
+            r.max_failures,
+            line(&r.status)
+        );
+    }
+    b.push_str("<h2>Newest items</h2><ul>");
+    for i in v.snapshot.items.iter().filter(|i| i.goal == id) {
+        let _ = write!(b, "<li>{}</li>", item_link(i));
+    }
+    b.push_str("</ul>");
+    Some(layout(&g.title, &b))
+}
+
+/// `/routines`.
+#[must_use]
+pub fn routines(v: &View) -> String {
+    let mut b = banners(v, false);
+    b.push_str("<div class=\"table-wrap\"><table><tr><th>Routine</th><th>Goal</th><th>Every</th><th>Next</th><th>Failures</th><th>Status</th></tr>");
+    for r in &v.snapshot.routines {
+        let _ = write!(
+            b,
+            "<tr><td>{}</td><td><a href=\"/goals/{}\">{}</a></td><td>{} s</td><td>{}</td><td>{} of {}</td><td>{}</td></tr>",
+            line(&r.title),
+            r.goal,
+            line(&goal_title(v, r.goal)),
+            r.every_ms / 1000,
+            escape(&format_time(r.next_due_ms)),
+            r.consecutive_failures,
+            r.max_failures,
+            line(&r.status)
+        );
+    }
+    b.push_str("</table></div>");
+    layout("Routines", &b)
+}
+
+/// `/episodes`: failures grouped by Core's own notice keys, with the fan-out line.
+#[must_use]
+pub fn episodes(v: &View) -> String {
+    let mut b = banners(v, true);
+    if v.episodes.is_empty() {
+        b.push_str(
+            "<div class=\"banner good\">No watch has failed long enough for Core to say so.</div>",
+        );
+    }
+    for e in &v.episodes {
+        b.push_str(&episode_card(v, e));
+    }
+    layout("Failures", &b)
+}
+
+fn evidence_html(rows: &[EvidenceRow], marks: &BTreeMap<i64, Vec<String>>) -> String {
+    let mut b = String::new();
+    for r in rows {
+        let text = evidence_text(&r.output);
+        let shown = match marks
+            .get(&r.id)
+            .and_then(|qs| qs.iter().find(|q| text.contains(q.as_str())))
+        {
+            Some(q) => {
+                let at = text.find(q.as_str()).unwrap_or(0);
+                format!(
+                    "{}<mark>{}</mark>{}",
+                    escape(&text[..at]),
+                    escape(q),
+                    escape(&text[at + q.len()..])
+                )
+            }
+            None => escape(&text),
+        };
+        let _ = write!(
+            b,
+            "<div class=\"ev-row\" id=\"evidence-{}\"><div class=\"meta\">evidence {}; {}; {}; {}; {}{}</div><pre>{shown}</pre></div>",
+            r.id,
+            r.id,
+            line(&r.call),
+            line(&r.actor),
+            line(&r.kind),
+            escape(&format_time(r.at_ms)),
+            if r.allowed { "" } else { "; DENIED" }
+        );
+    }
+    b
+}
+
+/// `/items/{id}`; `None` for an item the snapshot does not list.
+#[must_use]
+pub fn item(v: &View, id: i64) -> Option<String> {
+    let i = v.snapshot.items.iter().find(|i| i.id == id)?;
+    let mut b = banners(v, false);
+    let _ = write!(
+        b,
+        "<p>{} in goal <a href=\"/goals/{}\">{}</a>. Attempts {}.{}{}</p>",
+        item_link(i),
+        i.goal,
+        line(&goal_title(v, i.goal)),
+        i.attempts,
+        i.reason
+            .as_ref()
+            .map_or(String::new(), |r| format!(" Reason: {}.", line(r))),
+        i.accepted_by
+            .as_ref()
+            .map_or(String::new(), |r| format!(" Accepted by {}.", line(r)))
+    );
+    let rows: &[EvidenceRow] = v.snapshot.evidence.get(&id).map_or(&[], Vec::as_slice);
+    let mut marks: BTreeMap<i64, Vec<String>> = BTreeMap::new();
+    for e in v.episodes.iter().filter(|e| e.item == Some(id)) {
+        b.push_str(&advisory_html(v, e, rows));
+        if let Some(a) = v
+            .advisory_for(e)
+            .filter(|a| v.is_cleared(a) && a.outcome == "verified")
+        {
+            for (doc, quote) in &a.citations {
+                if let Some(n) = doc
+                    .strip_prefix("evidence-")
+                    .and_then(|n| n.parse::<i64>().ok())
+                {
+                    marks.entry(n).or_default().push(quote.clone());
+                }
+            }
+        }
+    }
+    b.push_str("<h2>Evidence, verbatim</h2>");
+    if rows.is_empty() {
+        b.push_str("<p>The snapshot holds no evidence for this item (it keeps the newest and the failed ones).</p>");
+    }
+    b.push_str(&evidence_html(rows, &marks));
+    Some(layout(&format!("Item #{id}"), &b))
+}
+
+/// `/about`: the Desk itself; it needs no snapshot.
+#[must_use]
+pub fn about(desk: &Desk, core: Result<&View, &ReadError>) -> String {
+    let s = desk.settings();
+    let mut b = String::from(
+        "<p>Endora Desk is a read-only window on Core. It answers GET and HEAD only, starts no process, holds no access to Core's \
+database or to the container runtime, and never writes to Core. Its advisor stores its words in its own file and nothing reads them back into an action.</p>",
+    );
+    let _ = write!(
+        b,
+        "<p class=\"meta\">Desk {}; schema desk-v1; advisor mode {}; arms: {}; validated: {}.</p>",
+        env!("CARGO_PKG_VERSION"),
+        match s.mode {
+            AdvisorMode::Shadow => "shadow",
+            AdvisorMode::Visible => "visible",
+        },
+        line(&s.models.join(", ")),
+        line(&s.validated.join(", "))
+    );
+    match core {
+        Ok(v) => {
+            let _ = write!(
+                b,
+                "<p class=\"meta\">Core {}, store schema {}, snapshot written {} ({}).</p>",
+                line(&v.snapshot.core_version),
+                v.snapshot.store_schema,
+                escape(&format_time(v.snapshot.generated_at_ms)),
+                age_words(v.age_ms)
+            );
+            let (mut calls, mut secs, mut tin, mut tout) = (0, 0, 0, 0);
+            let mut by: BTreeMap<&str, u32> = BTreeMap::new();
+            for a in &v.advisories {
+                calls += 1;
+                secs += a.wall_ms / 1000;
+                tin += a.prompt_tokens;
+                tout += a.completion_tokens;
+                *by.entry(a.outcome.as_str()).or_default() += 1;
+            }
+            let _ = write!(
+                b,
+                "<p class=\"meta\">Advisories kept: {calls} ({}); {secs} s of model time; {tin} tokens in, {tout} out; no cost (local models).</p>",
+                line(
+                    &by.iter()
+                        .map(|(k, n)| format!("{n} {k}"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            );
+        }
+        Err(e) => {
+            let _ = write!(b, "<div class=\"banner bad\">{}</div>", escape(&e.said()));
+        }
+    }
+    layout("About", &b)
+}

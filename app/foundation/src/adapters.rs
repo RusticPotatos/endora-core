@@ -15,7 +15,9 @@ use std::time::Duration;
 
 use endora_foundation::application::{CallFailure, CallOutput, Capability};
 use endora_foundation::domain::{BudgetMode, CallSpec, Fact, Field};
-use endora_foundation_git::{Confinement, FilterJob, detect_filter, run_filter};
+use endora_foundation_git::{
+    Confinement, FilterJob, ImagePresence, detect_filter, docker_image_presence, run_filter,
+};
 use endora_foundation_observe::owner;
 use endora_kernel::{Reversibility, Tier};
 use serde_json::Value;
@@ -245,8 +247,16 @@ pub enum Ran {
     /// The adapter exited 0 and wrote this.
     Answer(Vec<u8>),
     TimedOut,
-    /// A non-zero exit.
-    Crashed,
+    /// A non-zero exit (`None`: ended by a signal). Only the code is kept, never what the adapter
+    /// printed on stderr.
+    Crashed(Option<i32>),
+    /// Exit 125 under Docker and the pinned image is not on the host: the runtime could not start
+    /// the adapter. Only Core's own read-only `docker image inspect` can say this, so an adapter
+    /// that exits 125 itself cannot.
+    ImageMissing,
+    /// Exit 125 under Docker with the pinned image present: the runtime failed, or the adapter
+    /// itself exited 125 (the two cannot be told apart, and the sentence says so).
+    RuntimeFailed,
     /// An answer over [`MOST_ANSWER`].
     TooLong,
     /// No confinement could run it: nothing ran.
@@ -316,8 +326,42 @@ impl Parser for Sandbox {
             Ok(f) if f.timed_out => Ran::TimedOut,
             Ok(f) if f.over => Ran::TooLong,
             Ok(f) if f.code == Some(0) => Ran::Answer(f.stdout),
-            Ok(_) => Ran::Crashed,
+            Ok(f) => classify_exit(c, f.code, || docker_image_presence(&self.image)),
         }
+    }
+}
+
+/// What a non-zero exit is called. Exit 125 under Docker is the runtime's own failure to start
+/// the container, but an adapter can exit 125 as well, so the image is asked about (read-only,
+/// by `presence`, only in that one case) before the pinned image is blamed.
+fn classify_exit(
+    c: Confinement,
+    code: Option<i32>,
+    presence: impl FnOnce() -> ImagePresence,
+) -> Ran {
+    if c != Confinement::Docker || code != Some(125) {
+        return Ran::Crashed(code);
+    }
+    match presence() {
+        ImagePresence::Missing => Ran::ImageMissing,
+        ImagePresence::Present => Ran::RuntimeFailed,
+        ImagePresence::Unknown => Ran::Crashed(code),
+    }
+}
+
+/// The words after `unreadable output` for a crash: a fixed table written here, from the exit code
+/// alone. Nothing the adapter printed is ever part of it (ADR 0154: its words never reach the
+/// evidence).
+fn crash_words(ran: &Ran) -> String {
+    match ran {
+        Ran::ImageMissing => "crashed, exit 125: the container runtime could not start the adapter; pinned image is missing on the host".into(),
+        Ran::RuntimeFailed => "crashed, exit 125: the container runtime failed, or the adapter itself exited 125".into(),
+        Ran::Crashed(None) => "crashed, ended by a signal".into(),
+        Ran::Crashed(Some(126)) => "crashed, exit 126: the adapter could not be executed".into(),
+        Ran::Crashed(Some(127)) => "crashed, exit 127: the adapter or its interpreter was not found".into(),
+        Ran::Crashed(Some(137)) => "crashed, exit 137: the adapter was killed, out of memory or stopped".into(),
+        Ran::Crashed(Some(n)) => format!("crashed, exit {n}"),
+        _ => "crashed".into(),
     }
 }
 
@@ -627,7 +671,9 @@ impl Capability for Adapters {
         let bytes = match ran {
             Ran::Answer(b) => b,
             Ran::TimedOut => return Err(unreadable("timed out")),
-            Ran::Crashed => return Err(unreadable("crashed")),
+            crash @ (Ran::Crashed(_) | Ran::ImageMissing | Ran::RuntimeFailed) => {
+                return Err(unreadable(&crash_words(&crash)));
+            }
             Ran::TooLong => return Err(unreadable("too long")),
             Ran::Unavailable => {
                 return Err(CallFailure {
@@ -892,7 +938,7 @@ mod tests {
     #[test]
     fn a_line_whose_probe_is_missing_or_whose_directory_is_missing_is_refused() {
         let (_t, l, root) = staged("missing", ADAPTER_JSON, MANIFEST);
-        let p = std::sync::Arc::new(Canned::new(Ran::Crashed));
+        let p = std::sync::Arc::new(Canned::new(Ran::Crashed(Some(1))));
         let e = Adapters::load(&[l.clone()], &[], &root, Vec::new(), Box::new(p.clone()))
             .err()
             .unwrap();
@@ -961,7 +1007,7 @@ mod tests {
         ];
         for (n, (aj, mf, needle)) in cases.iter().enumerate() {
             let (_t, l, root) = staged(&format!("claims{n}"), aj, mf);
-            let p = std::sync::Arc::new(Canned::new(Ran::Crashed));
+            let p = std::sync::Arc::new(Canned::new(Ran::Crashed(Some(1))));
             let e = load_with(&l, &root, "true", &p).err().unwrap_or_default();
             assert!(e.contains(needle), "case {n}: {e}");
         }
@@ -971,7 +1017,7 @@ mod tests {
     fn a_directory_that_no_longer_matches_its_pin_is_not_offered() {
         let (_t, l, root) = staged("held", ADAPTER_JSON, MANIFEST);
         std::fs::write(root.join(&l.hash).join("adapter.py"), "print('y')\n").unwrap();
-        let p = std::sync::Arc::new(Canned::new(Ran::Crashed));
+        let p = std::sync::Arc::new(Canned::new(Ran::Crashed(Some(1))));
         let a = load_with(&l, &root, "true", &p).unwrap();
         assert!(a.offers().is_empty());
         assert_eq!(a.held().len(), 1);
@@ -987,7 +1033,7 @@ mod tests {
     #[test]
     fn an_adapter_is_offered_once_in_the_observe_band_at_zero_cost_under_a_name_with_its_pin() {
         let (_t, l, root) = staged("offer", ADAPTER_JSON, MANIFEST);
-        let p = std::sync::Arc::new(Canned::new(Ran::Crashed));
+        let p = std::sync::Arc::new(Canned::new(Ran::Crashed(Some(1))));
         let a = load_with(&l, &root, "true", &p).unwrap();
         let offers = a.offers();
         assert_eq!(offers.len(), 1);
@@ -1003,7 +1049,7 @@ mod tests {
 
     #[test]
     fn no_adapter_line_means_nothing_is_offered() {
-        let p = std::sync::Arc::new(Canned::new(Ran::Crashed));
+        let p = std::sync::Arc::new(Canned::new(Ran::Crashed(Some(1))));
         let a =
             Adapters::load(&[], &[], Path::new("/nonexistent"), Vec::new(), Box::new(p)).unwrap();
         assert!(a.offers().is_empty());
@@ -1143,7 +1189,7 @@ mod tests {
     fn a_timeout_a_crash_and_an_oversized_answer_are_unreadable_and_no_confinement_is_not_a_run() {
         for (ran, word) in [
             (Ran::TimedOut, "timed out"),
-            (Ran::Crashed, "crashed"),
+            (Ran::Crashed(Some(1)), "crashed, exit 1"),
             (Ran::TooLong, "too long"),
         ] {
             let p = std::sync::Arc::new(Canned::new(ran));
@@ -1158,6 +1204,90 @@ mod tests {
         let p = std::sync::Arc::new(Canned::new(Ran::Unavailable));
         let f = call_with("echo x", &p).0.unwrap_err();
         assert!(f.reason.contains("nothing ran"), "{}", f.reason);
+    }
+
+    /// Step 0 (work #233): the reason for a crash comes from this fixed table, written by Core
+    /// from the exit code alone. The adapter's words (its stdout is read only as an answer, its
+    /// stderr is never kept) cannot reach it.
+    #[test]
+    fn a_crash_is_explained_from_a_fixed_table_by_its_exit_code_alone() {
+        let table = [
+            (Ran::Crashed(Some(1)), "unreadable output (crashed, exit 1)"),
+            (Ran::Crashed(Some(2)), "unreadable output (crashed, exit 2)"),
+            (
+                Ran::Crashed(Some(126)),
+                "unreadable output (crashed, exit 126: the adapter could not be executed)",
+            ),
+            (
+                Ran::Crashed(Some(127)),
+                "unreadable output (crashed, exit 127: the adapter or its interpreter was not found)",
+            ),
+            (
+                Ran::Crashed(Some(137)),
+                "unreadable output (crashed, exit 137: the adapter was killed, out of memory or stopped)",
+            ),
+            (
+                Ran::Crashed(None),
+                "unreadable output (crashed, ended by a signal)",
+            ),
+            (
+                Ran::ImageMissing,
+                "unreadable output (crashed, exit 125: the container runtime could not start the adapter; pinned image is missing on the host)",
+            ),
+            (
+                Ran::RuntimeFailed,
+                "unreadable output (crashed, exit 125: the container runtime failed, or the adapter itself exited 125)",
+            ),
+        ];
+        for (ran, sentence) in table {
+            let p = std::sync::Arc::new(Canned::new(ran.clone()));
+            let f = call_with("echo x", &p).0.unwrap_err();
+            assert!(f.reason.ends_with(sentence), "{ran:?}: {}", f.reason);
+            assert!(f.facts.is_empty());
+        }
+    }
+
+    #[test]
+    fn exit_125_is_the_runtime_only_under_docker_and_only_after_the_image_is_checked() {
+        use endora_foundation_git::ImagePresence as P;
+        let ask = |c: Confinement, code: Option<i32>, presence: P| {
+            let asked = std::cell::Cell::new(0);
+            let ran = classify_exit(c, code, || {
+                asked.set(asked.get() + 1);
+                presence
+            });
+            (ran, asked.get())
+        };
+        // Docker, 125, the image is gone: the one sentence about a missing pin.
+        assert_eq!(
+            ask(Confinement::Docker, Some(125), P::Missing),
+            (Ran::ImageMissing, 1)
+        );
+        // Docker, 125, the image is there: the adapter could have said 125 itself, so the
+        // sentence does not blame the image.
+        assert_eq!(
+            ask(Confinement::Docker, Some(125), P::Present),
+            (Ran::RuntimeFailed, 1)
+        );
+        // Docker could not be asked: only the bare code is claimed.
+        assert_eq!(
+            ask(Confinement::Docker, Some(125), P::Unknown),
+            (Ran::Crashed(Some(125)), 1)
+        );
+        // bwrap exiting 125 says nothing about Docker, and nothing is asked.
+        assert_eq!(
+            ask(Confinement::Bubblewrap, Some(125), P::Missing),
+            (Ran::Crashed(Some(125)), 0)
+        );
+        // Any other code, and a signal, never run the check.
+        assert_eq!(
+            ask(Confinement::Docker, Some(1), P::Missing),
+            (Ran::Crashed(Some(1)), 0)
+        );
+        assert_eq!(
+            ask(Confinement::Docker, None, P::Missing),
+            (Ran::Crashed(None), 0)
+        );
     }
 
     #[test]

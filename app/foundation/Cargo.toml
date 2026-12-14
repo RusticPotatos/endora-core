@@ -26,6 +26,8 @@ serde_json = "1"
 sha2 = "0.10"
 
 [dev-dependencies]
+# The scratch end-to-end test (work #233) serves the real Core binary's snapshot through the Desk.
+endora-desk = { path = "../desk" }
 rusqlite = { version = "0.40", features = ["bundled"] }
 
 [lints]

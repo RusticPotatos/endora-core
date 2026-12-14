@@ -17,6 +17,7 @@ members = [
     "app/node",
     "app/cli",
     "app/foundation",
+    "app/desk",
     "app/hq",
     "app/worker",
     "app/runner",
