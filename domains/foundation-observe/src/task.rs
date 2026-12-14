@@ -578,10 +578,8 @@ impl Reader<'_> {
             self.at += 1;
             let v = self.value(depth + 1)?;
             if pairs.iter().any(|(k, _)| *k == key) {
-                return Err(Refusal::new(
-                    "duplicate_key",
-                    format!("`{key}` appears twice"),
-                ));
+                // Fixed words only: the decoded key is untrusted text and never enters a refusal.
+                return Err(Refusal::new("duplicate_key", "a key appears twice"));
             }
             pairs.push((key, v));
             self.skip_space();
@@ -653,12 +651,8 @@ fn is_leap(y: i64) -> bool {
 /// # Errors
 /// A `value` refusal for a time that is not one: no 30 February, no hour 24, no second 60.
 pub fn epoch(ts: &str) -> Result<i64, Refusal> {
-    let bad = || {
-        Refusal::new(
-            "value",
-            format!("`{}` is not a real YYYY-MM-DDTHH:MM:SSZ time", cut(ts, 24)),
-        )
-    };
+    // Fixed words only: the text of the time is untrusted and never enters a refusal.
+    let bad = || Refusal::new("value", "a time is not a real YYYY-MM-DDTHH:MM:SSZ time");
     let b = ts.as_bytes();
     let shape = b.len() == 20
         && [4, 7].iter().all(|&i| b[i] == b'-')
@@ -889,6 +883,12 @@ fn excerpt_of(map: &[(String, Val)], key: &str) -> Parsed<Vec<String>> {
     Ok(lines)
 }
 
+/// A time field's value as epoch seconds, or a refusal that names the trusted field and never the
+/// value.
+fn time_of(key: &str, ts: &str) -> Parsed<i64> {
+    epoch(ts).map_err(|_| value_error(key, "is not a valid UTC timestamp"))
+}
+
 /// The strict parse of one `task-receipt-v1` file.
 ///
 /// # Errors
@@ -903,14 +903,10 @@ pub fn parse_receipt(raw: &[u8]) -> Result<Receipt, Refusal> {
             "the receipt is not a JSON object",
         ));
     };
-    if let Some((unknown, _)) = map
-        .iter()
-        .filter(|(k, _)| !KEYS.contains(&k.as_str()))
-        .min_by_key(|(k, _)| k.clone())
-    {
+    if map.iter().any(|(k, _)| !KEYS.contains(&k.as_str())) {
         return Err(Refusal::new(
             "unknown_key",
-            format!("`{}` is not a receipt key", cut(unknown, 40)),
+            "a key that is not a receipt key",
         ));
     }
     if let Some(missing) = KEYS.iter().find(|k| !map.iter().any(|(m, _)| m == *k)) {
@@ -924,9 +920,9 @@ pub fn parse_receipt(raw: &[u8]) -> Result<Receipt, Refusal> {
     }
     let task_id = pattern_of(&map, "task_id", task_id_ok)?.to_owned();
     let submitted_at = string_of(&map, "submitted_at")?.to_owned();
-    epoch(&submitted_at)?;
+    time_of("submitted_at", &submitted_at)?;
     let finished_at = string_of(&map, "finished_at")?.to_owned();
-    epoch(&finished_at)?;
+    time_of("finished_at", &finished_at)?;
     if string_of(&map, "model")? != MODEL {
         return Err(value_error("model", "is not a model this build knows"));
     }
@@ -1097,7 +1093,8 @@ impl Rendered {
     }
 }
 
-/// Which lines of the excerpt read as an instruction to the reader: each line alone, and each line as
+/// Which lines of the excerpt are withheld: the reserved withholding sentence itself, and every line
+/// that reads as an instruction to the reader: each line alone, and each line as
 /// part of a reply planted across several lines (as it would sit in the evidence row, `out| `-prefixed,
 /// or bare).
 fn flagged_lines(lines: &[String]) -> Vec<bool> {
@@ -1109,7 +1106,11 @@ fn flagged_lines(lines: &[String]) -> Vec<bool> {
         .iter()
         .zip(&prefixed)
         .map(|(line, pre)| {
-            addresses_the_reader(line).is_some()
+            // The withholding sentence is reserved: a verifier line that is literally that sentence
+            // is withheld and counted like a real one (its text is the same), so the Desk, which
+            // counts sentence lines against `withheld:`, can always read what Core wrote.
+            line == WITHHELD_LINE
+                || addresses_the_reader(line).is_some()
                 || addresses_the_reader(pre).is_some()
                 || (!collapse(line).is_empty()
                     && (plants_a_reply_around(&plain_doc, &collapse(line)).is_some()

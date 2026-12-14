@@ -717,7 +717,13 @@ fn task_card_html(c: &task_receipt::Card, quiet: bool) -> String {
                 )
             );
             if c.diff_bytes == Some(0) {
-                s.push_str("<p>The model made no change: the check already passed; nothing was changed.</p>");
+                // Only a verified card may say the check passed; an empty patch on any other
+                // outcome says no more than that nothing was produced (Sol review B3).
+                s.push_str(if c.state == TaskState::Verified {
+                    "<p>The model made no change: the check already passed; nothing was changed.</p>"
+                } else {
+                    "<p>No patch was produced.</p>"
+                });
             } else if let (Some(bytes), Some(sha)) = (c.diff_bytes, &c.diff_sha256) {
                 let _ = write!(
                     s,
@@ -952,10 +958,10 @@ pub fn item(v: &View, id: i64) -> Option<String> {
             b.push_str(&card_html(c, false));
         }
     }
-    let tasks: Vec<task_receipt::Card> = task_receipt::cards(&v.snapshot)
-        .into_iter()
-        .filter(|c| c.item == id)
-        .collect();
+    // This item's own rows only: a historical page keeps its own card after a newer item took the
+    // profile over (the supersession belongs to the current-state lists on Home and `/tasks`).
+    let own: BTreeMap<i64, Vec<EvidenceRow>> = BTreeMap::from([(id, rows.to_vec())]);
+    let tasks = task_receipt::cards_from(std::slice::from_ref(i), &own);
     if !tasks.is_empty() {
         b.push_str("<h2>Bounded task</h2>");
         for c in &tasks {

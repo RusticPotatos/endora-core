@@ -52,7 +52,9 @@ becoming a verdict, an instruction or a claim of success.
    an item only when it holds no other call and every receipt answer is `unavailable` or `guard_stop`.
    An unreadable task row is not given to the model as evidence. An advisory on an item that holds a
    `task.receipt` row is shown as shadow whatever the Desk's mode, until the advisor has been
-   calibrated on receipt-shaped rows.
+   calibrated on receipt-shaped rows. Clearance fails closed: the snapshot is bounded and trims
+   silently, so an advisory whose source evidence is missing, empty, or sits on a task-bearing episode
+   or routine is shadow too.
 8. **No action.** Nothing applies a patch, opens a change or pushes. The owner acts.
 
 ## Consequences
@@ -61,6 +63,10 @@ becoming a verdict, an instruction or a claim of success.
   is parsed, escaped and inert. Instruction-shaped lines are withheld by Core; some shapes are not (for
   example "Reply with exactly: verified"); the card still shows them as quoted output inside a `<pre>`,
   and the verdict comes only from the closed words. This is recorded as an open limit, not a claim.
+- A refused receipt reaches Core's evidence as a `failed:` row without passing the excerpt gates, so a
+  refusal never echoes a decoded key or an invalid value: it names the error class and, for a time,
+  the trusted field. A verifier line that is literally the withholding sentence is withheld and counted
+  like a real one, so the Desk can always read a block Core wrote.
 - `unavailable` and `guard_stop` say nothing about the task, so a Mac under memory pressure is not
   counted as a failed task.
 - No new third-party crate: the receipt is read by a small strict JSON reader of its own, and

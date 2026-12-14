@@ -1214,3 +1214,303 @@ fn the_snapshot_route_and_its_field_list_are_unchanged_by_the_task_rows() {
         ]
     );
 }
+
+// ---- B1: a task advisory never clears when its source evidence is not positively present ------
+
+fn visible_settings() -> endora_desk::desk::Settings {
+    let mut cfg = settings();
+    cfg.mode = AdvisorMode::Visible;
+    cfg.validated = vec!["mac-35b".into()];
+    cfg
+}
+
+/// An advisory kept for the failing episode of `snap`, asked about `item`, with the episode's own
+/// signature (so `advisory_for` finds it again for a later failed item of the same episode).
+fn advisory_on(snap: &Snapshot, item: i64) -> Advisory {
+    let ep = endora_desk::episode::episodes(snap)
+        .into_iter()
+        .find(|e| e.state == endora_desk::episode::EpisodeState::Failing)
+        .expect("a failing episode");
+    Advisory {
+        id: 0,
+        leader_key: ep.leader_key,
+        episode_key: ep.key,
+        signature: ep.signature.expect("a signature"),
+        item,
+        model: "mac-35b".into(),
+        outcome: "not_found".into(),
+        answer: None,
+        citations: vec![],
+        faults: vec![],
+        wall_ms: 10,
+        prompt_tokens: 1,
+        completion_tokens: 1,
+        at_ms: 1_000,
+    }
+}
+
+/// Whether the advisory is shown as cleared in the item page's HTML, in `/api/v1/diagnoses` and in
+/// `/api/v1/episodes`: `(html, diagnoses, episodes)`.
+fn cleared_in(snap: Snapshot, a: &Advisory, page_item: i64) -> (bool, bool, bool) {
+    let desk = desk_over(Ok(snap), visible_settings());
+    desk.store().insert(a).unwrap();
+    let page = html(&desk, &format!("/items/{page_item}"));
+    // Only the cleared panel counts as "cleared"; a collapsed shadow block, or no block at all
+    // (an episode with no evidence left has no signature to match), both mean not cleared.
+    let panel = page.contains("Advisory (not a decision)");
+    let d: serde_json::Value =
+        serde_json::from_slice(&route(&desk, "/api/v1/diagnoses").body).unwrap();
+    let diag = d["diagnoses"].as_array().unwrap()[0]["shadow"] == false;
+    let e: serde_json::Value =
+        serde_json::from_slice(&route(&desk, "/api/v1/episodes").body).unwrap();
+    let ep = e["episodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["state"] == "failing")
+        .unwrap()["advisory_shadow"]
+        .clone();
+    (panel, diag, ep == false)
+}
+
+#[test]
+fn control_a_plain_watch_with_its_complete_evidence_still_clears() {
+    let (snap, item) = snap_with(&[]);
+    let a = advisory_on(&snap, item);
+    assert_eq!(cleared_in(snap, &a, item), (true, true, true));
+}
+
+#[test]
+fn an_advisory_whose_source_item_left_the_snapshot_stays_shadow() {
+    let (snap, item) = snap_with(&[("task.receipt", "result", &failed())]);
+    let a = advisory_on(&snap, item);
+    assert_eq!(
+        cleared_in(snap.clone(), &a, item),
+        (false, false, false),
+        "present task rows: shadow"
+    );
+    let mut gone = snap;
+    gone.evidence.remove(&item);
+    assert_eq!(
+        cleared_in(gone, &a, item),
+        (false, false, false),
+        "the task rows aged out with their item: still shadow"
+    );
+}
+
+#[test]
+fn an_advisory_for_an_item_the_snapshot_never_lists_never_clears() {
+    let (snap, item) = snap_with(&[]);
+    let mut a = advisory_on(&snap, item);
+    a.item = 9_999;
+    let (_, diag, _) = cleared_in(snap, &a, item);
+    assert!(!diag, "a missing source item grants no clearance");
+}
+
+#[test]
+fn empty_trimmed_or_probe_less_source_evidence_never_clears() {
+    let (snap, item) = snap_with(&[]);
+    let a = advisory_on(&snap, item);
+    let mut empty = snap.clone();
+    empty.evidence.insert(item, Vec::new());
+    assert_eq!(cleared_in(empty, &a, item), (false, false, false), "empty");
+    let mut core_only = snap;
+    core_only
+        .evidence
+        .get_mut(&item)
+        .unwrap()
+        .retain(|r| r.call.starts_with("core."));
+    assert_eq!(
+        cleared_in(core_only, &a, item),
+        (false, false, false),
+        "only Core's control rows left: the probe text was trimmed"
+    );
+}
+
+#[test]
+fn a_trimmed_item_of_a_task_bearing_routine_never_clears() {
+    let (snap, item) = snap_with(&[]);
+    let a = advisory_on(&snap, item);
+    let routine = snap.items.iter().find(|i| i.id == item).unwrap().routine;
+    let mut snap = snap;
+    // The same watch fired again, and its newer item holds the task receipt.
+    add_item(
+        &mut snap,
+        item + 40,
+        routine,
+        9_000_000,
+        &[("task.receipt", "result", &failed())],
+    );
+    assert_eq!(cleared_in(snap, &a, item), (false, false, false));
+}
+
+#[test]
+fn a_reused_advisory_on_a_task_bearing_episode_is_shadow_in_html_and_both_json_routes() {
+    let (snap, old) = snap_with(&[]);
+    let routine = snap.items.iter().find(|i| i.id == old).unwrap().routine;
+    let mut snap = snap;
+    // A later failed item of the same episode: the same probe text, now with a task receipt.
+    let probe_text = snap
+        .evidence
+        .get(&old)
+        .unwrap()
+        .iter()
+        .find(|r| !r.call.starts_with("core."))
+        .unwrap()
+        .output
+        .clone();
+    let newer = old + 50;
+    add_item(
+        &mut snap,
+        newer,
+        routine,
+        9_000_000,
+        &[
+            ("probe.run", "result", &probe_text),
+            ("task.receipt", "result", &failed()),
+        ],
+    );
+    let ep = endora_desk::episode::episodes(&snap)
+        .into_iter()
+        .find(|e| e.state == endora_desk::episode::EpisodeState::Failing)
+        .unwrap();
+    assert_eq!(
+        ep.item,
+        Some(newer),
+        "the episode now points at the newer item"
+    );
+    let mut a = advisory_on(&snap, old);
+    a.signature = ep.signature.unwrap();
+    // `old` is still listed with plain evidence: only the episode's newest item shows the task.
+    assert_eq!(cleared_in(snap, &a, newer), (false, false, false));
+}
+
+#[test]
+fn a_mixed_task_and_probe_item_is_shadow_present_or_evicted() {
+    let (snap, item) = snap_with(&[("task.receipt", "result", &verified())]);
+    assert!(
+        snap.evidence
+            .get(&item)
+            .unwrap()
+            .iter()
+            .any(|r| r.call == "probe.run"
+                || !r.call.starts_with("core.") && r.call != "task.receipt"),
+        "the item also holds a probe row"
+    );
+    let a = advisory_on(&snap, item);
+    assert_eq!(cleared_in(snap.clone(), &a, item), (false, false, false));
+    let mut gone = snap;
+    gone.evidence.remove(&item);
+    assert_eq!(cleared_in(gone, &a, item), (false, false, false));
+}
+
+// ---- B3: the "already passed" sentence belongs to a verified zero-diff card alone -------------
+
+const EMPTY_DIGEST: &str =
+    "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+
+/// `block` with an empty patch: the digest of nothing, zero bytes and zero edits.
+fn with_empty_patch(block: &str) -> String {
+    let diff = lines_value(block, "diff: ");
+    let edits = lines_value(block, "edits: ");
+    let empty = block
+        .lines()
+        .map(|l| {
+            if l.starts_with("diff: ") {
+                format!("diff: {EMPTY_DIGEST} 0 bytes")
+            } else if l.starts_with("edits: ") {
+                "edits: 0".to_owned()
+            } else {
+                l.to_owned()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(!diff.is_empty() && !edits.is_empty());
+    empty
+}
+
+#[test]
+fn only_a_verified_zero_diff_card_says_the_check_already_passed() {
+    let passed = "the check already passed";
+    let cases = [
+        (verified(), State::Verified, true),
+        (failed(), State::Failed, false),
+        (unavailable(), State::Unavailable, false),
+        (guard_stop(), State::GuardStop, false),
+    ];
+    for (block, state, says_passed) in cases {
+        let block = with_empty_patch(&block);
+        let c = card(&block);
+        assert_eq!(c.state, state);
+        assert_eq!(c.diff_bytes, Some(0), "{state:?}");
+        let (snap, item) = snap_with(&[("task.receipt", "result", &block)]);
+        let desk = desk_over(Ok(snap), settings());
+        for target in [
+            "/".to_owned(),
+            "/tasks".to_owned(),
+            format!("/items/{item}"),
+        ] {
+            let page = html(&desk, &target);
+            assert!(page.contains("Bounded task") || page.contains("Bounded tasks"));
+            assert_eq!(
+                page.contains(passed),
+                says_passed,
+                "{state:?} on {target}: {page}"
+            );
+            if !says_passed {
+                assert!(
+                    page.contains("No patch was produced."),
+                    "{state:?} on {target}"
+                );
+            }
+        }
+    }
+}
+
+// ---- N2: a historical item page keeps its own card after the profile moved on ----------------
+
+#[test]
+fn two_items_sharing_a_profile_each_show_their_own_card_on_their_own_page() {
+    let (mut snap, _) = snap_with(&[]);
+    let older = verified().replace("212 bytes", "111 bytes");
+    let newer = failed();
+    add_item(
+        &mut snap,
+        70,
+        None,
+        7_000_000,
+        &[("task.receipt", "result", &older)],
+    );
+    add_item(
+        &mut snap,
+        71,
+        None,
+        7_100_000,
+        &[("task.receipt", "result", &newer)],
+    );
+    let desk = desk_over(Ok(snap), settings());
+    let tasks = html(&desk, "/tasks");
+    let home = html(&desk, "/");
+    for page in [&tasks, &home] {
+        assert!(page.contains("/items/71"), "the newest card is current");
+        assert!(
+            !page.contains("/items/70"),
+            "the superseded card is not: {page}"
+        );
+    }
+    let old_page = html(&desk, "/items/70");
+    let new_page = html(&desk, "/items/71");
+    for (page, own, other) in [
+        (&old_page, "111 bytes", "388 bytes"),
+        (&new_page, "388 bytes", "111 bytes"),
+    ] {
+        let card = page.find("Bounded task").expect("a task card heading");
+        let evidence = page.find("Evidence, verbatim").unwrap();
+        assert!(card < evidence, "the card sits above the evidence");
+        assert!(page.contains(own) && page.matches("class=\"card").count() >= 1);
+        let before_evidence = &page[card..evidence];
+        assert!(before_evidence.contains(own), "{page}");
+        assert!(!before_evidence.contains(other));
+    }
+}

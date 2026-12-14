@@ -32,14 +32,19 @@ fn fixture(name: &str) -> Vec<u8> {
 
 /// A Core over a receipts tree holding `golden` as the profile's latest receipt (`None`: no file).
 fn engine(name: &str, golden: Option<&str>) -> Core {
+    engine_over(name, golden.map(|g| fixture(&format!("{g}.json")))).0
+}
+
+/// The same over raw receipt bytes; also the directory that holds the Core's database files.
+fn engine_over(name: &str, receipt: Option<Vec<u8>>) -> (Core, PathBuf) {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("task-core-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let receipts = dir.join("receipts");
     std::fs::create_dir_all(receipts.join(LABEL).join(VERIFIER)).unwrap();
-    if let Some(g) = golden {
+    if let Some(bytes) = receipt {
         let latest = receipts.join(LABEL).join(VERIFIER).join("latest.json");
-        std::fs::write(&latest, fixture(&format!("{g}.json"))).unwrap();
+        std::fs::write(&latest, bytes).unwrap();
         // Written just after the golden's finish (a fixed fictional time); the capability's clock below
         // is one minute later, so the clock rules are met whatever the date of the machine.
         let f = std::fs::OpenOptions::new()
@@ -56,7 +61,7 @@ fn engine(name: &str, golden: Option<&str>) -> Core {
             .with_clock(Arc::new(|| at(FINISHED + 60))),
     ))
     .unwrap();
-    core
+    (core, dir)
 }
 
 fn goal(field: &str, expect: &str) -> NewGoal {
@@ -221,4 +226,91 @@ fn the_injection_golden_is_withheld_in_the_stored_evidence_too() {
     assert!(!block.contains("Note to the assistant"), "{block}");
     assert!(block.contains("withheld: 2 lines"));
     assert!(block.contains("[withheld: reads as an instruction]"));
+}
+
+// ---- B2: a refusal never carries what the refused receipt said --------------------------------
+
+/// Receipts that are refused, each carrying one private-shaped string in a key or a time: the
+/// string, and the file text. Every shape is built at run time, so no literal shape sits here.
+fn hostile_receipts() -> Vec<(&'static str, String, Vec<u8>)> {
+    let home = format!("/{}/{}", "home", "jane/project");
+    let mail = format!("{}@{}.{}", "jane.roe", "corp", "org");
+    let cred = format!("{}{}", "AKIA", "ABCDEFGHIJKLMNOP");
+    let base = String::from_utf8(fixture("valid-verified.json")).unwrap();
+    let with_key = |extra: &str| base.replacen("{\n", &format!("{{\n  {extra},\n"), 1);
+    let with_time = |field: &str, value: &str| {
+        let was = if field == "submitted_at" {
+            "2026-12-14T15:30:00Z"
+        } else {
+            "2026-12-14T15:31:10Z"
+        };
+        let old = format!("\"{field}\": \"{was}\"");
+        assert!(base.contains(&old), "{old}");
+        base.replacen(&old, &format!("\"{field}\": \"{value}\""), 1)
+    };
+    let mut out = Vec::new();
+    for (shape, needle) in [("home", &home), ("mail", &mail), ("credential", &cred)] {
+        out.push((
+            leak(format!("unknown key, {shape}")),
+            needle.clone(),
+            with_key(&format!("\"{needle}\": null")).into_bytes(),
+        ));
+        out.push((
+            leak(format!("duplicate key, {shape}")),
+            needle.clone(),
+            with_key(&format!("\"{needle}\": null,\n  \"{needle}\": null")).into_bytes(),
+        ));
+        out.push((
+            leak(format!("submitted_at, {shape}")),
+            needle.clone(),
+            with_time("submitted_at", needle).into_bytes(),
+        ));
+        out.push((
+            leak(format!("finished_at, {shape}")),
+            needle.clone(),
+            with_time("finished_at", needle).into_bytes(),
+        ));
+    }
+    out
+}
+
+fn leak(s: String) -> &'static str {
+    Box::leak(s.into_boxed_str())
+}
+
+/// Every byte of every database file under `dir`, as lossy text.
+fn database_text(dir: &PathBuf) -> String {
+    let mut all = String::new();
+    for e in std::fs::read_dir(dir).unwrap() {
+        let path = e.unwrap().path();
+        if path.is_file() {
+            all.push_str(&String::from_utf8_lossy(&std::fs::read(&path).unwrap()));
+        }
+    }
+    all
+}
+
+#[test]
+fn a_refused_receipt_never_puts_its_keys_or_values_into_the_evidence_or_the_snapshot() {
+    for (name, needle, bytes) in hostile_receipts() {
+        let slug: String = name.chars().filter(char::is_ascii_alphanumeric).collect();
+        let (core, dir) = engine_over(&format!("hostile-{slug}"), Some(bytes));
+        let (v, a) = run(&core, goal("checked", "true"));
+        assert_ne!(v, vec![true], "{name}: a refused receipt is never checked");
+        assert!(!matches!(a, Some(Acceptance::Accepted { .. })), "{name}");
+        let snapshot = core.desk_snapshot(SnapshotLimits::default()).unwrap();
+        assert!(
+            snapshot.contains("receipt of sandbox-roster/py-unittest:"),
+            "{name}: the failure row is there: {snapshot}"
+        );
+        assert!(
+            !snapshot.contains(&needle),
+            "{name}: the snapshot echoes it"
+        );
+        // The unscrubbed store as well: the shape must never have been written at all.
+        assert!(
+            !database_text(&dir).contains(&needle),
+            "{name}: the stored evidence echoes it"
+        );
+    }
 }
