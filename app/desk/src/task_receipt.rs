@@ -574,11 +574,12 @@ pub fn is_task_infra(rows: &[EvidenceRow]) -> bool {
         })
 }
 
-/// Whether an item holds any `task.receipt` row: its advisories stay in shadow until the advisor has
-/// been calibrated on receipt-shaped rows, whatever the Desk's advisor mode.
+/// Whether an item holds any `task.receipt` (or `task.*`) row: its advisories stay in shadow until
+/// the advisor has been calibrated on receipt-shaped rows, whatever the Desk's advisor mode.
 #[must_use]
 pub fn has_task_row(rows: &[EvidenceRow]) -> bool {
-    rows.iter().any(|r| r.call == CALL)
+    rows.iter()
+        .any(|r| r.call == CALL || r.call.starts_with("task."))
 }
 
 /// Whether a row is a `task.receipt` result that does not read as the fixed block or as Core's own

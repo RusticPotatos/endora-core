@@ -1455,6 +1455,17 @@ fn a_task_scoped_goal_never_clears_even_if_all_task_rows_are_absent() {
     );
 }
 
+#[test]
+fn any_task_namespace_row_forces_shadow_matching_core_and_scope_checks() {
+    let (snap, item) = snap_with(&[("task.other", "refusal", "refused: out of scope")]);
+    let a = advisory_on(&snap, item);
+    assert_eq!(
+        cleared_in(snap, &a, item),
+        (false, false, false),
+        "a task.* row must never clear"
+    );
+}
+
 // ---- B3: the "already passed" sentence belongs to a verified zero-diff card alone -------------
 
 const EMPTY_DIGEST: &str =
