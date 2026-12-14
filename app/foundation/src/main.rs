@@ -57,7 +57,7 @@ use endora_foundation::domain::{
     AcceptancePolicy, Actor, Check, Criterion, DEFAULT_MAX_FAILURES, GoalId, ItemId, ItemState,
     PolicyRow, RoutineId,
 };
-use endora_foundation::infrastructure::{FileSink, SystemClock};
+use endora_foundation::infrastructure::{FileSink, SystemClock, write_snapshot_file};
 use endora_foundation_git::{
     AgentExecutor, ClaudeCode, ClaudeLimits, Config as GitConfig, Confinement, GitChange, Options,
     canonical_deny_paths, mac_profile_can_read,
@@ -107,6 +107,10 @@ struct Settings {
     /// `notice-file <path>`: the append-only LOCAL file owner notices are written to (ADR 0152).
     /// There is no network sink: a future one is a new `NoticeSink` the owner has authorised.
     notice_file: Option<PathBuf>,
+    /// `snapshot-file <path>`: the file the `desk-v1` JSON snapshot is replaced in, atomically,
+    /// after each tick (work #233). A read-only viewer in another process reads it; it holds no
+    /// token or secret. Absent: nothing is written.
+    snapshot_file: Option<PathBuf>,
     /// `diagnosis-model ollama HOST:PORT MODEL`: the LOCAL model that writes advisory diagnoses of
     /// failed watches (ADR 0153). Absent by default, and then nothing is ever asked; the host must
     /// be a loopback address. Not a capability: its reply is checked and kept as advice only.
@@ -219,6 +223,7 @@ fn read_config(path: &Path) -> Result<Settings, String> {
             Some("claude-credential") if t.len() == 2 => s.credential = Some(t[1].into()),
             Some("claude-arg") if t.len() == 2 => s.claude_args.push(t[1].to_owned()),
             Some("notice-file") if t.len() == 2 => s.notice_file = Some(t[1].into()),
+            Some("snapshot-file") if t.len() == 2 => s.snapshot_file = Some(t[1].into()),
             Some("diagnosis-model") if t.len() == 4 && t[1] == "ollama" => {
                 s.diagnosis_model = Some(diagnosis::Ollama::new(t[2], t[3]).map_err(|m| at(&m))?);
             }
@@ -474,6 +479,11 @@ Off unless the line is there; a host that is not this machine is refused.
 notices: a config line `notice-file PATH` makes run-due and serve append each notice to PATH (a local,
 append-only file, one line per notice, never twice). Without it notices wait in the database for
 `notices`. Nothing is sent over a network.
+
+snapshot: a config line `snapshot-file PATH` makes run-due and serve replace PATH, atomically, with the
+`desk-v1` JSON snapshot (goals, routines, recent items, evidence, notices) a read-only viewer reads. It never
+holds the owner token or a secret. Without the line nothing is written. A file that cannot be written is
+said and retried next run; it never fails the run.
 
 exit codes: 0 ok, 1 error (a mistake in the command line, an unknown id, a failed run),
             2 refused by authority (the reason is printed).
@@ -1293,9 +1303,32 @@ fn notices_ack(core: &Core, auth: &Auth, w: &[String]) -> Out {
     Ok(())
 }
 
+/// One tick as the owner sees it: [`run_due`], then the snapshot, whatever `run_due` answered (a
+/// refusal by the stop switch is exactly when a viewer most needs the new state).
+fn run_tick(core: &Core, s: &Settings) -> Result<bool, Fail> {
+    let ran = run_due(core, s);
+    publish_snapshot(core, s);
+    ran
+}
+
+/// Replaces the `snapshot-file`, if the config names one. A snapshot that cannot be made or
+/// written is said once per run and left for the next tick: a viewer is never a reason to fail.
+fn publish_snapshot(core: &Core, s: &Settings) {
+    let Some(path) = &s.snapshot_file else {
+        return;
+    };
+    let written = core
+        .desk_snapshot(endora_foundation::application::SnapshotLimits::default())
+        .map_err(|e| e.to_string())
+        .and_then(|json| write_snapshot_file(path, &json));
+    if let Err(why) = written {
+        println!("snapshot: not written ({why}): will retry next run");
+    }
+}
+
 /// `run-due` as a command: what `run_due` printed, or one line saying why it printed nothing.
 fn run_due_command(core: &Core, s: &Settings) -> Out {
-    if !run_due(core, s)? {
+    if !run_tick(core, s)? {
         let n = core.store().routines().map_err(err)?.len();
         if n == 0 {
             println!("no routines: a goal needs a routine to make items");
@@ -1342,7 +1375,7 @@ fn serve(core: &Core, s: &Settings, w: &[String]) -> Out {
     println!("serving: run-due every {every} s (SIGTERM stops)");
     let mut paused = false;
     while !stop.load(Ordering::Relaxed) {
-        match run_due(core, s) {
+        match run_tick(core, s) {
             Ok(_) => paused = false,
             Err(Fail::Refused(why)) => {
                 if !paused {

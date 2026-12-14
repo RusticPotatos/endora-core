@@ -1,0 +1,127 @@
+Status: EXPERIMENTAL
+
+# The Desk and the `desk-v1` snapshot
+
+The Desk (`endora-desk`, `app/desk`) is a read-only window on Core. Core writes one JSON file, the
+`desk-v1` snapshot; the Desk reads that file and nothing else of Core's. This page is the contract
+between them and the Desk's own HTTP interface. The decision is [ADR 0155](../adr/0155-the-desk-a-read-only-window-on-core.md).
+
+## What the Desk is not
+
+- It does not write to Core, call Core, hold Core's owner token or open Core's database.
+- It answers `GET` and `HEAD` only. Every other method gets `405` with `Allow: GET, HEAD`, except
+  that when an `allow-login` list is set the login check comes first (see "Order of checks").
+- It starts no process and has no container runtime access. A test fails the build if its source
+  names a process call, the container runtime or its socket.
+- It adds no third-party crate (`serde_json`, `rusqlite` and `sha2` are already in the lock file).
+
+## Core side: the `snapshot-file` config line
+
+```text
+snapshot-file /path/to/snapshot.json
+```
+
+Each `run-due` and `serve` tick writes the snapshot atomically (a temp file in the same directory,
+synced, then renamed; mode 644), also when the stop switch refuses the run, so the Desk can show the
+stop. A snapshot that cannot be written is said on the run's output and retried on the next run; it
+never fails the run. Without the line nothing is written. The writer makes a fresh, uniquely named
+temporary file with `create_new` (it never follows or truncates anything already at that name), so
+a planted symlink cannot redirect a write. Core never reads credential storage or `owner.token` into
+the file. Every free-text field it exports (goal, criterion, routine, item and notice titles,
+reasons, evidence, diagnosis answers and faults) passes through the same shape-based scrubber as
+`diagnose` (`DB_PASSWORD=...`, `Bearer ...`, known key shapes, private key blocks). The scrubber
+recognizes credentials by shape and by the name they are given; it cannot find an arbitrary secret
+written as plain prose, so the guarantee is "known shapes are removed", not "no secret can appear".
+Protocol ids, timestamps and enum names are not scrubbed.
+
+## The `desk-v1` document
+
+Top level fields: `schema` (`"desk-v1"`), `generated_at_ms`, `core` (`version`, `store_schema`),
+`stop_switch`, `goals`, `routines`, `items`, `evidence`, `needs_owner`, `notices`, `diagnoses`.
+
+- `goals`: id, title, why, state, acceptance policy, tier, `items_total`, `items_by_state`, `stopped`.
+- `routines`: id, goal, title, status (`running`, `paused_failures`, `paused_owner`, `retired`),
+  cadence and failure counts.
+- `items`: recent items per goal (bounded), with state and timestamps.
+- `evidence`: rows by item id for the newest items only, each clipped (`[truncated: kept N of M
+  characters]`) and bounded in count.
+- `needs_owner`: what waits for the owner (accept, confirm, resume goal).
+- `notices`: the failing and recovered notices with their keys (`rN-failing-<ms>`, `rN-recovered-<ms>`).
+- `diagnoses`: Core's own advisory diagnoses (ADR 0153), if any.
+
+The Desk parses these into typed values (unknown fields are ignored, so Core may add fields; a
+different `schema` string, a file over 16 MiB or malformed JSON is refused) and re-serializes only
+the typed fields.
+
+## Desk side: HTTP
+
+| Path | What |
+|---|---|
+| `/` | Home: stop switch, what needs the owner, failing watches, the freshness of the data |
+| `/goals`, `/goals/ID`, `/routines`, `/episodes`, `/items/ID`, `/about` | Responsive HTML, no script, no outside resource, every value escaped |
+| `/api/v1/snapshot` | The snapshot plus a `desk` object (`as_of_ms`, `age_ms`, `stale`, `advisor_mode`, `models`) |
+| `/api/v1/health` | `{schema, status, ok, stale, age_ms, ...}`: `200` only when `ok`, else `503` |
+| `/api/v1/episodes` | Failure episodes derived from the notices, with the advisory if any |
+| `/api/v1/diagnoses` | The Desk's own advisories (`shadow` flag, tokens, no cost) |
+
+### Status codes by snapshot state
+
+| Snapshot | HTML pages | `/api/v1/snapshot`, `episodes`, `diagnoses` | `/api/v1/health` |
+|---|---|---|---|
+| fresh | `200` | `200` | `200`, `ok: true`, `stale: false`, `status: "ok"` |
+| stale (older than `stale-seconds`) | `200` with a red "stale" banner | `200`; only `/api/v1/snapshot` carries `desk.stale: true`, `episodes` and `diagnoses` return their data with no `desk` object | `503`, `ok: false`, `stale: true`, `status: "stale"` |
+| missing, unreadable, corrupt or unknown schema | `503` with a sentence (`/about` excepted, below) | `503` with `error.kind` | `503`, `ok: false`, `stale: true`, `status` = the same kind, plus `error` |
+
+A stale snapshot is deliberately still shown (the last known data, plainly marked, is more useful to
+a person than a blank page), but nothing that reads a status code alone is told a stale Core is
+healthy: `/api/v1/health` is the endpoint for that and it answers `503`. An unusable snapshot is
+`503` on every data route and every page but one, never an empty page that looks healthy. The exception
+is `/about`, which describes the Desk itself, needs no Core data, and answers `200` even when the
+snapshot is missing, unreadable, corrupt or of an unknown schema. In the health body `stale` is true
+whenever there is no fresh data, including when there is no readable snapshot at all.
+
+### Listen address
+
+The listen address must be loopback (`--listen`, or `listen` in the config). The Desk resolves it to
+socket addresses, requires every one to be loopback, and binds exactly those addresses, so a name
+is not resolved a second time between the check and the bind. There is no flag or setting that
+lifts this: `0.0.0.0`, `[::]` and any non-loopback host are refused at start, and an unknown
+argument (including the removed `--allow-non-loopback-for-tests`) is an error.
+
+### Order of checks
+
+1. If an `allow-login` list is configured, the `Tailscale-User-Login` header of a proxy on the same
+   host must be on it, else `403` (any method; no `Allow` header, so a stranger learns nothing about
+   what the Desk accepts).
+2. Then the method: anything but `GET` or `HEAD` is `405` with `Allow: GET, HEAD`.
+3. Then the route. So an unauthorized `POST` is `403`, an authorized or unrestricted `POST` is `405`.
+
+### The Desk's own database
+
+`desk.db` records its schema version in `meta`. A file whose version is newer than the program's, or
+is not a number, is refused before any table or index is made, so a rollback to an older Desk never
+alters a newer file.
+
+## The advisor (shadow by default)
+
+When the config names a model (`model LABEL HOST:PORT MODEL [reasoning-none]`, loopback only) the
+Desk asks it why a failed watch failed, using Core's own checks (`domain::diagnosis`, including the
+guard that refuses a quote that gives orders) through `application::advise`. Advisories are stored
+in the Desk's own `desk.db` (mode 600), once per fan-out of identical failures within 15 minutes, at
+most one chain per tick and 12 per day. In `advisor shadow` (the default) an advisory is shown only
+as "unvalidated advisory (shadow)". It is shown as the advisory only when `advisor visible` is set
+and the model's label is in `validated`. Nothing reads an advisory back into an action.
+
+## Config
+
+```text
+snapshot /path/to/snapshot.json
+db /path/to/desk.db
+listen 127.0.0.1:8794
+model mac-35b 127.0.0.1:11437 some-model reasoning-none
+advisor shadow
+validated mac-35b
+allow-login jane.doe@example.com
+stale-seconds 600
+poll-seconds 30
+```

@@ -29,21 +29,33 @@ fn doc_of(
 }
 
 #[test]
-fn the_sources_are_the_items_own_evidence_rows() {
+fn the_sources_are_the_items_own_probe_rows_and_not_cores_control_rows() {
     let (core, item) = failed_watch(LOG);
-    let names: Vec<String> = core
-        .diagnosis_sources(item)
-        .unwrap()
-        .into_iter()
-        .map(|(n, _)| n)
-        .collect();
+    let sources = core.diagnosis_sources(item).unwrap();
     assert!(
-        names.len() >= 2,
-        "probe row and the watch's control row: {names:?}"
+        sources.iter().all(|(n, _)| n.starts_with("evidence-")),
+        "{sources:?}"
     );
+    // The probe's own text is kept.
     assert!(
-        names.iter().all(|n| n.starts_with("evidence-")),
-        "{names:?}"
+        sources.iter().any(|(_, t)| t.contains("status 137")),
+        "{sources:?}"
+    );
+    // Core's own control rows ("item started", "watch failed: criterion 1 not met ...") are
+    // tautologies, never evidence of a cause, so the model is never shown them.
+    assert!(
+        sources
+            .iter()
+            .all(|(_, t)| !t.contains("criterion") && !t.contains("item started")),
+        "{sources:?}"
+    );
+    // The store still holds the control rows: only the sources are narrower.
+    assert!(
+        core.store()
+            .evidence_for(item)
+            .unwrap()
+            .iter()
+            .any(|e| e.call.starts_with("core."))
     );
 }
 

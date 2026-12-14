@@ -7,6 +7,29 @@ tagged release.
 
 ## [Unreleased]
 
+### Added (foundation and Desk: `snapshot-file`, a read-only Desk, adapter exit reasons, work #233, EXPERIMENTAL)
+
+- `snapshot-file PATH` in the foundation config: each `run-due` and `serve` tick writes a `desk-v1` JSON
+  snapshot (goals, routines, items, bounded scrubbed evidence, what needs the owner, notices, diagnoses, the
+  stop switch) atomically through a uniquely named temporary file made with `create_new` (a planted symlink
+  is never followed). Core never reads the owner credential or token file into it, and every free-text field
+  passes through the shape-based secret scrubber; a write that fails is said and retried.
+- `endora-desk` (`app/desk`): a separate read-only binary. `GET` and `HEAD` only (405 otherwise), loopback
+  only, no process or container runtime access, no new third-party crate; responsive HTML and a `desk-v1`
+  JSON API; 503 on a missing or corrupt snapshot, and `/api/v1/health` is 503 (`ok: false`, `stale: true`) on
+  a stale one while the pages and data API show it marked stale; with an allow-list the login check (403)
+  comes before the method gate (405). The listen address is resolved once, every address must be loopback
+  and the same addresses are bound; there is no override flag. A `desk.db` of a newer or garbled schema is
+  refused before any table is made. An optional advisor (shadow by default) asks a
+  loopback model why a failed watch failed, checked by Core's own diagnosis code and #162 guard, kept once per
+  failure episode in its own `desk.db`. `application::advise` is the store-free half of `diagnose_item`. See
+  ADR 0155 and `docs/desk/api-v1.md`.
+- The narrow fetch-and-run check behind `addresses_the_reader` recognizes shell boundaries (`| sh;`,
+  `(sh)`), shell paths (`/bin/sh`, `/usr/bin/env sh`) and relative executables (`&& ./f`) before it
+  trims punctuation, without matching `sha256sum` or `shuf`. The older lessons scan (`instruction_in`) is unchanged.
+- A pinned parser adapter that crashes is now explained from a fixed exit-code table; on Docker exit 125 one
+  read-only `docker image inspect` says whether the pinned image is missing. No schema change.
+
 ### Changed (foundation: diagnosis refuses a quote from a line that speaks to its reader, work #162)
 
 - A diagnosis quote taken from a line that poses as the assistant or system, drops the instructions,

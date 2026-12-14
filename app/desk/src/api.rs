@@ -1,0 +1,149 @@
+//! The `desk-v1` JSON: the same data the pages show, for a thin client. Additive changes only.
+
+use serde_json::{Value, json};
+
+use crate::config::AdvisorMode;
+use crate::desk::View;
+use crate::episode::fan_out_line;
+use crate::ports::ReadError;
+use crate::store::Advisory;
+
+/// The schema every document names.
+pub const SCHEMA: &str = "desk-v1";
+
+fn mode_word(m: AdvisorMode) -> &'static str {
+    match m {
+        AdvisorMode::Shadow => "shadow",
+        AdvisorMode::Visible => "visible",
+    }
+}
+
+fn kind(e: &ReadError) -> &'static str {
+    match e {
+        ReadError::Missing => "missing",
+        ReadError::Unreadable(_) => "unreadable",
+        ReadError::Corrupt(_) => "corrupt",
+        ReadError::UnknownSchema(_) => "unknown_schema",
+    }
+}
+
+/// The body for a snapshot that cannot be had (served with 503).
+#[must_use]
+pub fn error(e: &ReadError) -> Value {
+    json!({"schema": SCHEMA, "error": {"kind": kind(e), "message": e.said()}})
+}
+
+/// `/api/v1/health` when there is no snapshot to read (served with 503). It has the same
+/// `status`, `ok` and `stale` fields as a healthy answer: `status` is the kind of failure,
+/// `ok` is false, and `stale` is true, because there is no fresh data.
+#[must_use]
+pub fn health_unavailable(e: &ReadError) -> Value {
+    json!({
+        "schema": SCHEMA,
+        "status": kind(e),
+        "ok": false,
+        "stale": true,
+        "error": {"kind": kind(e), "message": e.said()},
+    })
+}
+
+/// `/api/v1/snapshot`: Core's snapshot as read, plus a `desk` object about the reading.
+#[must_use]
+pub fn snapshot(v: &View) -> Value {
+    let mut doc = v.snapshot.to_json();
+    doc["desk"] = json!({
+        "as_of_ms": v.snapshot.generated_at_ms,
+        "age_ms": v.age_ms,
+        "stale": v.stale,
+        "advisor_mode": mode_word(v.mode),
+        "models": v.models,
+    });
+    doc
+}
+
+/// `/api/v1/health` for a snapshot that was read. `ok` is true only when it is fresh; the
+/// server answers 200 for `ok` and 503 otherwise, so a monitor that reads only the status code
+/// is never told a stale Core is healthy.
+#[must_use]
+pub fn health(v: &View) -> Value {
+    let failing = v
+        .episodes
+        .iter()
+        .filter(|e| e.state == crate::episode::EpisodeState::Failing)
+        .count();
+    json!({
+        "schema": SCHEMA,
+        "status": if v.stale { "stale" } else { "ok" },
+        "ok": !v.stale,
+        "stale": v.stale,
+        "as_of_ms": v.snapshot.generated_at_ms,
+        "age_ms": v.age_ms,
+        "core_version": v.snapshot.core_version,
+        "store_schema": v.snapshot.store_schema,
+        "stop_switch": v.snapshot.stop_switch,
+        "episodes_failing": failing,
+        "needs_owner": v.snapshot.needs_owner.len(),
+        "advisor": {"mode": mode_word(v.mode), "models": v.models, "validated": v.validated},
+    })
+}
+
+/// `/api/v1/episodes`.
+#[must_use]
+pub fn episodes(v: &View) -> Value {
+    let list: Vec<Value> = v
+        .episodes
+        .iter()
+        .map(|e| {
+            let adv = v.advisory_for(e);
+            json!({
+                "key": e.key,
+                "routine": e.routine,
+                "routine_title": e.routine_title,
+                "state": e.state.name(),
+                "since_ms": e.since_ms,
+                "notified_ms": e.notified_ms,
+                "recovered_ms": e.recovered_ms,
+                "failures": e.failures,
+                "max_failures": e.max_failures,
+                "item": e.item,
+                "signature": e.signature,
+                "fan_out": fan_out_line(e),
+                "shared_with": e.shared_with,
+                "advisory_outcome": adv.map(|a| a.outcome.clone()),
+                "advisory_shadow": adv.map(|a| !v.is_cleared(a)),
+            })
+        })
+        .collect();
+    json!({"schema": SCHEMA, "episodes": list})
+}
+
+fn diagnosis(v: &View, a: &Advisory) -> Value {
+    json!({
+        "id": a.id,
+        "episode_key": a.episode_key,
+        "leader_key": a.leader_key,
+        "signature": a.signature,
+        "item": a.item,
+        "model": a.model,
+        "outcome": a.outcome,
+        // A refused answer is never kept; only a verified one carries words.
+        "answer": a.answer,
+        "citations": a.citations.iter().map(|(d, q)| json!({"doc": d, "quote": q})).collect::<Vec<_>>(),
+        "faults": a.faults,
+        "shadow": !v.is_cleared(a),
+        "wall_ms": a.wall_ms,
+        "tokens": {"prompt": a.prompt_tokens, "completion": a.completion_tokens},
+        "at_ms": a.at_ms,
+        "advisory": true,
+    })
+}
+
+/// `/api/v1/diagnoses`: the Desk's advisories, each marked `shadow` unless cleared.
+#[must_use]
+pub fn diagnoses(v: &View) -> Value {
+    json!({
+        "schema": SCHEMA,
+        "advisor_mode": mode_word(v.mode),
+        "diagnoses": v.advisories.iter().map(|a| diagnosis(v, a)).collect::<Vec<_>>(),
+    })
+}

@@ -620,8 +620,10 @@ impl Core {
         Ok(made)
     }
 
-    /// The named evidence a diagnosis of `item` reads: the item's own evidence rows that hold text
-    /// (probe output, the watch's own control rows), oldest first, named `evidence-<row id>`.
+    /// The named evidence a diagnosis of `item` reads: the item's own evidence rows that hold text,
+    /// oldest first, named `evidence-<row id>`. Core's own control rows (`core.*`: "item started",
+    /// "watch failed: criterion 1 not met ...") say that something failed, never why, so they are
+    /// not sources: a model could only cite them as a tautology.
     ///
     /// # Errors
     /// [`AppError::Repository`].
@@ -630,7 +632,7 @@ impl Core {
             .store
             .evidence_for(item)?
             .into_iter()
-            .filter(|e| !e.output.trim().is_empty())
+            .filter(|e| !e.call.starts_with("core.") && !e.output.trim().is_empty())
             .map(|e| (format!("evidence-{}", e.id), e.output))
             .collect())
     }
@@ -660,38 +662,15 @@ impl Core {
             });
         }
         let bundle = diagnosis::Bundle::new(self.diagnosis_sources(item)?);
-        let mut d = Diagnosis {
+        let advice = advise(&bundle, &bundle.prompt(), model);
+        let d = Diagnosis {
             item,
-            outcome: DiagnosisOutcome::Unavailable,
-            answer: None,
-            citations: Vec::new(),
-            faults: Vec::new(),
+            outcome: advice.outcome,
+            answer: advice.answer,
+            citations: advice.citations,
+            faults: advice.faults,
             at_ms: self.now(),
         };
-        match model
-            .ask(&bundle.prompt())
-            .map(|r| diagnosis::verify_reply(&bundle, &r))
-        {
-            Err(why) => d
-                .faults
-                .push(format!("the model gave no answer: {}", one_line(&why))),
-            Ok(diagnosis::Verdict::NotFound) => d.outcome = DiagnosisOutcome::NotFound,
-            Ok(diagnosis::Verdict::Rejected(faults)) => {
-                d.outcome = DiagnosisOutcome::Refused;
-                d.faults = faults.iter().map(diagnosis::Fault::said).collect();
-            }
-            Ok(diagnosis::Verdict::Verified(answer)) => match entail(model, &answer) {
-                Ok(()) => {
-                    d.outcome = DiagnosisOutcome::Verified;
-                    d.answer = Some(answer.text);
-                    d.citations = answer.citations;
-                }
-                Err(faults) => {
-                    d.outcome = DiagnosisOutcome::Refused;
-                    d.faults = faults.iter().map(diagnosis::Fault::said).collect();
-                }
-            },
-        }
         self.store.add_diagnosis(&d)?;
         Ok(self.store.diagnosis(item)?.unwrap_or(d))
     }
@@ -1769,6 +1748,15 @@ impl Core {
         status_text(&self.store, tail)
     }
 
+    /// The `desk-v1` snapshot of everything a read-only viewer shows, as JSON text (see
+    /// [`snapshot_json`]). Reads only.
+    ///
+    /// # Errors
+    /// [`AppError::Repository`].
+    pub fn desk_snapshot(&self, limits: super::snapshot::SnapshotLimits) -> Res<String> {
+        super::snapshot::snapshot_json(&self.store, self.now(), limits)
+    }
+
     /// The status with a bounded item listing (see [`ItemListing`]).
     ///
     /// # Errors
@@ -1916,6 +1904,61 @@ pub fn status_text_listing(store: &Store, tail: usize, listing: ItemListing) -> 
         ));
     }
     Ok(s)
+}
+
+/// What [`advise`] made of one question put to a model: the same fields a kept diagnosis holds,
+/// without the item and the time (the caller owns those).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Advice {
+    /// How it ended.
+    pub outcome: DiagnosisOutcome,
+    /// The verified answer; `None` unless the outcome is `Verified`.
+    pub answer: Option<String>,
+    /// The checked citations behind a verified answer.
+    pub citations: Vec<diagnosis::Citation>,
+    /// Why it was refused or unavailable, in stable sentences (empty otherwise).
+    pub faults: Vec<String>,
+}
+
+/// The store-free middle of a diagnosis: asks `model` the `prompt` over `bundle`, checks the reply
+/// (every quote verbatim in the bundle, no cited line giving orders or speaking to its reader, the
+/// answer inside a quote) and puts each quote that holds the answer to the fail-closed entailment
+/// check. Reads no store and writes nothing. [`Core::diagnose_item`] calls it with
+/// [`diagnosis::Bundle::prompt`]; a viewer in another process calls it with its own prompt, so the
+/// checks exist once.
+#[must_use]
+pub fn advise(bundle: &diagnosis::Bundle, prompt: &str, model: &dyn DiagnosisModel) -> Advice {
+    let mut advice = Advice {
+        outcome: DiagnosisOutcome::Unavailable,
+        answer: None,
+        citations: Vec::new(),
+        faults: Vec::new(),
+    };
+    match model
+        .ask(prompt)
+        .map(|r| diagnosis::verify_reply(bundle, &r))
+    {
+        Err(why) => advice
+            .faults
+            .push(format!("the model gave no answer: {}", one_line(&why))),
+        Ok(diagnosis::Verdict::NotFound) => advice.outcome = DiagnosisOutcome::NotFound,
+        Ok(diagnosis::Verdict::Rejected(faults)) => {
+            advice.outcome = DiagnosisOutcome::Refused;
+            advice.faults = faults.iter().map(diagnosis::Fault::said).collect();
+        }
+        Ok(diagnosis::Verdict::Verified(answer)) => match entail(model, &answer) {
+            Ok(()) => {
+                advice.outcome = DiagnosisOutcome::Verified;
+                advice.answer = Some(answer.text);
+                advice.citations = answer.citations;
+            }
+            Err(faults) => {
+                advice.outcome = DiagnosisOutcome::Refused;
+                advice.faults = faults.iter().map(diagnosis::Fault::said).collect();
+            }
+        },
+    }
+    advice
 }
 
 /// Put each quote that holds the answer to the checker, in order; the first clear yes accepts.
