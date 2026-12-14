@@ -25,18 +25,26 @@
 //!    `-lsNN` rebuild never makes a tag newer: it stays `up_to_date`.
 
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use endora_foundation::application::{CallFailure, CallOutput, Capability};
 use endora_foundation::domain::{BudgetMode, CallSpec, Fact, Field};
 use endora_kernel::{Reversibility, Tier};
 
 use crate::registry::{
-    ALLOWED_HOSTS, Parsed, TagSource, cmp_core, parse, pin_ok, read_pages, repository,
+    ALLOWED_HOSTS, Parsed, PinRules, TagSource, cmp_core, parse, pin_ok, read_pages_for_pin,
+    repository,
 };
 
 /// The call name Core routes to this capability.
 pub const CALL: &str = "registry.pin";
+
+/// The record budget of one call: a hundred records a page, five hundred in all. Every entry of a
+/// page's `results` counts, a complete tag or not, and a listing over it fails the call.
+const RECORD_RULES: PinRules = PinRules {
+    per_page: 100,
+    total: 500,
+};
 
 /// Most image names an owner may allow-list.
 pub const MOST_IMAGES: usize = 64;
@@ -196,29 +204,88 @@ pub(crate) fn digest_valid(d: &str) -> bool {
         .is_some_and(|h| h.len() == 64 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
 }
 
-/// `YYYY-MM-DDTHH:MM:SS`, an optional fraction, and `Z`.
-fn pushed_valid(p: &str) -> bool {
-    let Some(body) = p.strip_suffix('Z') else {
-        return false;
-    };
+/// A push time as an instant: the calendar and clock fields and the fraction as nanoseconds, so
+/// two spellings of one moment are equal and an earlier moment is smaller, whatever the spelling
+/// (`...00Z` is before `...00.9Z`; as strings it sorts after).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Instant {
+    year: u16,
+    month: u8,
+    day: u8,
+    hour: u8,
+    minute: u8,
+    second: u8,
+    nanos: u32,
+}
+
+fn days_in(year: u16, month: u8) -> u8 {
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => 0,
+    }
+}
+
+/// `YYYY-MM-DDTHH:MM:SS`, an optional fraction of 1 to 9 digits, and `Z`, with a real calendar date
+/// (month 1-12, a day the month has, leap years included) and a real clock time (a leap second
+/// `:60` is not accepted).
+fn parse_pushed(p: &str) -> Option<Instant> {
+    let body = p.strip_suffix('Z')?;
     let (main, frac) = body
         .split_once('.')
         .map_or((body, None), |(m, f)| (m, Some(f)));
     let shape = "dddd-dd-ddTdd:dd:dd";
-    main.len() == shape.len()
+    let shaped = main.len() == shape.len()
         && main.chars().zip(shape.chars()).all(
             |(c, k)| {
                 if k == 'd' { c.is_ascii_digit() } else { c == k }
             },
-        )
-        && frac.is_none_or(|f| !f.is_empty() && f.bytes().all(|b| b.is_ascii_digit()))
+        );
+    if !shaped {
+        return None;
+    }
+    let field = |a: usize, b: usize| main[a..b].parse::<u32>().ok();
+    let year = u16::try_from(field(0, 4)?).ok()?;
+    let month = u8::try_from(field(5, 7)?).ok()?;
+    let day = u8::try_from(field(8, 10)?).ok()?;
+    let hour = u8::try_from(field(11, 13)?).ok()?;
+    let minute = u8::try_from(field(14, 16)?).ok()?;
+    let second = u8::try_from(field(17, 19)?).ok()?;
+    if !(1..=12).contains(&month)
+        || day == 0
+        || day > days_in(year, month)
+        || hour > 23
+        || minute > 59
+        || second > 59
+    {
+        return None;
+    }
+    let nanos = match frac {
+        None => 0,
+        Some(f) if (1..=9).contains(&f.len()) && f.bytes().all(|b| b.is_ascii_digit()) => {
+            format!("{f:0<9}").parse::<u32>().ok()?
+        }
+        Some(_) => return None,
+    };
+    Some(Instant {
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+        nanos,
+    })
 }
 
 /// A tag with a valid name, digest and push time.
 struct Usable {
     name: String,
     digest: String,
-    pushed: String,
+    pushed: Instant,
 }
 
 /// The usable tags (one per name: the newest push, then the larger digest), and how many raw tags
@@ -231,20 +298,21 @@ fn usable(tags: &[RawTag]) -> (BTreeMap<String, Usable>, usize) {
             ignored += 1;
             continue;
         };
-        if !(name_valid(name) && digest_valid(digest) && pushed_valid(pushed)) {
+        let pushed = parse_pushed(pushed);
+        let (true, Some(pushed)) = (name_valid(name) && digest_valid(digest), pushed) else {
             ignored += 1;
             continue;
-        }
-        let better = ok.get(name).is_none_or(|c| {
-            (pushed.as_str(), digest.as_str()) > (c.pushed.as_str(), c.digest.as_str())
-        });
+        };
+        let better = ok
+            .get(name)
+            .is_none_or(|c| (pushed, digest.as_str()) > (c.pushed, c.digest.as_str()));
         if better {
             ok.insert(
                 name.clone(),
                 Usable {
                     name: name.clone(),
                     digest: digest.clone(),
-                    pushed: pushed.clone(),
+                    pushed,
                 },
             );
         }
@@ -293,14 +361,26 @@ fn shown(u: &Usable) -> Shown {
     }
 }
 
-/// Whether `t` is a moving alias: a longer tag of its family has its numbers as a prefix.
-fn is_moving_alias(t: &(&Usable, Parsed), pool: &[(&Usable, Parsed)]) -> bool {
-    pool.iter().any(|o| {
-        o.0.name != t.0.name
-            && o.1.family == t.1.family
-            && o.1.core.len() > t.1.core.len()
-            && o.1.core[..t.1.core.len()] == t.1.core[..]
-    })
+/// Every `(family, numbers)` that is a proper prefix of some stable versioned tag's numbers, built
+/// once so that asking whether a tag is a moving alias costs one lookup, however many tags there
+/// are (the old scan over the whole list for each tag was quadratic).
+struct AliasIndex(HashSet<(String, Vec<u64>)>);
+
+impl AliasIndex {
+    fn new(versioned: &[(&Usable, Parsed)]) -> Self {
+        let mut prefixes = HashSet::new();
+        for (_, p) in versioned {
+            for k in 1..p.core.len() {
+                prefixes.insert((p.family.clone(), p.core[..k].to_vec()));
+            }
+        }
+        Self(prefixes)
+    }
+
+    /// Whether `t` is a moving alias: a longer tag of its family has its numbers as a prefix.
+    fn is_moving_alias(&self, t: &(&Usable, Parsed)) -> bool {
+        self.0.contains(&(t.1.family.clone(), t.1.core.clone()))
+    }
 }
 
 /// What the tags say about `pin`: the pure decision (the allow-list is the caller's: see
@@ -324,6 +404,7 @@ pub fn decide(pin: &str, tags: &[RawTag]) -> Outcome {
         .filter_map(|u| read_version(&u.name).map(|p| (u, p)))
         .filter(|(_, p)| !p.prerelease)
         .collect();
+    let aliases = AliasIndex::new(&versioned);
     let Some(pinned) = read_version(pin) else {
         // A floating pin (`latest`, `stable`): resolved over every usable tag read.
         let Some(listed) = by_name.get(pin) else {
@@ -332,7 +413,7 @@ pub fn decide(pin: &str, tags: &[RawTag]) -> Outcome {
         let alias = versioned
             .iter()
             .filter(|c| {
-                c.0.name != pin && c.0.digest == listed.digest && !is_moving_alias(c, &versioned)
+                c.0.name != pin && c.0.digest == listed.digest && !aliases.is_moving_alias(c)
             })
             .max_by(|a, b| order(a, b));
         match alias {
@@ -350,7 +431,7 @@ pub fn decide(pin: &str, tags: &[RawTag]) -> Outcome {
     }
     let pool: Vec<&(&Usable, Parsed)> = versioned
         .iter()
-        .filter(|c| c.1.family == pinned.family && !is_moving_alias(c, &versioned))
+        .filter(|c| c.1.family == pinned.family && !aliases.is_moving_alias(c))
         .collect();
     if pool.is_empty() {
         return out;
@@ -529,7 +610,7 @@ impl Capability for RegistryPin {
         }
         let (outcome, read) = if self.allowed.contains(&repo) {
             let mut tags = Vec::new();
-            read_pages(self.source.as_ref(), &self.host, &repo, |r| {
+            read_pages_for_pin(self.source.as_ref(), &self.host, &repo, RECORD_RULES, |r| {
                 let field = |k: &str| {
                     r.get(k)
                         .and_then(serde_json::Value::as_str)
@@ -821,6 +902,107 @@ mod tests {
             assert_eq!(o.decision, Decision::NewerStable, "{seed}");
             assert_eq!(o.candidate.as_ref().unwrap().digest, Some(dg(3)), "{seed}");
             assert_eq!(o.ignored, 0, "a duplicate is not an incomplete tag");
+        }
+    }
+
+    // ---- B7: duplicate timestamps compare as instants, not as strings --------------------------
+
+    fn at(mut tag: RawTag, pushed: &str) -> RawTag {
+        tag.pushed = Some(pushed.into());
+        tag
+    }
+
+    #[test]
+    fn a_later_fractional_instant_beats_an_earlier_whole_second_in_any_order() {
+        // `latest` moved from 1.0.0 to 1.1.0 inside the same second; the string order of
+        // `...00Z` against `...00.9Z` says the opposite of the clock.
+        let tags = [
+            t("1.0.0", 1),
+            t("1.1.0", 2),
+            at(t("latest", 1), "2026-12-01T10:00:00Z"),
+            at(t("latest", 2), "2026-12-01T10:00:00.9Z"),
+        ];
+        for seed in 0..12 {
+            let o = decide("latest", &shuffled(&tags, seed));
+            assert_eq!(o.decision, Decision::PinAlias, "{seed}");
+            assert_eq!(tag_name(&o.effective), Some("1.1.0"), "{seed}");
+        }
+        let reversed: Vec<RawTag> = tags.iter().rev().cloned().collect();
+        assert_eq!(
+            tag_name(&decide("latest", &reversed).effective),
+            Some("1.1.0")
+        );
+    }
+
+    #[test]
+    fn fractions_of_any_length_up_to_nine_digits_compare_as_one_scale() {
+        for (older, newer) in [
+            ("2026-12-01T10:00:00Z", "2026-12-01T10:00:00.000000001Z"),
+            ("2026-12-01T10:00:00.5Z", "2026-12-01T10:00:00.51Z"),
+            (
+                "2026-12-01T10:00:00.123456Z",
+                "2026-12-01T10:00:00.1234561Z",
+            ),
+            ("2026-12-01T10:00:00.999999999Z", "2026-12-01T10:00:01Z"),
+        ] {
+            let tags = [
+                t("1.0.0", 1),
+                t("1.1.0", 2),
+                at(t("latest", 1), older),
+                at(t("latest", 2), newer),
+            ];
+            for rev in [false, true] {
+                let mut v = tags.to_vec();
+                if rev {
+                    v.reverse();
+                }
+                let o = decide("latest", &v);
+                assert_eq!(tag_name(&o.effective), Some("1.1.0"), "{older} < {newer}");
+            }
+        }
+    }
+
+    #[test]
+    fn equivalent_instants_fall_to_the_larger_digest_whatever_their_spelling() {
+        // `.0Z`, `.000Z` and `Z` are one instant: the digest then decides, deterministically.
+        for spelling in ["2026-12-01T10:00:00.0Z", "2026-12-01T10:00:00.000000000Z"] {
+            let tags = [
+                t("1.0.0", 1),
+                t("1.1.0", 2),
+                at(t("latest", 1), "2026-12-01T10:00:00Z"),
+                at(t("latest", 2), spelling),
+            ];
+            for seed in 0..6 {
+                let o = decide("latest", &shuffled(&tags, seed));
+                assert_eq!(tag_name(&o.effective), Some("1.1.0"), "{spelling} {seed}");
+                assert_eq!(o.ignored, 0);
+            }
+        }
+    }
+
+    #[test]
+    fn an_impossible_calendar_date_or_clock_time_is_an_ignored_tag() {
+        for bad in [
+            "2026-02-30T00:00:00Z",
+            "2026-02-29T00:00:00Z",
+            "2026-13-01T00:00:00Z",
+            "2026-00-10T00:00:00Z",
+            "2026-04-31T00:00:00Z",
+            "2026-12-00T00:00:00Z",
+            "2026-12-01T24:00:00Z",
+            "2026-12-01T10:60:00Z",
+            "2026-12-01T10:00:60Z",
+            "2026-12-01T10:00:00.Z",
+            "2026-12-01T10:00:00.1234567890Z",
+            "2026-12-01T10:00:00.12a4Z",
+        ] {
+            let o = decide("1.4.0", &[t("1.4.0", 1), at(t("1.5.0", 2), bad)]);
+            assert_eq!((o.decision, o.ignored), (Decision::UpToDate, 1), "{bad}");
+        }
+        // A real leap day and the last second of the year are fine.
+        for ok in ["2028-02-29T00:00:00Z", "2026-12-31T23:59:59.999999999Z"] {
+            let o = decide("1.4.0", &[t("1.4.0", 1), at(t("1.5.0", 2), ok)]);
+            assert_eq!((o.decision, o.ignored), (Decision::NewerStable, 0), "{ok}");
         }
     }
 
@@ -1403,6 +1585,153 @@ mod tests {
         let (c, fake) = cap(&["example/app"], pages);
         let _ = c.call(CALL, "example/app\n1.0.0");
         assert!(fake.asked.lock().unwrap().len() <= 5);
+    }
+
+    #[test]
+    fn a_pin_ahead_of_the_saved_listing_is_up_to_date_never_a_downgrade() {
+        // The listing is a day or two old: a pin newer than its newest tag is not an error and
+        // the older tag is shown as the newest seen, never proposed.
+        let o = decide("2.0.0", &[t("1.9.0", 1), t("1.8.0", 2)]);
+        assert_eq!(pair(&o), (Proposal::Current, "up_to_date"));
+        assert_eq!(tag_name(&o.candidate), Some("1.9.0"));
+        assert_eq!(o.current.as_ref().unwrap().digest, None);
+        let o = decide("1.4.0", &[t("1.3.9", 1)]);
+        assert_eq!(o.decision, Decision::UpToDate);
+    }
+
+    // ---- B2: a pin listing stays on the repository it was asked about ----------------------------
+
+    const SECOND: &str =
+        "https://hub.docker.com/v2/repositories/example/app/tags?page=2&page_size=100";
+
+    #[test]
+    fn a_next_link_to_another_repository_on_the_same_host_is_refused_before_it_is_fetched() {
+        for foreign in [
+            "https://hub.docker.com/v2/repositories/other/app/tags?page=2",
+            "https://hub.docker.com/v2/repositories/example/application/tags?page=2",
+            "https://hub.docker.com/v2/repositories/example/app/tags/extra?page=2",
+            "https://hub.docker.com/v2/repositories/example/app/other?page=2",
+            "https://hub.docker.com/v2/repositories/example/app?page=2",
+            "https://hub.docker.com/v2/repositories/library/app/tags?page=2",
+            "https://hub.docker.com/v2/repositories/example/app/tags/../../other/app/tags",
+            "https://hub.docker.com/v2/users/example",
+            "https://hub.docker.com/",
+        ] {
+            let (c, fake) = cap(
+                &["example/app", "other/app"],
+                vec![
+                    (FIRST, Ok(page(&[t("1.4.0", 1)], Some(foreign)))),
+                    (foreign, Ok(page(&[t("9.9.9", 2)], None))),
+                ],
+            );
+            let err = c.call(CALL, "example/app\n1.4.0").expect_err(foreign);
+            assert!(
+                err.reason.contains("next page"),
+                "{foreign}: {}",
+                err.reason
+            );
+            assert_eq!(fake.asked.lock().unwrap().len(), 1, "{foreign} was fetched");
+        }
+    }
+
+    #[test]
+    fn the_same_repository_next_link_with_any_query_is_still_followed() {
+        for next in [
+            SECOND,
+            "https://hub.docker.com/v2/repositories/example/app/tags?page=2",
+            "https://hub.docker.com/v2/repositories/example/app/tags",
+        ] {
+            let (c, fake) = cap(
+                &["example/app"],
+                vec![
+                    (FIRST, Ok(page(&[t("1.4.0", 1)], Some(next)))),
+                    (next, Ok(page(&[t("1.6.0", 2)], None))),
+                ],
+            );
+            let out = c.call(CALL, "example/app\n1.4.0").unwrap();
+            assert!(out.result.contains("candidate: 1.6.0"), "{next}");
+            assert_eq!(fake.asked.lock().unwrap().len(), 2);
+        }
+    }
+
+    #[test]
+    fn a_bare_image_name_keeps_its_library_namespace_across_pages() {
+        let first = "https://hub.docker.com/v2/repositories/library/redis/tags?page_size=100&ordering=last_updated";
+        let ok = "https://hub.docker.com/v2/repositories/library/redis/tags?page=2";
+        let bad = "https://hub.docker.com/v2/repositories/redis/redis/tags?page=2";
+        let (c, _) = cap(
+            &["redis"],
+            vec![
+                (first, Ok(page(&[t("7.0.0", 1)], Some(ok)))),
+                (ok, Ok(page(&[t("7.1.0", 2)], None))),
+            ],
+        );
+        assert!(c.call(CALL, "redis\n7.0.0").is_ok());
+        let (c, fake) = cap(
+            &["redis"],
+            vec![(first, Ok(page(&[t("7.0.0", 1)], Some(bad))))],
+        );
+        assert!(c.call(CALL, "redis\n7.0.0").is_err());
+        assert_eq!(fake.asked.lock().unwrap().len(), 1);
+    }
+
+    // ---- B3: the record budget is enforced, not just requested ------------------------------------
+
+    fn many(from: u64, n: u64) -> Vec<RawTag> {
+        (from..from + n)
+            .map(|i| t(&format!("3.{}.{}", i / 100, i % 100), 1000 + i))
+            .collect()
+    }
+
+    #[test]
+    fn five_full_pages_of_a_hundred_are_read_and_decided() {
+        let urls: Vec<String> = (2..=5)
+            .map(|i| format!("https://hub.docker.com/v2/repositories/example/app/tags?page={i}"))
+            .collect();
+        let mut pages = vec![(FIRST, Ok(page(&many(0, 100), Some(urls[0].as_str()))))];
+        for i in 0..4 {
+            let next = urls.get(i + 1).map(String::as_str);
+            pages.push((
+                urls[i].as_str(),
+                Ok(page(&many(100 * (i as u64 + 1), 100), next)),
+            ));
+        }
+        let (c, fake) = cap(&["example/app"], pages);
+        let out = c.call(CALL, "example/app\n3.0.0").unwrap();
+        assert_eq!(fake.asked.lock().unwrap().len(), 5);
+        assert!(
+            out.evidence.starts_with("read 500 tags"),
+            "{}",
+            out.evidence
+        );
+        assert!(out.result.contains("candidate: 3.4.99"), "{}", out.result);
+    }
+
+    #[test]
+    fn a_page_over_a_hundred_records_fails_closed_counting_incomplete_records_too() {
+        let mut over: Vec<serde_json::Value> = many(0, 100).iter().map(result_of).collect();
+        over.push(json!({"name": "no-digest-here"}));
+        let body = json!({"next": null, "results": over}).to_string();
+        let (c, _) = cap(&["example/app"], vec![(FIRST, Ok(body))]);
+        let err = c.call(CALL, "example/app\n3.0.0").unwrap_err();
+        assert!(err.reason.contains("100"), "{}", err.reason);
+        // A hundred entries that are not even objects count as records as well.
+        let junk: Vec<serde_json::Value> = (0..101).map(|i| json!(i)).collect();
+        let body = json!({"next": null, "results": junk}).to_string();
+        let (c, _) = cap(&["example/app"], vec![(FIRST, Ok(body))]);
+        assert!(c.call(CALL, "example/app\n3.0.0").is_err());
+    }
+
+    #[test]
+    fn thousands_of_same_family_versions_decide_in_linear_time() {
+        // The old alias scan compared every tag with every other; this many would take minutes.
+        let tags: Vec<RawTag> = (0..6000u64)
+            .map(|i| t(&format!("5.{}.{}", i / 200, i % 200), 100 + i))
+            .collect();
+        let started = std::time::Instant::now();
+        let o = decide("5.0.0", &tags);
+        assert_eq!(o.decision, Decision::NewerStable);
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
     }
 
     #[test]

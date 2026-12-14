@@ -23,6 +23,15 @@ tagged release.
   competing causes or cannot tell which is not an answer, a found answer cited from such a line is refused
   (`Fault::CauseNotSettled`), and the kernel's instruction scan covers reviewer-addressed replies,
   "when asked ... answer that" and trailing-punctuation commands, each with a negative control.
+- Review hardening of #234 (independent code review, seven blocking findings): `FilePages` opens every part
+  of a page's path relative to a directory held open (no link at any step, a pipe or directory refused
+  from the opened file's own metadata); a `registry.pin` listing stays on its own repository and is held to
+  100 records a page and 500 in all, with an indexed (linear) moving-alias check and push times compared as
+  instants; the citation scan reads the `{ ... }` around a quote, so a reply planted over several lines or
+  with escaped keys is refused, while ordinary multiline JSON still verifies; an uncertainty on the same
+  line as a cause only unsettles it when it is about that cause; and the advisor skips an item for
+  `Skip::HasProposal` only when it is a pure `registry.pin` watch whose every answer reads (a mixed item
+  keeps its diagnosis). The card says "registry-listed pin", not "today". `registry.tags` is unchanged.
 
 ### Added (foundation and Desk: `snapshot-file`, a read-only Desk, adapter exit reasons, work #233, EXPERIMENTAL)
 

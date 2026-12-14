@@ -223,7 +223,23 @@ pub(crate) fn first_page_url(host: &str, repo: &str) -> String {
     format!("https://{host}/v2/repositories/{repo}/tags?page_size=100&ordering=last_updated")
 }
 
-/// The one bounded page loop both calls share: at most [`MOST_PAGES`] pages, each only from the
+/// The extra rules `registry.pin` puts on the page loop; `registry.tags` runs without them.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PinRules {
+    /// Most records (every entry of `results`, complete or not) on one page.
+    pub(crate) per_page: usize,
+    /// Most records over all pages read.
+    pub(crate) total: usize,
+}
+
+/// Whether `next` is a page of this repository's own tag list: exactly
+/// `https://<host>/v2/repositories/<repo>/tags`, then nothing or a `?query`.
+fn next_is_this_repository(host: &str, repo: &str, next: &str) -> bool {
+    next.strip_prefix(&format!("https://{host}/v2/repositories/{repo}/tags"))
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('?'))
+}
+
+/// The one bounded page loop `registry.tags` uses: at most [`MOST_PAGES`] pages, each only from the
 /// same host, and `each` is given every result object, in order, as soon as its page is read (so a
 /// caller that refuses a result stops before the next page is asked for).
 ///
@@ -234,10 +250,38 @@ pub(crate) fn read_pages(
     source: &dyn TagSource,
     host: &str,
     repo: &str,
+    each: impl FnMut(&serde_json::Value) -> Result<(), String>,
+) -> Result<(), String> {
+    walk_pages(source, host, repo, None, each)
+}
+
+/// The same loop with `registry.pin`'s rules: a `next` must be a page of the same repository (a
+/// link to another repository of the same host is refused before it is fetched, so no tag of
+/// another image is ever read as this one's), and the record budget is a limit, not a request.
+///
+/// # Errors
+/// As [`read_pages`], and a sentence when a link leaves the repository or a page or the whole
+/// listing holds more records than `rules` allow.
+pub(crate) fn read_pages_for_pin(
+    source: &dyn TagSource,
+    host: &str,
+    repo: &str,
+    rules: PinRules,
+    each: impl FnMut(&serde_json::Value) -> Result<(), String>,
+) -> Result<(), String> {
+    walk_pages(source, host, repo, Some(rules), each)
+}
+
+fn walk_pages(
+    source: &dyn TagSource,
+    host: &str,
+    repo: &str,
+    rules: Option<PinRules>,
     mut each: impl FnMut(&serde_json::Value) -> Result<(), String>,
 ) -> Result<(), String> {
     let prefix = format!("https://{host}/");
     let mut url = first_page_url(host, repo);
+    let mut seen = 0usize;
     for _ in 0..MOST_PAGES {
         let body = source.get(&url)?;
         let page: serde_json::Value =
@@ -246,12 +290,33 @@ pub(crate) fn read_pages(
             .get("results")
             .and_then(serde_json::Value::as_array)
             .ok_or("the tags page has no `results` list")?;
+        if let Some(rules) = rules {
+            seen = seen.saturating_add(results.len());
+            if results.len() > rules.per_page {
+                return Err(format!(
+                    "the tags page lists {} records; at most {} a page are read",
+                    results.len(),
+                    rules.per_page
+                ));
+            }
+            if seen > rules.total {
+                return Err(format!(
+                    "the tags listing is over {} records; that many are not read",
+                    rules.total
+                ));
+            }
+        }
         for r in results {
             each(r)?;
         }
         match page.get("next") {
             None | Some(serde_json::Value::Null) => break,
-            Some(serde_json::Value::String(n)) if n.starts_with(&prefix) => url = n.clone(),
+            Some(serde_json::Value::String(n)) if n.starts_with(&prefix) => {
+                if rules.is_some() && !next_is_this_repository(host, repo, n) {
+                    return Err(format!("the next page is not a tag page of {repo}"));
+                }
+                url = n.clone();
+            }
             Some(_) => return Err(format!("the next page is not on {host}")),
         }
     }
@@ -541,6 +606,23 @@ mod tests {
             1,
             "the foreign page was never asked for"
         );
+    }
+
+    #[test]
+    fn registry_tags_keeps_its_old_rules_for_next_links_and_page_sizes() {
+        // Work #234 constrains only `registry.pin`: this call still follows any same-host link
+        // and still reads a page of any size (it was shipped that way and stays that way).
+        let other = "https://hub.docker.com/v2/repositories/other/app/tags?page=2";
+        let big: Vec<String> = (0..150).map(|i| format!("1.{i}.0")).collect();
+        let names: Vec<&str> = big.iter().map(String::as_str).collect();
+        let (c, fake) = cap(vec![
+            (FIRST, Ok(page(&names, Some(other)))),
+            (other, Ok(page(&["9.0.0"], None))),
+        ]);
+        let out = c.call(CALL, "example/app\n1.4.0").unwrap();
+        assert_eq!(update_fact(&out), "available");
+        assert!(out.result.contains("9.0.0"), "{}", out.result);
+        assert_eq!(fake.asked.lock().unwrap().len(), 2);
     }
 
     #[test]

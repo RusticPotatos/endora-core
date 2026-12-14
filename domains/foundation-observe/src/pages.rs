@@ -7,8 +7,15 @@
 //! - **Strict mapping.** A request for `https://<host>/v2/repositories/<ns>/<name>/tags` with an
 //!   optional `page=N` reads exactly `<dir>/<ns>/<name>/page-<N>.json`, N from 1 to 5. The names
 //!   keep Core's own image alphabet; the JSON's `next` is never joined to a path.
-//! - **No escape.** No `..`, no empty or absolute part, no symlink for the file, and the file's
-//!   real path must be under the directory's real path.
+//! - **No escape, no link.** No `..`, no empty or absolute part. The directory is opened once
+//!   when the source is made and held; every part (`<ns>`, `<name>`, `page-<N>.json`) is then
+//!   opened relative to the one before it with links refused at every step, so a link anywhere on
+//!   the path, inside the feed or out of it, fails the call, and a writer who swaps a name between
+//!   a check and a use has nothing to swap into: there is no separate check, the descriptor that
+//!   is read is the one that was walked to.
+//! - **Judged on the file that is read.** Type (plain file), size and age are taken from the
+//!   opened descriptor before a byte is read, and the read is bounded again. The last part is
+//!   opened without blocking, so a named pipe or device put in a page's place fails at once.
 //! - **Bounded.** At most 4 MiB a page; the caller's loop reads at most 5 pages.
 //! - **Fresh, or closed.** A page whose modification time is older than the bound (default 48
 //!   hours) fails the call with a sentence that says so; a time more than 5 minutes in the future
@@ -21,9 +28,11 @@
 
 use std::io::Read;
 use std::ops::RangeInclusive;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
+
+use endora_foundation::infrastructure::Beneath;
 
 use crate::registry::{ALLOWED_HOSTS, MOST_PAGE_BYTES, MOST_PAGES, TagSource, name_ok};
 
@@ -38,7 +47,7 @@ type Clock = Arc<dyn Fn() -> SystemTime + Send + Sync>;
 
 /// Tag pages read from files the host wrote.
 pub struct FilePages {
-    dir: PathBuf,
+    root: Beneath,
     host: String,
     max_age: Duration,
     clock: Clock,
@@ -73,8 +82,10 @@ impl FilePages {
                 dir.display()
             ));
         }
+        let root =
+            Beneath::open(&real).map_err(|e| format!("registry-pages {}: {e}", dir.display()))?;
         Ok(Self {
-            dir: real,
+            root,
             host: host.to_owned(),
             max_age: Duration::from_secs(max_age_secs),
             clock: Arc::new(SystemTime::now),
@@ -141,20 +152,22 @@ impl TagSource for FilePages {
         let (ns, name, page) = parse_url(&self.host, url)?;
         let repo = format!("{ns}/{name}");
         let file_name = format!("page-{page}.json");
-        let path = self.dir.join(&ns).join(&name).join(&file_name);
-        let meta = std::fs::symlink_metadata(&path)
-            .map_err(|_| format!("tag pages for {repo}: {file_name} is missing or unreadable"))?;
-        if meta.file_type().is_symlink() || !meta.is_file() {
+        let file = self
+            .root
+            .open_file(&[ns.as_str(), name.as_str(), file_name.as_str()])
+            .map_err(|e| {
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    format!("tag pages for {repo}: {file_name} is missing or unreadable")
+                } else {
+                    format!("tag pages for {repo}: {file_name} is not a plain file")
+                }
+            })?;
+        let meta = file
+            .metadata()
+            .map_err(|_| format!("tag pages for {repo}: {file_name} is unreadable"))?;
+        if !meta.is_file() {
             return Err(format!(
                 "tag pages for {repo}: {file_name} is not a plain file"
-            ));
-        }
-        let real = path
-            .canonicalize()
-            .map_err(|_| format!("tag pages for {repo}: {file_name} is unreadable"))?;
-        if !real.starts_with(&self.dir) {
-            return Err(format!(
-                "tag pages for {repo}: {file_name} is outside the pages directory"
             ));
         }
         if meta.len() > MOST_PAGE_BYTES {
@@ -182,8 +195,8 @@ impl TagSource for FilePages {
             Err(_) => {}
         }
         let mut body = String::new();
-        std::fs::File::open(&real)
-            .and_then(|f| f.take(MOST_PAGE_BYTES + 1).read_to_string(&mut body))
+        file.take(MOST_PAGE_BYTES + 1)
+            .read_to_string(&mut body)
             .map_err(|_| format!("tag pages for {repo}: {file_name} cannot be read as text"))?;
         if body.len() as u64 > MOST_PAGE_BYTES {
             return Err(format!("tag pages for {repo}: {file_name} is over 4 MiB"));

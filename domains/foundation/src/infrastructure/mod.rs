@@ -1,5 +1,6 @@
 //! The single SQLite file, through `endora-persistence`, and the two clocks.
 
+mod beneath;
 mod chain;
 mod clock;
 mod holders;
@@ -9,6 +10,7 @@ mod random;
 mod snapshot_file;
 mod store;
 
+pub use beneath::Beneath;
 pub use chain::{Broken, ChainReport, GENESIS};
 pub use clock::{ManualClock, SystemClock};
 pub use notice_file::FileSink;

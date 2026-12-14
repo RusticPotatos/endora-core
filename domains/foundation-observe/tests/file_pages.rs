@@ -269,6 +269,148 @@ fn a_symlinked_page_or_directory_is_refused_even_when_it_points_inside() {
     assert!(s.get(&url("escape/app", None)).is_err());
 }
 
+/// A symlink at ANY step of the path is refused, a link that stays inside the feed included: the
+/// host writes plain directories and files, so a link is never part of the contract.
+#[test]
+fn a_symlink_in_any_path_component_is_refused_even_inside_the_feed() {
+    let dir = scratch("inner-links");
+    let s = source(&dir, DEFAULT_MAX_AGE_SECS);
+    write_page(
+        &dir,
+        "example/real",
+        1,
+        &page_json(&[("1.0.0", 1)], None),
+        0,
+    );
+    assert!(
+        s.get(&url("example/real", None)).is_ok(),
+        "the control reads"
+    );
+
+    // the repository directory is a link to another repository directory of the same feed
+    symlink(dir.join("example/real"), dir.join("example/app")).unwrap();
+    let e = s.get(&url("example/app", None)).unwrap_err();
+    assert!(e.contains("page-1.json"), "{e}");
+
+    // the namespace directory is a link to another namespace of the same feed
+    symlink(dir.join("example"), dir.join("alias-ns")).unwrap();
+    assert!(s.get(&url("alias-ns/real", None)).is_err());
+
+    // a relative link, and a link whose target does not exist
+    symlink("real", dir.join("example/rel")).unwrap();
+    assert!(s.get(&url("example/rel", None)).is_err());
+    symlink("nowhere", dir.join("example/dangling")).unwrap();
+    assert!(s.get(&url("example/dangling", None)).is_err());
+}
+
+/// The feed directory is held open from the moment the source is made: swapping its path for a
+/// link to somewhere else afterwards never redirects a read.
+#[test]
+fn a_feed_path_swapped_for_a_link_after_the_source_is_made_does_not_redirect_reads() {
+    let base = scratch("swap");
+    let feed = base.join("feed");
+    let outside = base.join("outside");
+    fs::create_dir_all(&feed).unwrap();
+    write_page(
+        &feed,
+        "example/app",
+        1,
+        &page_json(&[("1.0.0", 1)], None),
+        0,
+    );
+    write_page(
+        &outside,
+        "example/app",
+        1,
+        &page_json(&[("9.9.9", 9)], None),
+        0,
+    );
+    let s = source(&feed, DEFAULT_MAX_AGE_SECS);
+    assert!(s.get(&url("example/app", None)).unwrap().contains("1.0.0"));
+
+    fs::rename(&feed, base.join("feed-moved")).unwrap();
+    symlink(&outside, &feed).unwrap();
+    let body = s.get(&url("example/app", None)).unwrap();
+    assert!(body.contains("1.0.0") && !body.contains("9.9.9"), "{body}");
+}
+
+/// A named pipe where a page should be fails at once: the open never waits for a writer, so a
+/// substituted special file cannot hang the call.
+#[test]
+fn a_named_pipe_in_place_of_a_page_fails_fast_and_never_blocks() {
+    let dir = scratch("fifo");
+    fs::create_dir_all(dir.join("example/app")).unwrap();
+    let made = std::process::Command::new("mkfifo")
+        .arg(dir.join("example/app/page-1.json"))
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if !made {
+        eprintln!("mkfifo is not available here; the pipe case is skipped");
+        return;
+    }
+    let s = source(&dir, DEFAULT_MAX_AGE_SECS);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let target = url("example/app", None);
+    std::thread::spawn(move || {
+        let _ = tx.send(s.get(&target));
+    });
+    let got = rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the read of a pipe must not block");
+    let e = got.unwrap_err();
+    assert!(e.contains("not a plain file"), "{e}");
+}
+
+/// A directory, where a page should be, is not a plain file either.
+#[test]
+fn a_directory_in_place_of_a_page_is_refused() {
+    let dir = scratch("dir-page");
+    fs::create_dir_all(dir.join("example/app/page-1.json")).unwrap();
+    let e = source(&dir, DEFAULT_MAX_AGE_SECS)
+        .get(&url("example/app", None))
+        .unwrap_err();
+    assert!(e.contains("not a plain file"), "{e}");
+}
+
+/// Size and age come from the file that was opened, not from a name looked at earlier: a page
+/// replaced by a new inode between the `FilePages` calls is judged by the new file.
+#[test]
+fn size_and_age_are_judged_on_the_file_that_is_read() {
+    let dir = scratch("fresh-inode");
+    let s = source(&dir, DEFAULT_MAX_AGE_SECS);
+    let p = write_page(
+        &dir,
+        "example/app",
+        1,
+        &page_json(&[("1.0.0", 1)], None),
+        H as i64,
+    );
+    assert!(s.get(&url("example/app", None)).is_ok());
+    // replace it, as the host's rename does, by a stale file and then by an oversized one
+    let tmp = dir.join("example/app/page-1.json.tmp");
+    fs::write(&tmp, page_json(&[("2.0.0", 2)], None)).unwrap();
+    fs::OpenOptions::new()
+        .write(true)
+        .open(&tmp)
+        .unwrap()
+        .set_modified(now() - Duration::from_secs(49 * H))
+        .unwrap();
+    fs::rename(&tmp, &p).unwrap();
+    let e = s.get(&url("example/app", None)).unwrap_err();
+    assert!(e.contains("stale"), "{e}");
+    fs::write(&tmp, "z".repeat(4 * 1024 * 1024 + 1)).unwrap();
+    fs::OpenOptions::new()
+        .write(true)
+        .open(&tmp)
+        .unwrap()
+        .set_modified(now())
+        .unwrap();
+    fs::rename(&tmp, &p).unwrap();
+    let e = s.get(&url("example/app", None)).unwrap_err();
+    assert!(e.contains("over 4 MiB"), "{e}");
+}
+
 #[test]
 fn an_oversized_page_a_missing_page_and_malformed_json_are_failures() {
     let dir = scratch("sizes");

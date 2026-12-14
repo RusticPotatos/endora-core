@@ -195,6 +195,9 @@ fn read_config(path: &Path) -> Result<Settings, String> {
                 s.registry_pages = Some(t[1].into());
             }
             Some("registry-pages-max-age") if t.len() == 2 => {
+                if s.registry_pages_max_age.is_some() {
+                    return Err(at("registry-pages-max-age is given twice"));
+                }
                 let secs = t[1]
                     .parse()
                     .map_err(|_| at("registry-pages-max-age must be seconds"))?;

@@ -180,7 +180,7 @@ fn real_core_blocks_become_desk_cards_and_a_damaged_block_is_unreadable() {
     let desk = desk_over(&snapshot);
     let page = body(&desk, "/proposals");
     assert!(page.contains("example/alias pin latest"), "{page}");
-    assert!(page.contains("Resolves today to:"), "{page}");
+    assert!(page.contains("Resolves in saved listing:"), "{page}");
     assert!(
         page.contains("example/held pin 2.9.9") && page.contains("3.0.0"),
         "{page}"

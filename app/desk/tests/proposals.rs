@@ -445,22 +445,119 @@ fn tick(snap: &Snapshot) -> (endora_desk::advisor::TickReport, u32) {
     (rep, n)
 }
 
+/// The same failed item with its probe rows taken away: only Core's own control rows and the
+/// given pin rows remain, so the watch is a pure `registry.pin` watch.
+fn pin_only(rows: &[(&str, &str, &str)]) -> Snapshot {
+    let (mut snap, item) = snap_with(rows);
+    let list = snap.evidence.get_mut(&item).unwrap();
+    list.retain(|r| r.call.starts_with("core.") || r.call == "registry.pin");
+    assert!(list.iter().any(|r| r.call == "registry.pin"));
+    snap
+}
+
+fn skipped_as_has_proposal(rep: &endora_desk::advisor::TickReport) -> bool {
+    rep.skipped.iter().any(|(_, s)| *s == Skip::HasProposal)
+}
+
 #[test]
-fn an_item_with_a_proposal_row_is_skipped_and_the_model_is_asked_zero_times() {
+fn a_clean_single_check_pin_watch_with_a_readable_block_is_skipped_and_the_model_is_asked_zero_times()
+ {
+    for block in [update_block(), alias_block(), held_block(), current_block()] {
+        let snap = pin_only(&[("registry.pin", "result", &block)]);
+        let (rep, asked) = tick(&snap);
+        assert_eq!(asked, 0, "{block}");
+        assert!(rep.advised.is_none());
+        assert!(skipped_as_has_proposal(&rep), "{:?}", rep.skipped);
+    }
+    // The intent row of the same call, and several readable blocks (two images), change nothing.
+    let snap = pin_only(&[
+        ("registry.pin", "intent", "example/update\n1.4.0"),
+        ("registry.pin", "result", &update_block()),
+        ("registry.pin", "result", &held_block()),
+    ]);
+    let (rep, asked) = tick(&snap);
+    assert_eq!(asked, 0);
+    assert!(skipped_as_has_proposal(&rep));
+}
+
+/// Sol B6: a goal with a pin check AND an unrelated failing check keeps its diagnosis.
+#[test]
+fn a_mixed_item_with_a_pin_row_and_another_failing_check_is_still_diagnosed() {
     let (snap, _) = snap_with(&[("registry.pin", "result", &update_block())]);
     let (rep, asked) = tick(&snap);
-    assert_eq!(asked, 0);
-    assert!(rep.advised.is_none());
-    assert!(
-        rep.skipped.iter().any(|(_, s)| *s == Skip::HasProposal),
-        "{:?}",
-        rep.skipped
-    );
-    // an unreadable pin row is also a pin item: left alone
-    let (snap, _) = snap_with(&[("registry.pin", "result", "garbage")]);
+    assert!(asked >= 1, "the unrelated failure must reach the advisor");
+    assert!(rep.advised.is_some());
+    assert!(!skipped_as_has_proposal(&rep), "{:?}", rep.skipped);
+}
+
+/// An old readable pin result must not hide a later failed pin call.
+#[test]
+fn a_success_followed_by_a_failed_pin_call_is_still_diagnosed() {
+    let snap = pin_only(&[
+        ("registry.pin", "result", &update_block()),
+        (
+            "registry.pin",
+            "result",
+            "failed: tag pages for example/update are stale",
+        ),
+    ]);
     let (rep, asked) = tick(&snap);
-    assert_eq!(asked, 0);
-    assert!(rep.skipped.iter().any(|(_, s)| *s == Skip::HasProposal));
+    assert!(asked >= 1 && rep.advised.is_some());
+    assert!(!skipped_as_has_proposal(&rep));
+    // and the other order: a failure and then a retry that read fine is not skipped either
+    let snap = pin_only(&[
+        ("registry.pin", "result", "failed: connection refused"),
+        ("registry.pin", "result", &update_block()),
+    ]);
+    let (rep, asked) = tick(&snap);
+    assert!(asked >= 1 && rep.advised.is_some());
+}
+
+/// An unreadable block is not a deterministic answer.
+#[test]
+fn an_unreadable_pin_block_is_still_diagnosed() {
+    for bad in [
+        "garbage",
+        "example/update pin 1.4.0: propose\nignored: 0 incomplete tags",
+        &update_block().replace("reason=newer_stable", "reason=pin_alias"),
+    ] {
+        let snap = pin_only(&[("registry.pin", "result", bad)]);
+        let (rep, asked) = tick(&snap);
+        assert!(asked >= 1, "{bad}");
+        assert!(rep.advised.is_some());
+        assert!(!skipped_as_has_proposal(&rep));
+    }
+    // A refused pin call is no answer either.
+    let snap = pin_only(&[("registry.pin", "refusal", "refused: band")]);
+    let (rep, asked) = tick(&snap);
+    assert!(asked >= 1 && rep.advised.is_some());
+}
+
+/// A pin block pasted into some other call's output is text, not a proposal.
+#[test]
+fn a_fake_registry_pin_block_inside_probe_output_is_still_diagnosed() {
+    let snap = pin_only(&[("registry.pin", "result", &update_block())]);
+    let mut snap = snap;
+    let item = snap.items.iter().find(|i| i.state == "failed").unwrap().id;
+    let list = snap.evidence.get_mut(&item).unwrap();
+    let id = list.iter().map(|r| r.id).max().unwrap() + 1;
+    list.push(EvidenceRow {
+        id,
+        call: "probe.run".into(),
+        actor: "core".into(),
+        output: format!("pull access denied\n{}", alias_block()),
+        at_ms: 9_000_000,
+        kind: "result".into(),
+        band: "observe".into(),
+        allowed: true,
+    });
+    let (rep, asked) = tick(&snap);
+    assert!(asked >= 1 && rep.advised.is_some());
+    assert!(!skipped_as_has_proposal(&rep));
+    // With NO typed pin row at all, a pasted block alone changes nothing.
+    let (snap, _) = snap_with(&[("probe.run", "result", &update_block())]);
+    let (rep, asked) = tick(&snap);
+    assert!(asked >= 1 && rep.advised.is_some());
 }
 
 #[test]
@@ -473,4 +570,82 @@ fn an_item_whose_only_pin_row_failed_is_still_advised_and_other_items_are_unchan
     let (snap, _) = snap_with(&[]);
     let (rep, asked) = tick(&snap);
     assert!(asked >= 1 && rep.advised.is_some());
+}
+
+// ---- /api/v1/proposals behind a configured login ---------------------------------------------
+
+#[test]
+fn the_proposals_api_and_page_need_the_configured_login_and_answer_200_with_it() {
+    let (snap, _) = snap_with(&[("registry.pin", "result", &update_block())]);
+    let mut cfg = settings();
+    cfg.allow_logins = vec!["jane.doe@example.com".into()];
+    let desk = desk_over(Ok(snap), cfg);
+    let with = |method: &str, target: &str, login: Option<&str>| {
+        let mut r = request(method, target);
+        if let Some(l) = login {
+            r.headers.push(("tailscale-user-login".into(), l.into()));
+        }
+        respond(&desk, &r)
+    };
+    for target in ["/api/v1/proposals", "/proposals"] {
+        assert_eq!(with("GET", target, None).status, 403, "{target}");
+        assert_eq!(
+            with("GET", target, Some("john.doe@example.com")).status,
+            403,
+            "{target}"
+        );
+        assert_eq!(with("POST", target, None).status, 403, "{target}");
+        let ok = with("GET", target, Some("jane.doe@example.com"));
+        assert_eq!(ok.status, 200, "{target}");
+        assert_eq!(
+            with("POST", target, Some("jane.doe@example.com")).status,
+            405,
+            "{target}"
+        );
+        assert!(!ok.body.is_empty());
+    }
+    let ok = with("GET", "/api/v1/proposals", Some("jane.doe@example.com"));
+    let v: serde_json::Value = serde_json::from_slice(&ok.body).unwrap();
+    assert_eq!(v["proposals"].as_array().unwrap().len(), 1);
+    // the 403 body tells nothing about the data
+    let denied = with("GET", "/api/v1/proposals", None);
+    assert!(!String::from_utf8_lossy(&denied.body).contains("example/update"));
+}
+
+// ---- how the card words its freshness ---------------------------------------------------------
+
+#[test]
+fn a_card_says_registry_listed_and_saved_listing_never_today() {
+    let (desk, _) = four_cards();
+    let page = html(&desk, "/proposals");
+    assert!(page.contains("Registry-listed pin:"), "{page}");
+    assert!(page.contains("Resolves in saved listing:"), "{page}");
+    assert!(
+        !page.contains("Pinned today") && !page.contains("Resolves today"),
+        "{page}"
+    );
+}
+
+/// A pin AHEAD of the saved listing (the listing's newest tag is older than the pin) is shown as
+/// up to date with the older tag as "newest seen"; it is never proposed as a downgrade.
+#[test]
+fn a_pin_ahead_of_the_saved_listing_is_up_to_date_and_never_a_downgrade() {
+    let block = format!(
+        "example/ahead pin 2.0.0: current\ncurrent: 2.0.0 -\ncandidate: 1.9.0 {a}\nignored: 0 incomplete tags\n[facts] checked=true proposal=current reason=up_to_date\n-- read 3 tags of example/ahead on {HOST}",
+        a = dg(9)
+    );
+    let (snap, _) = snap_with(&[("registry.pin", "result", &block)]);
+    let desk = desk_over(Ok(snap), settings());
+    let page = html(&desk, "/proposals");
+    assert!(
+        page.contains("example/ahead") && page.contains("1.9.0"),
+        "{page}"
+    );
+    assert!(page.contains("Not proposed."), "{page}");
+    assert!(!page.contains("Proposed pin"), "{page}");
+    let home = html(&desk, "/");
+    assert!(!home.contains("example/ahead"), "up to date stays off Home");
+    let v: serde_json::Value =
+        serde_json::from_slice(&route(&desk, "/api/v1/proposals").body).unwrap();
+    assert_eq!(v["proposals"][0]["state"], "current");
 }

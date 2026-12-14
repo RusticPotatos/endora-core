@@ -20,8 +20,10 @@ a proposal shown to the owner must not be text a model wrote or text a registry 
    `checked`, `proposal` and `reason`; the rest is a fixed-shape block whose only free text is a tag
    name or digest that passed a strict validator.
 2. **Tags come from a host-written file or the network, never from a model.** `FilePages` reads
-   `page-{1..5}.json` under one directory with strict path, symlink, size and age guards and fails
-   closed when stale. `registry.tags` keeps its own source.
+   `page-{1..5}.json` under one directory held open since startup, each part opened relative to the
+   one before with links refused at every step, and judges type, size and age on the opened file;
+   it fails closed when stale. A pin's `next` link must stay on the same repository and a listing
+   is held to 100 records a page and 500 in all. `registry.tags` keeps its own source and rules.
 3. **The Desk only parses the block.** A strict pure parser turns a result row into a card; any
    deviation is shown as `unreadable` with the raw text escaped and cut. The Desk adds no write route,
    no schema change and no `desk-v1` change.

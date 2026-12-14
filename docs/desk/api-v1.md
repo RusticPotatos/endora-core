@@ -63,8 +63,8 @@ the typed fields.
 | `/api/v1/health` | `{schema, status, ok, stale, age_ms, ...}`: `200` only when `ok`, else `503` |
 | `/api/v1/episodes` | Failure episodes derived from the notices, with the advisory if any |
 | `/api/v1/diagnoses` | The Desk's own advisories (`shadow` flag, tokens, no cost) |
-| `/api/v1/proposals` | Additive, EXPERIMENTAL: pin decision cards read from `registry.pin` result rows (`cards`: `image`, `pin`, `state`, `reason`, `current`, `effective`, `candidate`, `note`, `ignored`, `detail`), read only |
-| `/proposals` | HTML page of the same cards, grouped (pin updates, held back, floating pins ready to freeze) |
+| `/api/v1/proposals` | Additive, EXPERIMENTAL: `{schema, proposals}`, the pin decision cards read from `registry.pin` result rows, newest first, read only. Each entry has `item`, `evidence_id`, `at_ms`, `image`, `pin`, `state` (`propose`, `abstain`, `current`, `check_failed` or `unreadable`), `reason`, `current`, `effective` and `candidate` (each `{tag, digest}` or `null`), `note`, `ignored`, `tags_read`, `host` and `detail` (the failure sentence, or the raw text of an unreadable row, cut at 200 characters) |
+| `/proposals` | HTML page of the same cards, newest first, every state; Home groups the readable ones into pin updates, held back and floating pins ready to freeze, and leaves up-to-date pins off the page |
 
 ### Status codes by snapshot state
 

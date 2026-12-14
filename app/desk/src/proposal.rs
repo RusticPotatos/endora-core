@@ -348,7 +348,18 @@ fn read_block(output: &str) -> Result<Block, Header> {
     else {
         return Err(known);
     };
+    // Core wrote the pin it was asked about into the header and the `current:` line alike, and
+    // for a floating pin that resolved, the digest the registry lists for it is the digest of the
+    // tag it resolved to.
+    let pin_is_current = current.as_ref().is_none_or(|c| c.tag == pin);
+    let alias_digest_matches = reason != "pin_alias"
+        || current
+            .as_ref()
+            .zip(effective.as_ref())
+            .is_some_and(|(c, e)| c.digest.is_some() && c.digest == e.digest);
     if proposal != want_proposal
+        || !pin_is_current
+        || !alias_digest_matches
         || fact_proposal != want_proposal
         || current.is_some() != has_current
         || effective.is_some() != has_effective
@@ -378,12 +389,38 @@ fn read_block(output: &str) -> Result<Block, Header> {
     })
 }
 
-/// Whether any of an item's rows is a `registry.pin` result that is not a `failed:` row: the
-/// advisor leaves such an item alone (a deterministic answer exists).
+/// Whether an item is a pure `registry.pin` watch whose every pin answer is a readable block: the
+/// advisor then leaves it alone, because the deterministic answer is already on the card and no
+/// model chain should be spent on it. It is deliberately conservative: it holds only when
+///
+/// - the item has at least one `registry.pin` answer, and **every** such answer (not only the
+///   newest: an old success must not hide a later `failed:` call, and an old failure is not
+///   forgotten by a retry) is a result row that reads as the fixed block, never a `failed:` row, an
+///   unreadable block or a refusal; and
+/// - the item holds no row of any other call but Core's own control rows (`core.*`, which say that
+///   something failed, never why). A goal that also checks a service has probe rows, so its
+///   unrelated failure keeps its diagnosis; a `registry.pin` block pasted into a probe's output
+///   is text of that probe's and does not turn the item into a pin watch.
+///
+/// The intent row of a `registry.pin` call is the call being asked for, not an answer.
 #[must_use]
 pub fn has_proposal(rows: &[EvidenceRow]) -> bool {
-    rows.iter()
-        .any(|r| r.call == CALL && r.kind == "result" && !r.output.starts_with("failed:"))
+    let other_call = rows
+        .iter()
+        .any(|r| r.call != CALL && !r.call.starts_with("core."));
+    if other_call {
+        return false;
+    }
+    let mut answers = rows
+        .iter()
+        .filter(|r| r.call == CALL && r.kind != "intent")
+        .peekable();
+    answers.peek().is_some()
+        && answers.all(|r| {
+            parse_row(0, r).is_some_and(|c| {
+                matches!(c.state, State::Propose | State::Abstain | State::Current)
+            })
+        })
 }
 
 /// Every card the snapshot holds: the newest per `(image, pin)`, newest first.
@@ -803,15 +840,66 @@ mod tests {
     }
 
     #[test]
-    fn has_proposal_is_true_for_a_block_and_an_unreadable_row_and_false_for_a_failure() {
+    fn has_proposal_is_true_only_for_a_pure_pin_item_whose_every_answer_reads() {
         let good = goldens()[1].1.clone();
         assert!(has_proposal(&[row(1, &good)]));
-        assert!(has_proposal(&[row(1, "garbage")]));
+        assert!(has_proposal(&[row(1, &good), row(2, &goldens()[2].1)]));
+        // an unreadable block and a failure are not answers
+        assert!(!has_proposal(&[row(1, "garbage")]));
         assert!(!has_proposal(&[row(1, "failed: connection refused")]));
         assert!(!has_proposal(&[]));
+        // an old success cannot hide a later failure, and a retry does not erase an old one
+        assert!(!has_proposal(&[row(1, &good), row(2, "failed: stale")]));
+        assert!(!has_proposal(&[row(1, "failed: stale"), row(2, &good)]));
+        assert!(!has_proposal(&[row(1, &good), row(2, "garbage")]));
+        // another call's output is never a pin answer, and its presence makes the item mixed
         let mut other = row(1, &good);
         other.call = "probe.run".into();
-        assert!(!has_proposal(&[other]));
+        assert!(!has_proposal(&[other.clone()]));
+        assert!(!has_proposal(&[row(2, &good), other]));
+        // Core's own control rows do not make an item mixed; an intent row is not an answer
+        let mut control = row(3, "item started");
+        control.call = "core.item".into();
+        control.kind = "control".into();
+        let mut intent = row(4, "example/update\n1.4.0");
+        intent.kind = "intent".into();
+        assert!(has_proposal(&[
+            control.clone(),
+            intent.clone(),
+            row(5, &good)
+        ]));
+        assert!(!has_proposal(&[control, intent]));
+        // a refused pin call is no answer
+        let mut refused = row(6, "refused");
+        refused.kind = "refusal".into();
+        assert!(!has_proposal(&[refused]));
+    }
+
+    #[test]
+    fn a_current_line_that_is_not_the_header_pin_or_an_alias_with_another_digest_is_unreadable() {
+        // `current:` names the pin the header names.
+        let update = goldens()[1].1.clone();
+        let other_tag = update.replacen("current: 1.4.0", "current: 1.3.0", 1);
+        assert_ne!(other_tag, update);
+        assert_eq!(state_of(&other_tag), State::Unreadable);
+        // an alias's own digest is its effective tag's digest
+        let alias = goldens()[0].1.clone();
+        let tampered = alias.replacen(
+            &format!("current: latest {}", dg(7)),
+            &format!("current: latest {}", dg(8)),
+            1,
+        );
+        assert_ne!(tampered, alias);
+        assert_eq!(state_of(&tampered), State::Unreadable);
+        let no_digest = alias.replacen(
+            &format!("current: latest {}", dg(7)),
+            "current: latest -",
+            1,
+        );
+        assert_eq!(state_of(&no_digest), State::Unreadable);
+        // untouched goldens still read
+        assert_eq!(state_of(&alias), State::Propose);
+        assert_eq!(state_of(&update), State::Propose);
     }
 
     fn item(id: i64, routine: Option<i64>) -> Item {

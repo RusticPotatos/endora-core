@@ -468,10 +468,14 @@ fn card_html(c: &Card, quiet: bool) -> String {
         }
         _ => {
             if let Some(cur) = &c.current {
-                let _ = write!(s, "<p>{}</p>", digest_html("Pinned today:", cur));
+                let _ = write!(s, "<p>{}</p>", digest_html("Registry-listed pin:", cur));
             }
             if let Some(eff) = &c.effective {
-                let _ = write!(s, "<p>{}</p>", digest_html("Resolves today to:", eff));
+                let _ = write!(
+                    s,
+                    "<p>{}</p>",
+                    digest_html("Resolves in saved listing:", eff)
+                );
             }
             if c.state == State::Propose {
                 if let Some(cand) = &c.candidate {

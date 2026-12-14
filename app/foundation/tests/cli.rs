@@ -2233,6 +2233,16 @@ fn bad_registry_pin_config_lines_are_refused_when_the_config_loads() {
             "registry-host hub.docker.com\nregistry-pages-max-age 3600".into(),
             "registry-pages",
         ),
+        (
+            format!(
+                "registry-host hub.docker.com\nregistry-pages {d}\nregistry-pages-max-age 3600\nregistry-pages-max-age 7200"
+            ),
+            "registry-pages-max-age is given twice",
+        ),
+        (
+            format!("registry-host hub.docker.com\nregistry-pages {d}\nregistry-pages {d}"),
+            "registry-pages is given twice",
+        ),
     ];
     for (config, want) in cases {
         let db = lab.dir.join("live.db");
