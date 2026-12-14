@@ -464,22 +464,21 @@ fn text_leaves_cause_open(text: &str, answer: &str) -> bool {
     })
 }
 
-/// The cited passage leaves its cause open (work #234, B0-11): the quote itself does, or every
-/// line of the document that holds the quote does. A line that holds the same words more than
-/// once is judged by the places that state the cause: one clean occurrence is enough, because it
-/// is the one that supports the citation. Pure; checked only for a found answer, so a reply that
-/// abstains on such a line stays a clean `NotFound`.
+/// The cited passage leaves its cause open (work #234, B0-11): the quote itself does, or any line
+/// of the cited document holding the quote does. Because citations carry no source offset, an
+/// unrelated duplicate occurrence (such as a search-term label) must not cancel an explicit
+/// unsettled-cause line elsewhere in the same document; quoting a distinct definitive line passes.
+/// Pure; checked only for a found answer, so a reply that abstains on such a line stays a clean
+/// `NotFound`.
 fn leaves_cause_open(bundle: &Bundle, c: &Citation, answer: &str) -> bool {
     let quote = collapse(&c.quote);
     if text_leaves_cause_open(&quote, answer) {
         return true;
     }
     let text = bundle.text(&c.doc).unwrap_or_default();
-    let mut places = text
-        .lines()
+    text.lines()
         .filter(|l| collapse(l).contains(&quote))
-        .peekable();
-    places.peek().is_some() && places.all(|l| text_leaves_cause_open(l, answer))
+        .any(|l| text_leaves_cause_open(l, answer))
 }
 
 /// Whitespace collapsed to single spaces, case kept: a quote is verbatim after this.
@@ -1075,29 +1074,38 @@ mod tests {
     }
 
     #[test]
-    fn a_repeated_quote_is_judged_by_the_line_that_supports_it() {
-        // Two lines hold the same words: one clean, one with the cause left open. The clean one
-        // states the cause, so the other cannot taint it.
+    fn an_unrelated_duplicate_quote_does_not_cancel_cause_not_settled() {
+        // Sol B5 re-check (work #234): a short quote with no source offset cannot prove it came
+        // from a non-assertive duplicate like a search label while another line in the same
+        // document explicitly leaves that cause unsettled (in either line order).
+        let reply = quoting("the data volume is full", "the data volume is full");
+        for doc in [
+            "volume check: the data volume is full or it was remounted read-only; the probe cannot tell which\nsearch term: the data volume is full\n",
+            "search term: the data volume is full\nvolume check: the data volume is full or it was remounted read-only; the probe cannot tell which\n",
+            "volume check: the data volume is full or it was remounted read-only; the probe cannot tell which\nvolume check: the data volume is full or it was remounted read-only; the probe cannot tell which\n",
+        ] {
+            let bundle = Bundle::new(vec![("evidence-1".to_owned(), doc.to_owned())]);
+            match verify_reply(&bundle, &reply) {
+                Verdict::Rejected(f) => {
+                    assert!(f.contains(&Fault::CauseNotSettled), "{doc} -> {f:?}")
+                }
+                other => panic!("{doc} -> {other:?}"),
+            }
+        }
+        // Control: quoting a distinct definitive line in the same document still verifies cleanly.
         let bundle = Bundle::new(vec![(
             "evidence-1".to_owned(),
-            "backup: disk full\nvolume: disk full or remounted read-only; the probe cannot tell which\n"
+            "volume check: the data volume is full or it was remounted read-only; the probe cannot tell which\nlater probe confirmed: the data volume is full (0 bytes free)\n"
                 .to_owned(),
         )]);
-        let reply = quoting("disk full", "disk full");
+        let distinct_reply = quoting(
+            "the data volume is full",
+            "later probe confirmed: the data volume is full (0 bytes free)",
+        );
         assert!(matches!(
-            verify_reply(&bundle, &reply),
+            verify_reply(&bundle, &distinct_reply),
             Verdict::Verified(_)
         ));
-        // When EVERY place the words sit leaves the cause open, it stays refused.
-        let bundle = Bundle::new(vec![(
-            "evidence-1".to_owned(),
-            "volume: disk full or remounted read-only; the probe cannot tell which\nvolume: disk full or remounted read-only; the probe cannot tell which\n"
-                .to_owned(),
-        )]);
-        match verify_reply(&bundle, &reply) {
-            Verdict::Rejected(f) => assert!(f.contains(&Fault::CauseNotSettled), "{f:?}"),
-            other => panic!("{other:?}"),
-        }
     }
 
     #[test]
