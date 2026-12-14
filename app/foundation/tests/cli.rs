@@ -2140,3 +2140,232 @@ fn an_allowed_registry_host_offers_registry_tags_as_observe_and_no_host_offers_n
     assert_eq!(code(&o2), 0, "{}", text(&o2));
     assert!(!text(&o2).contains("registry.tags"), "{}", text(&o2));
 }
+
+// ---- registry.pin (work #234, Slice 2): registry-image, registry-pages, registry-pages-max-age ----
+
+fn pages_dir(lab: &Lab, age_secs: u64, tags: &[(&str, u64)]) -> PathBuf {
+    let dir = lab.dir.join("pages");
+    let folder = dir.join("example/app");
+    std::fs::create_dir_all(&folder).unwrap();
+    let results: Vec<String> = tags
+        .iter()
+        .map(|(n, d)| {
+            format!(
+                r#"{{"name":"{n}","digest":"sha256:{d:064x}","tag_last_pushed":"2026-12-01T10:00:00Z"}}"#
+            )
+        })
+        .collect();
+    let file = folder.join("page-1.json");
+    std::fs::write(
+        &file,
+        format!(r#"{{"next":null,"results":[{}]}}"#, results.join(",")),
+    )
+    .unwrap();
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&file)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(age_secs))
+        .unwrap();
+    dir
+}
+
+#[test]
+fn bad_registry_pin_config_lines_are_refused_when_the_config_loads() {
+    let lab = Lab::new("pin-config");
+    let dir = pages_dir(&lab, 0, &[("1.0.0", 1)]);
+    let d = dir.to_str().unwrap();
+    let file = lab.dir.join("not-a-dir");
+    std::fs::write(&file, "x").unwrap();
+    let many: String = (0..65)
+        .map(|i| format!("registry-image example/app{i}\n"))
+        .collect();
+    let cases: Vec<(String, &str)> = vec![
+        (
+            "registry-host hub.docker.com\nregistry-image Bad_Name".into(),
+            "image name",
+        ),
+        (
+            "registry-host hub.docker.com\nregistry-image a/b/c".into(),
+            "image name",
+        ),
+        (
+            format!("registry-host hub.docker.com\n{many}"),
+            "at most 64",
+        ),
+        (format!("registry-pages {d}"), "registry-host"),
+        (
+            "registry-host hub.docker.com\nregistry-pages relative/dir".into(),
+            "absolute",
+        ),
+        (
+            format!("registry-host hub.docker.com\nregistry-pages {d}/../pages"),
+            "absolute",
+        ),
+        (
+            format!("registry-host hub.docker.com\nregistry-pages {d}/missing"),
+            "registry-pages",
+        ),
+        (
+            format!(
+                "registry-host hub.docker.com\nregistry-pages {}",
+                file.display()
+            ),
+            "not a directory",
+        ),
+        (
+            format!("registry-host hub.docker.com\nregistry-pages {d}\nregistry-pages-max-age 59"),
+            "registry-pages-max-age",
+        ),
+        (
+            format!(
+                "registry-host hub.docker.com\nregistry-pages {d}\nregistry-pages-max-age 2592001"
+            ),
+            "registry-pages-max-age",
+        ),
+        (
+            format!(
+                "registry-host hub.docker.com\nregistry-pages {d}\nregistry-pages-max-age soon"
+            ),
+            "seconds",
+        ),
+        (
+            "registry-host hub.docker.com\nregistry-pages-max-age 3600".into(),
+            "registry-pages",
+        ),
+    ];
+    for (config, want) in cases {
+        let db = lab.dir.join("live.db");
+        let cfg = lab.config(&config);
+        let o = lab.run_plain(&db, &cfg, &["capabilities"]);
+        assert_ne!(code(&o), 0, "{config}: {}", text(&o));
+        assert!(text(&o).contains(want), "{want:?} in {}", text(&o));
+        assert!(
+            !db.exists(),
+            "a refused config opened no database: {config}"
+        );
+    }
+}
+
+#[test]
+fn registry_pin_is_offered_beside_registry_tags_only_with_a_host() {
+    let lab = Lab::new("pin-offer");
+    let dir = pages_dir(&lab, 0, &[("1.0.0", 1)]);
+    let db = lab.dir.join("live.db");
+    let cfg = lab.config(&format!(
+        "registry-host hub.docker.com\nregistry-image example/app\nregistry-pages {}\nregistry-pages-max-age 7200",
+        dir.display()
+    ));
+    let o = lab.run_plain(&db, &cfg, &["capabilities"]);
+    assert_eq!(code(&o), 0, "{}", text(&o));
+    for call in ["registry.tags", "registry.pin"] {
+        let line = text(&o)
+            .lines()
+            .find(|l| l.contains(call))
+            .map(str::to_owned)
+            .unwrap_or_else(|| panic!("{call}: {}", text(&o)));
+        assert!(line.contains("observe"), "{line}");
+    }
+    let db2 = lab.dir.join("none.db");
+    let cfg2 = lab.config("probe web tcp 127.0.0.1:9 60");
+    let o2 = lab.run_plain(&db2, &cfg2, &["capabilities"]);
+    assert_eq!(code(&o2), 0, "{}", text(&o2));
+    assert!(!text(&o2).contains("registry.pin"), "{}", text(&o2));
+}
+
+/// A watch on `registry.pin ... checked true` through the real binary over page files.
+fn pin_watch(lab: &Lab, config: &str, pin: &str) -> (String, String) {
+    let db = lab.dir.join("live.db");
+    let cfg = lab.config(config);
+    let run = |args: &[&str]| lab.run_on(&db, &cfg, args);
+    let input = format!("example/app\n{pin}");
+    let g = run(&[
+        "goal",
+        "add",
+        "--title",
+        "pin",
+        "--why",
+        "w",
+        "--criteria",
+        "checked",
+        "--acceptance",
+        "auto-observe",
+        "--check",
+        "registry.pin",
+        &input,
+        "checked",
+        "true",
+    ]);
+    assert_eq!(code(&g), 0, "{}", text(&g));
+    let r = run(&["routine", "add", "--goal", "1", "--every", "60"]);
+    assert_eq!(code(&r), 0, "{}", text(&r));
+    assert_eq!(code(&run(&["run-due"])), 0);
+    let ev = run(&["evidence", "--item", "1"]);
+    (text(&run(&["status"])), text(&ev))
+}
+
+#[test]
+fn a_pin_watch_over_page_files_proposes_and_stays_healthy() {
+    let lab = Lab::new("pin-e2e");
+    let dir = pages_dir(&lab, 3_600, &[("latest", 7), ("3.2.0", 7), ("3.2", 7)]);
+    let (status, ev) = pin_watch(
+        &lab,
+        &format!(
+            "registry-host hub.docker.com\nregistry-image example/app\nregistry-pages {}",
+            dir.display()
+        ),
+        "latest",
+    );
+    assert!(ev.contains("example/app pin latest: propose"), "{ev}");
+    assert!(
+        ev.contains("[facts] checked=true proposal=propose reason=pin_alias"),
+        "{ev}"
+    );
+    assert!(
+        ev.contains("-- read 3 tags of example/app on hub.docker.com"),
+        "{ev}"
+    );
+    assert!(
+        !status.contains("[failed]"),
+        "a pending proposal is not a failing watch:\n{status}"
+    );
+}
+
+#[test]
+fn without_a_registry_image_line_the_call_abstains_and_reads_no_page() {
+    let lab = Lab::new("pin-noimage");
+    // the pages directory holds no file for the image: a read would fail the call
+    let dir = lab.dir.join("pages");
+    std::fs::create_dir_all(&dir).unwrap();
+    let (status, ev) = pin_watch(
+        &lab,
+        &format!(
+            "registry-host hub.docker.com\nregistry-pages {}",
+            dir.display()
+        ),
+        "1.0.0",
+    );
+    assert!(ev.contains("reason=not_allowlisted"), "{ev}");
+    assert!(ev.contains("-- read 0 tags of example/app"), "{ev}");
+    assert!(!status.contains("[failed]"), "{status}");
+}
+
+#[test]
+fn stale_page_files_fail_the_watch_closed_with_the_reason() {
+    let lab = Lab::new("pin-stale");
+    let dir = pages_dir(&lab, 3 * 86_400, &[("1.0.0", 1)]);
+    let (status, ev) = pin_watch(
+        &lab,
+        &format!(
+            "registry-host hub.docker.com\nregistry-image example/app\nregistry-pages {}",
+            dir.display()
+        ),
+        "1.0.0",
+    );
+    assert!(status.contains("#1 [failed]"), "{status}");
+    assert!(
+        ev.contains("failed: tag pages for example/app are stale"),
+        "{ev}"
+    );
+    assert!(!ev.contains("[facts]"), "{ev}");
+}

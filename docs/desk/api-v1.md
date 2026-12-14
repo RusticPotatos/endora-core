@@ -58,11 +58,13 @@ the typed fields.
 | Path | What |
 |---|---|
 | `/` | Home: stop switch, what needs the owner, failing watches, the freshness of the data |
-| `/goals`, `/goals/ID`, `/routines`, `/episodes`, `/items/ID`, `/about` | Responsive HTML, no script, no outside resource, every value escaped |
+| `/goals`, `/goals/ID`, `/routines`, `/episodes`, `/proposals`, `/items/ID`, `/about` | Responsive HTML, no script, no outside resource, every value escaped |
 | `/api/v1/snapshot` | The snapshot plus a `desk` object (`as_of_ms`, `age_ms`, `stale`, `advisor_mode`, `models`) |
 | `/api/v1/health` | `{schema, status, ok, stale, age_ms, ...}`: `200` only when `ok`, else `503` |
 | `/api/v1/episodes` | Failure episodes derived from the notices, with the advisory if any |
 | `/api/v1/diagnoses` | The Desk's own advisories (`shadow` flag, tokens, no cost) |
+| `/api/v1/proposals` | Additive, EXPERIMENTAL: pin decision cards read from `registry.pin` result rows (`cards`: `image`, `pin`, `state`, `reason`, `current`, `effective`, `candidate`, `note`, `ignored`, `detail`), read only |
+| `/proposals` | HTML page of the same cards, grouped (pin updates, held back, floating pins ready to freeze) |
 
 ### Status codes by snapshot state
 

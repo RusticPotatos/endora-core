@@ -6,6 +6,7 @@ use crate::config::AdvisorMode;
 use crate::desk::View;
 use crate::episode::fan_out_line;
 use crate::ports::ReadError;
+use crate::proposal::{self, Shown};
 use crate::store::Advisory;
 
 /// The schema every document names.
@@ -146,4 +147,37 @@ pub fn diagnoses(v: &View) -> Value {
         "advisor_mode": mode_word(v.mode),
         "diagnoses": v.advisories.iter().map(|a| diagnosis(v, a)).collect::<Vec<_>>(),
     })
+}
+
+fn shown(s: Option<&Shown>) -> Value {
+    s.map_or(Value::Null, |s| json!({"tag": s.tag, "digest": s.digest}))
+}
+
+/// `/api/v1/proposals`: the image-pin cards Core's `registry.pin` wrote, newest first. Additive
+/// inside `desk-v1`; nothing here is a model's words.
+#[must_use]
+pub fn proposals(v: &View) -> Value {
+    let list: Vec<Value> = proposal::cards(&v.snapshot)
+        .iter()
+        .map(|c| {
+            json!({
+                "item": c.item,
+                "evidence_id": c.evidence_id,
+                "at_ms": c.at_ms,
+                "image": c.image,
+                "pin": c.pin,
+                "state": c.state.word(),
+                "reason": c.reason,
+                "current": shown(c.current.as_ref()),
+                "effective": shown(c.effective.as_ref()),
+                "candidate": shown(c.candidate.as_ref()),
+                "note": c.note,
+                "ignored": c.ignored,
+                "tags_read": c.tags_read,
+                "host": c.host,
+                "detail": c.detail,
+            })
+        })
+        .collect();
+    json!({"schema": SCHEMA, "proposals": list})
 }

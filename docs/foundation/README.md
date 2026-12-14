@@ -175,6 +175,22 @@ nothing: no pin edit, no `git.change`, no push. Only `hub.docker.com` is allow-l
 makes the config refuse to load. A goal or routine for it is written as with a probe (`--scope
 registry.tags`, a check on `update` equal to `current`).
 
+`registry-image <image>` lines (one per image, `ns/name`) plus `registry-host` also register
+`registry.pin <image> <pin>` (EXPERIMENTAL, observe band, zero cost, no model). It reads the same tag
+pages and answers with a fixed block and three facts: `checked=true`, `proposal` (`propose`, `abstain`
+or `current`) and `reason`, one of seven closed values (`pin_alias`, `newer_stable`, `up_to_date`,
+`missing_migration_evidence`, `alias_not_stable`, `pin_unknown`, `not_allowlisted`). A floating pin
+(`latest`, `1`, `1.4`) that matches a stable versioned tag by digest proposes freezing to it; a newer
+stable tag in the pin's own breaking series proposes that tag; a newer series only is an abstention
+that asks for migration evidence; an `-lsNN` rebuild is `current`. An image not named by a
+`registry-image` line reads no page. It never edits a pin and never pushes. `registry.tags` is
+unchanged.
+
+`registry-pages DIR` makes `registry.pin` read host-written files `DIR/<ns>/<name>/page-{1..5}.json`
+instead of the network, with no symlink, no `..`, at most 4 MiB a file, and a failed (never guessed)
+result once a page is older than `registry-pages-max-age` seconds (default 172800, range 60 to
+2592000). It needs `registry-host`; `registry.tags` keeps reading the host. See ADR 0156.
+
 ## Known limits
 
 What an operator cannot do today. Each item is **not implemented**; nothing here says it is coming.

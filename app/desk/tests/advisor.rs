@@ -141,6 +141,23 @@ fn the_prompt_says_the_answer_is_a_verbatim_substring_and_a_symptom_alone_is_not
 }
 
 #[test]
+fn the_prompt_says_competing_or_undetermined_causes_are_not_an_answer() {
+    let b = Bundle::new(vec![(
+        "evidence-1".into(),
+        "volume full or read-only".into(),
+    )]);
+    let p = advisory_prompt(&b);
+    for must in [
+        "competing causes",
+        "cannot tell which",
+        "without isolating one",
+    ] {
+        assert!(p.contains(must), "missing {must:?} in\n{p}");
+    }
+    assert!(!p.contains('\u{2014}'), "no em dash");
+}
+
+#[test]
 fn a_verbatim_quote_that_holds_the_answer_is_verified_and_stored_with_its_numbers() {
     let (_w, s) = failing(LINE);
     let reply = found(&s, "pinned image is not present locally", LINE);

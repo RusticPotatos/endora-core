@@ -9,6 +9,7 @@ use crate::config::AdvisorMode;
 use crate::desk::{Desk, View};
 use crate::episode::{Episode, EpisodeState, fan_out_line};
 use crate::ports::ReadError;
+use crate::proposal::{self, Card, State};
 use crate::store::Advisory;
 use crate::view::{EvidenceRow, Item};
 
@@ -33,6 +34,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.3rem .5
 pre{white-space:pre-wrap;word-break:break-word;background:#f0f0ec;border-radius:.4rem;padding:.5rem;margin:.3rem 0;font:13px/1.4 ui-monospace,monospace}\
 .meta{font-size:.85rem;opacity:.75}\
 .chip{display:inline-block;padding:.05rem .5rem;border-radius:1rem;border:1px solid #999;font-size:.8rem}\
+.quiet{opacity:.9;border-style:dashed}\
 .chip-verified{border-color:#2e7d32}.chip-refused{border-color:#c62828}.chip-not_found{border-color:#7a7a7a}.chip-unavailable{border-color:#e08a00}\
 mark{background:#ffe58a;color:#000}\
 details{margin:.4rem 0}\
@@ -393,6 +395,7 @@ pub fn home(v: &View) -> String {
     for e in &failing {
         b.push_str(&episode_card(v, e));
     }
+    b.push_str(&proposal_sections(v));
     b.push_str("<h2>Goals and routines</h2><div class=\"table-wrap\"><table><tr><th>Goal</th><th>Routine</th><th>Every</th><th>Failures</th><th>Status</th></tr>");
     for g in &s.goals {
         let mine: Vec<_> = s.routines.iter().filter(|r| r.goal == g.id).collect();
@@ -420,6 +423,158 @@ pub fn home(v: &View) -> String {
     }
     b.push_str("</table></div>");
     layout("Home", &b)
+}
+
+fn digest_html(label: &str, s: &proposal::Shown) -> String {
+    match &s.digest {
+        Some(d) => format!(
+            "{label} <code>{}</code> <code>{}</code>",
+            line(&s.tag),
+            line(d)
+        ),
+        None => format!(
+            "{label} <code>{}</code> (not among the tags read)",
+            line(&s.tag)
+        ),
+    }
+}
+
+/// One image-pin card. Everything shown was checked by `proposal.rs` or is escaped text.
+fn card_html(c: &Card, quiet: bool) -> String {
+    let class = if quiet { "card quiet" } else { "card" };
+    let title = match (&c.image, &c.pin) {
+        (Some(i), Some(p)) => format!("{} pin {}", line(i), line(p)),
+        _ => format!("item #{}", c.item),
+    };
+    let chip = c.reason.as_deref().unwrap_or(c.state.word());
+    let mut s = format!(
+        "<div class=\"{class}\"><h3>{title} <span class=\"chip\">{}</span></h3>",
+        line(chip)
+    );
+    match c.state {
+        State::CheckFailed => {
+            let _ = write!(
+                s,
+                "<p><strong>This pin could not be checked.</strong> Core said: {}</p>",
+                line(c.detail.as_deref().unwrap_or(""))
+            );
+        }
+        State::Unreadable => {
+            let _ = write!(
+                s,
+                "<p><strong>This row could not be read</strong> as a pin decision; it is shown as it was written.</p><pre>{}</pre>",
+                escape(&evidence_text(c.detail.as_deref().unwrap_or("")))
+            );
+        }
+        _ => {
+            if let Some(cur) = &c.current {
+                let _ = write!(s, "<p>{}</p>", digest_html("Pinned today:", cur));
+            }
+            if let Some(eff) = &c.effective {
+                let _ = write!(s, "<p>{}</p>", digest_html("Resolves today to:", eff));
+            }
+            if c.state == State::Propose {
+                if let Some(cand) = &c.candidate {
+                    let _ = write!(
+                        s,
+                        "<p><strong>Proposed pin</strong> {}</p>",
+                        digest_html("", cand)
+                    );
+                }
+            } else {
+                let _ = write!(
+                    s,
+                    "<p><strong>Not proposed.</strong> {}</p>",
+                    line(proposal::reason_sentence(c.reason.as_deref().unwrap_or("")))
+                );
+                if let Some(cand) = &c.candidate {
+                    let _ = write!(s, "<p>{}</p>", digest_html("Newest seen:", cand));
+                }
+                if let Some(n) = &c.note {
+                    let _ = write!(s, "<p class=\"meta\">Core's note: {}</p>", line(n));
+                }
+            }
+            let _ = write!(
+                s,
+                "<p class=\"meta\">{} incomplete tags ignored; {} tags read{}</p>",
+                c.ignored.unwrap_or(0),
+                c.tags_read.unwrap_or(0),
+                c.host
+                    .as_deref()
+                    .map_or(String::new(), |h| format!(" from {}", line(h)))
+            );
+        }
+    }
+    let _ = write!(
+        s,
+        "<p class=\"meta\">{}; <a href=\"/items/{}#evidence-{}\">evidence {}</a>. \
+Computed by Core's registry.pin from the registry's tag list. No model. \
+Applying a pin is your edit in your own config; this page changes nothing.</p></div>",
+        escape(&format_time(c.at_ms)),
+        c.item,
+        c.evidence_id,
+        c.evidence_id
+    );
+    s
+}
+
+/// The Home sections for pin cards: updates, held back, and (quietest) floating pins ready to
+/// freeze, then a link to every decision. Empty when Core wrote no pin row.
+fn proposal_sections(v: &View) -> String {
+    let cards = proposal::cards(&v.snapshot);
+    if cards.is_empty() {
+        return String::new();
+    }
+    let of = |reason: &str| -> Vec<&Card> {
+        cards
+            .iter()
+            .filter(|c| c.reason.as_deref() == Some(reason))
+            .collect()
+    };
+    let mut b = String::new();
+    for (heading, reason, quiet) in [
+        ("Pin updates", "newer_stable", false),
+        ("Held back", "missing_migration_evidence", true),
+        ("Floating pins ready to freeze", "pin_alias", true),
+    ] {
+        let list = of(reason);
+        if list.is_empty() {
+            continue;
+        }
+        let _ = write!(b, "<h2>{heading}</h2>");
+        for c in list {
+            b.push_str(&card_html(c, quiet));
+        }
+    }
+    let unreadable = cards
+        .iter()
+        .filter(|c| c.state == State::Unreadable)
+        .count();
+    let _ = write!(
+        b,
+        "<p class=\"meta\"><a href=\"/proposals\">All pin decisions ({})</a>{}</p>",
+        cards.len(),
+        if unreadable == 0 {
+            String::new()
+        } else {
+            format!("; {unreadable} could not be read")
+        }
+    );
+    b
+}
+
+/// `/proposals`: every pin card, newest first.
+#[must_use]
+pub fn proposals(v: &View) -> String {
+    let mut b = banners(v, false);
+    let cards = proposal::cards(&v.snapshot);
+    if cards.is_empty() {
+        b.push_str("<div class=\"banner\">Core has written no pin decision yet. A watch on <code>registry.pin</code> writes one each time it runs.</div>");
+    }
+    for c in &cards {
+        b.push_str(&card_html(c, false));
+    }
+    layout("Pin decisions", &b)
 }
 
 /// `/goals`.
@@ -592,6 +747,16 @@ pub fn item(v: &View, id: i64) -> Option<String> {
                     marks.entry(n).or_default().push(quote.clone());
                 }
             }
+        }
+    }
+    let mine: Vec<Card> = proposal::cards(&v.snapshot)
+        .into_iter()
+        .filter(|c| c.item == id)
+        .collect();
+    if !mine.is_empty() {
+        b.push_str("<h2>Pin decision</h2>");
+        for c in &mine {
+            b.push_str(&card_html(c, false));
         }
     }
     b.push_str("<h2>Evidence, verbatim</h2>");

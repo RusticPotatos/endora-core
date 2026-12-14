@@ -62,7 +62,9 @@ use endora_foundation_git::{
     AgentExecutor, ClaudeCode, ClaudeLimits, Config as GitConfig, Confinement, GitChange, Options,
     canonical_deny_paths, mac_profile_can_read,
 };
-use endora_foundation_observe::registry::{ALLOWED_HOSTS, HubSource, RegistryTags};
+use endora_foundation_observe::pages::{DEFAULT_MAX_AGE_SECS, FilePages};
+use endora_foundation_observe::pin::{MOST_IMAGES, RegistryPin, image_repository};
+use endora_foundation_observe::registry::{ALLOWED_HOSTS, HubSource, RegistryTags, TagSource};
 use endora_kernel::{AppError, Clock, RepositoryError, Reversibility, Tier};
 
 use actions::{Action, Actions};
@@ -97,6 +99,15 @@ struct Settings {
     /// `registry-host <host>`: enables the read-only `registry.tags` call for that host; only an
     /// allow-listed host (`endora_foundation_observe::registry::ALLOWED_HOSTS`) is accepted.
     registry_host: Option<String>,
+    /// `registry-image <name>` (repeatable, at most 64): the images `registry.pin` may read tags
+    /// for. None: every `registry.pin` call abstains `not_allowlisted` and reads nothing.
+    registry_images: Vec<String>,
+    /// `registry-pages <dir>`: tag pages the host wrote, read by `registry.pin` instead of the
+    /// network (Core keeps no network). Needs `registry-host`; `registry.tags` is unchanged.
+    registry_pages: Option<PathBuf>,
+    /// `registry-pages-max-age <seconds>`: how old a page may be (default 172800, 48 hours); an
+    /// older one fails the call closed.
+    registry_pages_max_age: Option<u64>,
     git: Option<GitConfig>,
     /// `claude-code <binary> <model> <max-micro-usd> <max-turns> [max-seconds]` (amounts in micro-USD: 1 USD = 1,000,000): the real executor for `git.change`.
     claude: Option<(ClaudeCode, ClaudeLimits, Option<Duration>)>,
@@ -122,7 +133,9 @@ struct Settings {
 /// `adapter <family> <probe> <tree-sha256> observe fact=<name>:<type>...` (a pinned parser of a
 /// command probe's text; observe band only) and `adapter-image <image>`,
 /// `action <name> reversible <command...>` (a repair; any other declaration is refused),
-/// `registry-host <host>` (the read-only `registry.tags` call; an allow-listed host only) and
+/// `registry-host <host>` (the read-only `registry.tags` call; an allow-listed host only),
+/// `registry-image <name>` (an image `registry.pin` may read; repeatable), `registry-pages <dir>`
+/// and `registry-pages-max-age <seconds>` (host-written tag pages for `registry.pin`) and
 /// `git <scratch-root> <template> -- <agent command line...>`. `#` starts a comment.
 fn read_config(path: &Path) -> Result<Settings, String> {
     let text =
@@ -167,6 +180,25 @@ fn read_config(path: &Path) -> Result<Settings, String> {
                     )));
                 }
                 s.registry_host = Some(t[1].into());
+            }
+            Some("registry-image") if t.len() == 2 => {
+                if s.registry_images.len() >= MOST_IMAGES {
+                    return Err(at(&format!("at most {MOST_IMAGES} registry-image lines")));
+                }
+                image_repository(t[1]).map_err(|m| at(&m))?;
+                s.registry_images.push(t[1].into());
+            }
+            Some("registry-pages") if t.len() == 2 => {
+                if s.registry_pages.is_some() {
+                    return Err(at("registry-pages is given twice"));
+                }
+                s.registry_pages = Some(t[1].into());
+            }
+            Some("registry-pages-max-age") if t.len() == 2 => {
+                let secs = t[1]
+                    .parse()
+                    .map_err(|_| at("registry-pages-max-age must be seconds"))?;
+                s.registry_pages_max_age = Some(secs);
             }
             Some("adapter") => s
                 .adapters
@@ -230,7 +262,33 @@ fn read_config(path: &Path) -> Result<Settings, String> {
             Some(other) => return Err(at(&format!("cannot read `{other}`"))),
         }
     }
+    // The pages source is checked once, here, so a bad directory or bound refuses the config
+    // before any database is opened (it is made again when the capability is registered).
+    registry_pages_source(&s)?;
     Ok(s)
+}
+
+/// The tag source for `registry.pin`: the host-written pages when `registry-pages` is configured,
+/// else the registry itself. `Ok(None)` when no `registry-host` is set.
+fn registry_pages_source(s: &Settings) -> Result<Option<Box<dyn TagSource>>, String> {
+    let Some(host) = &s.registry_host else {
+        if s.registry_pages.is_some() || s.registry_pages_max_age.is_some() {
+            return Err(
+                "config: registry-pages and registry-pages-max-age need a registry-host line"
+                    .into(),
+            );
+        }
+        return Ok(None);
+    };
+    let Some(dir) = &s.registry_pages else {
+        if s.registry_pages_max_age.is_some() {
+            return Err("config: registry-pages-max-age needs a registry-pages line".into());
+        }
+        return Ok(Some(Box::new(HubSource)));
+    };
+    let max_age = s.registry_pages_max_age.unwrap_or(DEFAULT_MAX_AGE_SECS);
+    let pages = FilePages::new(dir, host, max_age).map_err(|m| format!("config: {m}"))?;
+    Ok(Some(Box::new(pages)))
 }
 
 /// The command words after the global flags, and the flags' values.
@@ -1947,6 +2005,15 @@ fn run() -> Out {
     if let Some(host) = &settings.registry_host {
         core.register(Arc::new(
             RegistryTags::new(host, Box::new(HubSource)).map_err(Fail::Error)?,
+        ))
+        .map_err(err)?;
+        // `registry.pin` reads the host-written pages when `registry-pages` is set (Core has no
+        // network), the registry itself otherwise; `registry.tags` above is the same either way.
+        let source = registry_pages_source(&settings)
+            .map_err(Fail::Error)?
+            .unwrap_or_else(|| Box::new(HubSource));
+        core.register(Arc::new(
+            RegistryPin::new(host, source, &settings.registry_images).map_err(Fail::Error)?,
         ))
         .map_err(err)?;
     }

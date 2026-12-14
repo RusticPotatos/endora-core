@@ -112,11 +112,12 @@ pub fn route(desk: &Desk, target: &str) -> Response {
             | ["goals", _]
             | ["routines"]
             | ["episodes"]
+            | ["proposals"]
             | ["items", _]
             | [
                 "api",
                 "v1",
-                "snapshot" | "health" | "episodes" | "diagnoses"
+                "snapshot" | "health" | "episodes" | "diagnoses" | "proposals"
             ]
     );
     if !known {
@@ -142,6 +143,7 @@ pub fn route(desk: &Desk, target: &str) -> Response {
             .map_or_else(missing, |h| Response::html(200, h)),
         ["routines"] => Response::html(200, pages::routines(&view)),
         ["episodes"] => Response::html(200, pages::episodes(&view)),
+        ["proposals"] => Response::html(200, pages::proposals(&view)),
         ["items", i] => id(i)
             .and_then(|i| pages::item(&view, i))
             .map_or_else(missing, |h| Response::html(200, h)),
@@ -153,6 +155,7 @@ pub fn route(desk: &Desk, target: &str) -> Response {
         }
         ["api", "v1", "episodes"] => Response::json(200, &api::episodes(&view)),
         ["api", "v1", "diagnoses"] => Response::json(200, &api::diagnoses(&view)),
+        ["api", "v1", "proposals"] => Response::json(200, &api::proposals(&view)),
         _ => missing(),
     }
 }
