@@ -193,7 +193,7 @@ result once a page is older than `registry-pages-max-age` seconds (default 17280
 
 `task-receipts DIR` plus `task-profile LABEL VERIFIER` (repeatable, at most 16) register `task.receipt
 <workdir_label> <verifier_id>` (EXPERIMENTAL, observe band, zero cost, no model, no network). A host task runner outside
-Core runs a small model's edit loop in a disposable copy and a named check, and writes
+Core (`deploy/tasks`, EXPERIMENTAL) runs a small model's edit loop in a disposable copy and a named check, and writes
 `DIR/<label>/<verifier>/latest.json`; Core only reads it, with every path part opened relative to a directory held
 open since startup (no link, a plain file only, at most 64 KiB), and answers a fixed block plus the facts
 `checked=true` and `outcome` (`verified`, `failed`, `unavailable` or `guard_stop`). A receipt that is not

@@ -1,0 +1,30 @@
+[Unit]
+Description=Endora host task runner: one bounded task per tick (EXPERIMENTAL)
+Documentation=file:///srv/endora/core/deploy/tasks/README.md
+After=docker.service network-online.target
+Wants=docker.service
+
+[Service]
+Type=oneshot
+User=endora-tasks
+Group=endora-tasks
+SupplementaryGroups=docker
+Environment=HOME=/var/lib/endora-tasks
+StateDirectory=endora-tasks
+ExecStart=/usr/bin/python3 -I -B /srv/endora/core/deploy/tasks/task_runner.py run-one --config /etc/endora/tasks/profiles.conf
+# 0 = verified or nothing to do; 1 = failed and 2 = unavailable are receipts, not unit failures.
+SuccessExitStatus=1 2
+TimeoutStartSec=7500
+KillMode=control-group
+UMask=0027
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/endora/tasks /srv/endora/feeds/task-receipts
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

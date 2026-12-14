@@ -18,6 +18,16 @@ tagged release.
   No schema bump, no new crate, no key added or removed in `desk-v1`, no change to an `adapter` line.
   Ranges, canonical fact order and a per-view bit budget are a separate increment (Slice 2b).
 
+### Added (deploy: host task runner, work #235 Phase 2, EXPERIMENTAL)
+
+- `deploy/tasks`: a Python 3 standard-library runner that takes one request from a spool, runs a small model's
+  edit loop on a `.git`-free `git archive` copy, checks the result in a hardened container (every flag of
+  Core's own confinement builder, tree mounted read-only), refuses a patch over 256 KiB or one that touches a
+  protected, hijack, link, binary or `.git` path, rechecks the patch on a fresh archive, and writes the
+  19-key `task-receipt-v1` that `task.receipt` reads. Submit and status tools, a sanitized vendored
+  `local_offload.py` pinned by digest, a oneshot unit and a 60 second timer. No Core, Desk or schema change.
+  Offline test suite only; nothing runs until an owner installs it.
+
 ### Added (foundation and Desk: `task.receipt`, bounded-task cards, work #235, EXPERIMENTAL)
 
 - `task.receipt <workdir_label> <verifier_id>` (observe band, zero cost, no model, no network): reads the

@@ -1,0 +1,30 @@
+# profiles.example.conf.txt: the owner-written allow-list of the host task runner (Slice 3a, EXPERIMENTAL).
+# Copy to /etc/endora/tasks/profiles.conf, owned by the runner user or root and not writable by group or
+# other (the runner refuses a file that is). Every value below is fictional.
+#
+# One directive per line. `#` starts a comment only at the start of a line. No request field, no model output
+# and no verifier ever becomes a path, an image, a command or a limit: only what is written here is used.
+
+# The runner's own state (spool, work copies, patches, raw output, runner.lock) and the receipt directory
+# Core reads. The receipt root is never removed or recreated by the runner.
+state    /srv/endora/tasks
+receipts /srv/endora/feeds/task-receipts
+
+# The guard target and the pinned local_offload.py (its digest is checked before every run), plus the two
+# binaries the runner may start. A missing mac_ssh_target is an error: the Mac guard is never skipped.
+runner mac_ssh_target=john@example.com offload_path=/srv/endora/tasks/local_offload.py offload_sha256=sha256:0000000000000000000000000000000000000000000000000000000000000000 docker_bin=/usr/bin/docker git_bin=/usr/bin/git retention_days=14 min_free_mb=512
+
+# repo LABEL PATH REF: a label, an absolute path to the owner's clone, a ref. The runner only reads it
+# (git archive of the ref); the dirty working tree is never included.
+repo sandbox-roster /srv/endora/repos/sandbox-roster main
+
+# verifier ID image=NAME@sha256:<64 hex> wall=SECONDS protect=GLOB ... cmd=COMMAND
+# The image must be pinned by digest and present locally (the runner never pulls). `cmd=` is last and takes
+# the rest of the line; it is split into words, never run through a shell. `protect=` globs name files the
+# model may read but never change (matched on the path and on the file name).
+verifier py-unittest image=python@sha256:0000000000000000000000000000000000000000000000000000000000000000 wall=60 protect=test_*.py protect=conftest.py cmd=python3 -m unittest discover -s . -p 'test_*.py'
+
+# profile LABEL VERIFIER turns=N loop_wall=S total_wall=S require_red_baseline=true|false
+# total_wall bounds the whole local_offload run. require_red_baseline (default false) makes the runner run the
+# verifier on the untouched copy first and refuse a task whose check is already green.
+profile sandbox-roster py-unittest turns=12 loop_wall=180 total_wall=420 require_red_baseline=false
