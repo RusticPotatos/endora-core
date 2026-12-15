@@ -30,7 +30,7 @@ everything else printed by a command, a remote service or a model is still never
 
 - **The owner's config line is the classification.** `adapter <family> <probe-name> <tree-sha256>
   observe fact=<name>:<type>...`. The facts the call may return are the ones on that line (`int`,
-  `bool`, or `word:a|b` from a closed list), not the ones the adapter's own `adapter.json` claims;
+  `int:lo..hi`, `bool`, or `word:a|b` from a closed list), not the ones the adapter's own `adapter.json` claims;
   that file and `manifest.json` are only cross-checked, and a disagreement, a `network` or `writes`
   claim, a non-empty `egress`, `write_scope` or `secrets`, or a band other than `observe` refuses the
   line when the config is read. **The only band accepted is `observe`**: this path cannot classify
@@ -121,14 +121,52 @@ pinned `adapter.json` manifests, the store schema or the `desk-v1` keys.
 or partial answer remain: bits are not harm. (2) One call has `N + C` observable states, where `N`
 counts the admissible ok and partial answers (fact values, presence, **order** and the partial bucket)
 and `C` the other closed outcome classes, some of which depend on the trusted declared names and types.
-No bound of 64 bits or 8 bytes is claimed here: ranges, canonical order and a load-time budget are a
-separate increment (Slice 2b). (3) Across calls the leakage adds. `max_uses_per_item` is optional and
+No bound of 64 bits or 8 bytes is claimed by Slice 2a: ranges, canonical order and a load-time budget
+are Slice 2b, below, which corrects this. (3) Across calls the leakage adds. `max_uses_per_item` is optional and
 counted per actor, call and item, so a finite cumulative bound needs a finite cap on every applicable
 policy row; without one there is no finite guarantee. (4) The statements cover the adapter-controlled
 refusal projection only. The accepted raw command text kept in evidence, the registry success and
 abstention blocks (tags, digests, `ignored` counts) and `Fault::said` (which repeats model-chosen
 source text) are outside this fix. (5) `registry.tags` does not require a `next` link to stay on the
 same repository; `registry.pin` does.
+
+## Amendment 2, 15 Dec 2026 (work #240, Slice 2b): the view budget, ranges and canonical order
+
+The line grammar gains `int:lo..hi` (inclusive signed 64-bit decimal endpoints, canonical numbers
+only: no `+`, no leading zero, no `-0`, no space; a singleton is allowed). A bare `int` is still
+read and means the full `i64` range. A ranged int is still an `int` to `adapter.json`, so a pinned
+manifest needs no rehash and the call name `adapter.<family>.<h8>` is unchanged. The ranges are the
+owner's, in the config line; an adapter cannot widen them.
+
+- **The budget.** Every fact is optional, so a fact of width `w` (an int range, 2 for a bool, the
+  list length for a word) adds `w + 1` states and `P` is their product. An ok answer is one of `P`
+  assignments; a partial needs at least one fact and names one of four buckets, so `(P - 1) * 4`
+  more: `N = 5P - 4`. **A line is admitted iff `N <= 2^64`** (not `floor(log2 N) <= 64`), in checked
+  `u128` arithmetic with no float; an overflow is a refusal, never a wrap. It runs when the config
+  line is parsed and again in `Adapters::load`, so a line built by hand gets the same checks. A line
+  over the budget is a start-up refusal with `config line <n>` (a bare `int` alone is over: 66.3 bits).
+  Word-list entries are counted as written, so `N` is exact for distinct entries and an upper bound
+  when an entry repeats.
+- **Range enforcement.** An int outside its declared range, in an ok or a partial answer, fails the
+  call with one fixed sentence (`unreadable output (a value outside its declared range)`), keeps no
+  facts, and is never clamped or fixed up. A JSON integer beyond `i64` is still `not the contract`.
+- **Canonical order.** Facts are stored in declaration order (undeclared names last, refused by
+  Core's closed check), on both the ok and the partial path, so the order an adapter chose carries
+  nothing. Twenty booleans were 81 bits of order alone (`20! * 2^20`); they are now 34 bits.
+- **The guarantee, stated honestly.** One admitted view (ok or partial) is one of at most `2^64`
+  states: this is the only "64 bits" claim. One call has `N + C` states, `C <= 15 + 2k` closed other
+  classes (the accept/refuse bit is inside `C`), so `N + C` can exceed `2^64` and stays below `2^65`:
+  at most 8 whole bytes per call. A K-byte guarantee needs `2^(8K) <=` the number of distinct
+  observable states (an injective encoding of every message), decided by counting, not by a prefix
+  that happens to match. Across calls the leakage adds: with a finite `max_uses_per_item` on every
+  applicable policy row, one item admits at most the sum of the caps times `log2(N + C)` bits per
+  adapter; a row with no cap has no finite guarantee, and split lines or more items add capacity.
+- **Outside the claim.** The accepted raw command text kept in evidence, registry success and
+  abstention blocks, `Fault::said`, timing, and meaning carried by a closed `word` fact.
+- **Admission stays strict.** The new binary refuses an old bare-int config wherever that config is
+  read; the old binary refuses `int:lo..hi`. They move as one coordinated pair. The stop switch
+  stays reachable with no config at all (omit `--config`, unset `ENDORA_FOUNDATION_CONFIG`, pass
+  `--db`): a regression test pins that route and that the same over-budget config handed in is refused.
 
 ## Alternatives considered
 
