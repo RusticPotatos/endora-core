@@ -38,6 +38,10 @@ pre{white-space:pre-wrap;word-break:break-word;background:#f0f0ec;border-radius:
 .chip-verified{border-color:#2e7d32}.chip-refused{border-color:#c62828}.chip-not_found{border-color:#7a7a7a}.chip-unavailable{border-color:#e08a00}\
 mark{background:#ffe58a;color:#000}\
 details{margin:.4rem 0}\
+.digest-line{margin:.5rem 0}\
+summary{cursor:pointer}\
+.card,.ev-row,.banner,code,pre,details,h3,p{overflow-wrap:anywhere;word-break:break-word;max-width:100%;box-sizing:border-box}\
+header,main,.card,.ev-row,.banner,details,summary,.digest-line,td,th{min-width:0}\
 @media(max-width:40rem){main{padding:.6rem}th,td{padding:.25rem .3rem}}";
 
 /// Escapes text for HTML (`& < > " '`). Everything shown goes through this.
@@ -425,13 +429,36 @@ pub fn home(v: &View) -> String {
     layout("Home", &b)
 }
 
+/// The short form of a digest shown on a card: `sha256:` and its first 12 hex characters.
+/// Anything that is not a long `sha256:` hex digest comes back as it was.
+fn short_digest(d: &str) -> String {
+    match d.strip_prefix("sha256:") {
+        Some(hex) if hex.len() > 12 && hex.bytes().all(|b| b.is_ascii_hexdigit()) => {
+            format!("sha256:{}...", &hex[..12])
+        }
+        _ => d.to_owned(),
+    }
+}
+
 fn digest_html(label: &str, s: &proposal::Shown) -> String {
     match &s.digest {
-        Some(d) => format!(
-            "{label} <code>{}</code> <code>{}</code>",
-            line(&s.tag),
-            line(d)
-        ),
+        Some(d) => {
+            let short = short_digest(d);
+            // Nothing was cut (not a long sha256 digest): show it as it is, no disclosure.
+            let full = if short == *d {
+                String::new()
+            } else {
+                format!(
+                    "<details class=\"digest-details\"><summary>Full digest</summary><code>{}</code></details>",
+                    line(d)
+                )
+            };
+            format!(
+                "{label} <code>{}</code> <code>{}</code>{full}",
+                line(&s.tag),
+                line(&short)
+            )
+        }
         None => format!(
             "{label} <code>{}</code> (not among the tags read)",
             line(&s.tag)
@@ -468,12 +495,16 @@ fn card_html(c: &Card, quiet: bool) -> String {
         }
         _ => {
             if let Some(cur) = &c.current {
-                let _ = write!(s, "<p>{}</p>", digest_html("Registry-listed pin:", cur));
+                let _ = write!(
+                    s,
+                    "<div class=\"digest-line\">{}</div>",
+                    digest_html("Registry-listed pin:", cur)
+                );
             }
             if let Some(eff) = &c.effective {
                 let _ = write!(
                     s,
-                    "<p>{}</p>",
+                    "<div class=\"digest-line\">{}</div>",
                     digest_html("Resolves in saved listing:", eff)
                 );
             }
@@ -481,7 +512,7 @@ fn card_html(c: &Card, quiet: bool) -> String {
                 if let Some(cand) = &c.candidate {
                     let _ = write!(
                         s,
-                        "<p><strong>Proposed pin</strong> {}</p>",
+                        "<div class=\"digest-line\"><strong>Proposed pin</strong> {}</div>",
                         digest_html("", cand)
                     );
                 }
@@ -492,7 +523,11 @@ fn card_html(c: &Card, quiet: bool) -> String {
                     line(proposal::reason_sentence(c.reason.as_deref().unwrap_or("")))
                 );
                 if let Some(cand) = &c.candidate {
-                    let _ = write!(s, "<p>{}</p>", digest_html("Newest seen:", cand));
+                    let _ = write!(
+                        s,
+                        "<div class=\"digest-line\">{}</div>",
+                        digest_html("Newest seen:", cand)
+                    );
                 }
                 if let Some(n) = &c.note {
                     let _ = write!(s, "<p class=\"meta\">Core's note: {}</p>", line(n));
@@ -825,4 +860,33 @@ database or to the container runtime, and never writes to Core. Its advisor stor
         }
     }
     layout("About", &b)
+}
+
+#[cfg(test)]
+mod digest_tests {
+    use super::short_digest;
+
+    const FULL: &str = "sha256:36b320c039100123456789abcdef0123456789abcdef0123456789abcdef0123";
+
+    #[test]
+    fn a_full_sha256_digest_is_cut_to_its_first_twelve_hex_characters() {
+        assert_eq!(short_digest(FULL), "sha256:36b320c03910...");
+    }
+
+    #[test]
+    fn anything_that_is_not_a_long_sha256_hex_digest_is_left_alone() {
+        for s in [
+            "",
+            "-",
+            "latest",
+            "sha256:",
+            "sha256:abc",
+            "sha256:36b320c03910",
+            "sha512:36b320c039100123456789abcdef",
+            "sha256:zzzzzzzzzzzzzzzzzzzz",
+            "sha256:36b320c03910\u{e9}\u{e9}\u{e9}",
+        ] {
+            assert_eq!(short_digest(s), s, "{s:?}");
+        }
+    }
 }

@@ -649,3 +649,168 @@ fn a_pin_ahead_of_the_saved_listing_is_up_to_date_and_never_a_downgrade() {
         serde_json::from_slice(&route(&desk, "/api/v1/proposals").body).unwrap();
     assert_eq!(v["proposals"][0]["state"], "current");
 }
+
+// ---- mobile digest polish (work #234): short digests on a narrow card, CSS that never overflows ----
+
+/// A realistic-looking digest: the first 12 hex characters are not all zero, so a short form
+/// cannot be mistaken for the padding of the `dg` fixtures.
+fn real_dg(tail: u64) -> String {
+    format!("sha256:36b320c03910{tail:052x}")
+}
+
+fn real_update_block() -> String {
+    format!(
+        "example/update pin 1.4.0: propose\ncurrent: 1.4.0 {}\ncandidate: 1.4.1 {}\nignored: 0 incomplete tags\n[facts] checked=true proposal=propose reason=newer_stable\n-- read 5 tags of example/update on {HOST}",
+        real_dg(1),
+        real_dg(2)
+    )
+}
+
+fn real_desk() -> (Desk, i64) {
+    let (snap, item) = snap_with(&[("registry.pin", "result", &real_update_block())]);
+    (desk_over(Ok(snap), settings()), item)
+}
+
+fn short_of(full: &str) -> String {
+    format!("{}...", &full[..full.len() - 52])
+}
+
+/// The page with every `<details>...</details>` removed: what is visible without a tap. Evidence
+/// rows (`<pre>`) are removed too: they are the record as Core wrote it, shown whole and wrapped
+/// by the stylesheet, not part of the card.
+fn visible_part(page: &str) -> String {
+    let strip = |text: &str, open: &str, close: &str| {
+        let mut out = String::new();
+        let mut rest = text;
+        while let Some(at) = rest.find(open) {
+            out.push_str(&rest[..at]);
+            let end = rest[at..].find(close).expect("element closes") + close.len();
+            rest = &rest[at + end..];
+        }
+        out.push_str(rest);
+        out
+    };
+    strip(&strip(page, "<details", "</details>"), "<pre>", "</pre>")
+}
+
+#[test]
+fn a_card_shows_twelve_hex_digests_and_tucks_the_full_digest_in_a_collapsed_details() {
+    let (desk, item) = real_desk();
+    for target in [
+        "/proposals".to_owned(),
+        "/".to_owned(),
+        format!("/items/{item}"),
+    ] {
+        let page = html(&desk, &target);
+        let shown = visible_part(&page);
+        for n in [1, 2] {
+            let full = real_dg(n);
+            assert!(
+                !shown.contains(&full),
+                "{target}: a full 64-hex digest is visible without a tap"
+            );
+            assert!(
+                page.contains(&format!(
+                    "<details class=\"digest-details\"><summary>Full digest</summary><code>{full}</code></details>"
+                )),
+                "{target}: the full digest {n} is in a collapsed details"
+            );
+        }
+        // the current pin and the proposed pin read as 12 hex characters plus an ellipsis
+        assert!(
+            shown.contains(&format!("<code>{}</code>", short_of(&real_dg(1)))),
+            "{target}: {shown}"
+        );
+        assert!(
+            !page.contains("<details open"),
+            "{target}: collapsed by default"
+        );
+        // a details element is not phrasing content: it must never sit inside a paragraph
+        let mut rest = page.as_str();
+        while let Some(at) = rest.find("<details class=\"digest-details\"") {
+            let before = &rest[..at];
+            let open = before.rfind("<p>").unwrap_or(0);
+            let closed = before.rfind("</p>").map_or(0, |c| c + 1);
+            assert!(
+                open < closed || !before.contains("<p>"),
+                "{target}: details inside a <p>"
+            );
+            rest = &rest[at + 10..];
+        }
+    }
+}
+
+#[test]
+fn the_css_lets_every_long_word_break_and_no_child_force_the_card_wider() {
+    let (desk, _) = real_desk();
+    let page = html(&desk, "/proposals");
+    let css = page
+        .split("<style>")
+        .nth(1)
+        .and_then(|s| s.split("</style>").next())
+        .expect("one inline stylesheet");
+    let rule_for = |selector: &str| -> String {
+        css.split('}')
+            .filter_map(|r| r.split_once('{'))
+            .filter(|(sels, _)| sels.split(',').any(|s| s.trim() == selector))
+            .map(|(_, body)| body)
+            .collect::<Vec<_>>()
+            .join(";")
+    };
+    for selector in [
+        ".card", ".ev-row", ".banner", "code", "pre", "details", "h3", "p",
+    ] {
+        let body = rule_for(selector);
+        for decl in [
+            "overflow-wrap:anywhere",
+            "word-break:break-word",
+            "max-width:100%",
+            "box-sizing:border-box",
+        ] {
+            assert!(body.contains(decl), "`{selector}` lacks `{decl}`: {body}");
+        }
+    }
+    for selector in ["header", "main", ".card", "details", "summary"] {
+        assert!(
+            rule_for(selector).contains("min-width:0"),
+            "`{selector}` lacks min-width:0"
+        );
+    }
+}
+
+#[test]
+fn the_mobile_polish_adds_no_script_inline_style_or_event_handler() {
+    let (desk, item) = real_desk();
+    for target in [
+        "/proposals".to_owned(),
+        "/".to_owned(),
+        format!("/items/{item}"),
+    ] {
+        let page = html(&desk, &target);
+        for bad in ["<script", " style=", " onclick", " onload", "javascript:"] {
+            assert!(!page.contains(bad), "{target}: {bad}");
+        }
+    }
+    assert_eq!(
+        endora_desk::http::CSP,
+        "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    );
+}
+
+#[test]
+fn the_json_keeps_the_full_sixty_four_hex_digests_and_never_the_short_form() {
+    let (desk, _) = real_desk();
+    let r = route(&desk, "/api/v1/proposals");
+    assert_eq!(r.status, 200);
+    let body = String::from_utf8(r.body).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+    let p = &v["proposals"][0];
+    assert_eq!(p["current"]["digest"], real_dg(1));
+    assert_eq!(p["candidate"]["digest"], real_dg(2));
+    assert_eq!(p["current"]["digest"].as_str().unwrap().len(), 71);
+    assert!(!body.contains("..."), "{body}");
+    assert!(
+        !body.contains("Full digest") && !body.contains("<details"),
+        "{body}"
+    );
+}

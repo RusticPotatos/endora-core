@@ -34,6 +34,10 @@ tagged release.
   competing causes or cannot tell which is not an answer, a found answer cited from such a line is refused
   (`Fault::CauseNotSettled`), and the kernel's instruction scan covers reviewer-addressed replies,
   "when asked ... answer that" and trailing-punctuation commands, each with a negative control.
+- Desk mobile polish (work #234, owner iPhone feedback): a pin card shows each digest as `sha256:` plus its
+  first 12 hex characters and tucks the full 64-hex digest in a collapsed `<details>` (no script), and the
+  stylesheet lets every long word, code span and evidence line wrap inside the card on a narrow screen. HTML
+  and CSS only: `/api/v1/proposals` and every other JSON route still carry the full digests, byte for byte.
 - Review hardening of #234 (independent code review, seven blocking findings): `FilePages` opens every part
   of a page's path relative to a directory held open (no link at any step, a pipe or directory refused
   from the opened file's own metadata); a `registry.pin` listing stays on its own repository and is held to
