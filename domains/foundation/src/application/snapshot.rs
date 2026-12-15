@@ -252,12 +252,14 @@ fn evidence_row(e: &Evidence, limits: SnapshotLimits) -> Value {
     })
 }
 
-/// At most `max` characters of `text`, with a marker saying how much was cut.
+/// At most `max` characters of `text`, with a marker saying that it was cut. The marker holds
+/// only the cap, never the length of the part that is not shown (work #240: that length is a
+/// number the producer of the text chose).
 fn clip(text: &str, max: usize) -> String {
     let n = text.chars().count();
     if n <= max {
         return text.to_owned();
     }
     let kept: String = text.chars().take(max).collect();
-    format!("{kept}\n[truncated: kept {max} of {n} characters]")
+    format!("{kept}\n[truncated: kept {max} characters]")
 }

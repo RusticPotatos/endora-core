@@ -43,7 +43,7 @@ Top level fields: `schema` (`"desk-v1"`), `generated_at_ms`, `core` (`version`, 
 - `routines`: id, goal, title, status (`running`, `paused_failures`, `paused_owner`, `retired`),
   cadence and failure counts.
 - `items`: recent items per goal (bounded), with state and timestamps.
-- `evidence`: rows by item id for the newest items only, each clipped (`[truncated: kept N of M
+- `evidence`: rows by item id for the newest items only, each clipped (`[truncated: kept N
   characters]`) and bounded in count.
 - `needs_owner`: what waits for the owner (accept, confirm, resume goal).
 - `notices`: the failing and recovered notices with their keys (`rN-failing-<ms>`, `rN-recovered-<ms>`).

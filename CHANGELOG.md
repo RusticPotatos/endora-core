@@ -7,6 +7,17 @@ tagged release.
 
 ## [Unreleased]
 
+### Security (foundation: refusal channel, work #240 Slice 2a, EXPERIMENTAL rows, text only)
+
+- A refusal, failure or contract-violation text no longer holds a byte an adapter, a registry page or
+  an HTTP server chose: an undeclared fact name and an off-list word value are not printed, a partial
+  answer names one of four buckets instead of its two counts, a crash prints a closed sentence for
+  every exit code outside the known table, a registry page's `next` link, JSON error position, record
+  count and HTTP client text are not printed, `FilePages` names no repository, page or file a `next`
+  chose, and the `desk-v1` clip marker no longer states the original length of a clipped row.
+  No schema bump, no new crate, no key added or removed in `desk-v1`, no change to an `adapter` line.
+  Ranges, canonical fact order and a per-view bit budget are a separate increment (Slice 2b).
+
 ### Added (foundation and Desk: `registry.pin`, `FilePages`, pin proposal cards, work #234, EXPERIMENTAL)
 
 - `registry.pin <image> <pin>` (observe band, zero cost, no model): a fixed result block and the facts

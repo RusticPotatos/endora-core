@@ -65,7 +65,9 @@ everything else printed by a command, a remote service or a model is still never
   | a fact the line did not declare, or of another type | a contract violation: the result is refused and the goal stops until the owner resumes it |
 
 - **No adapter text enters the record.** The adapter's `reason` is dropped; Core writes fixed words
-  and counts (`adapter 09d771f6: partial (rows 2 of 5)`). The existing instruction scan caught only
+  and a four-way bucket (`adapter 09d771f6: partial (more than a quarter, up to half, of the rows
+  parsed)`; see the amendment of 15 Dec 2026 below, which corrects an earlier claim that the counts
+  and names of an answer were not printed). The existing instruction scan caught only
   20 of 55 planted instructions in adapter text, so it is a floor and not the control; the control is
   that no such text is ever stored or shown to a model.
 - **Authority is unchanged.** The caller still needs a policy row for that exact call name at band
@@ -90,9 +92,43 @@ everything else printed by a command, a remote service or a model is still never
 
 ## Not built
 
-- No adapter is enabled on any live instance. No model creates or classifies an adapter at run time.
+- No model creates or classifies an adapter at run time. Whether an adapter is enabled on a live
+  instance is **not asserted here**: a deployment configuration was seen on 15 Dec 2026 to declare
+  adapter lines (a configuration inspection only; the running service was not checked).
 - Families without real samples (`smart_health`, `nginx_log`, the canary) and `zpool_status` (an empty
   shape only) are not part of the first wave.
+
+## Amendment, 15 Dec 2026 (work #240, Slice 2a): the refusal channel
+
+An independent audit found that the sentence "No adapter text enters the record" was false as built:
+an adapter chooses names, words and numbers, and four refusal paths printed them. Slice 2a closes
+those paths; it changes **text only**, not the answer contract, the grammar of an `adapter` line, the
+pinned `adapter.json` manifests, the store schema or the `desk-v1` keys.
+
+- A fact the call does not declare is refused as `a fact that <call> does not declare` (no name); an
+  off-list word as `fact field <declared name> is not a valid word of [<declared list>]` (no value).
+- A partial answer names one of four buckets of `parsed / seen` (at most a quarter, at most half,
+  at most three quarters, more), by exact integer comparison; neither count is printed. A partial
+  still keeps its checked facts and is still a failure.
+- A crash prints a fixed sentence for a signal, exit 126, 127, 137 and the two Docker 125 cases, and
+  one generic sentence for every other exit code.
+- A registry page's `next` link, its JSON error position, its record count and the HTTP client's
+  error text are no longer printed; a page walk names only the repository it was asked for and its own
+  page counter. `FilePages` no longer names a repository, page or file that a page's `next` chose.
+- The `desk-v1` clip marker reads `[truncated: kept N characters]`, without the original length.
+
+**Stated limits.** (1) The accept/refuse bit, the closed class, timing and the facts of an accepted
+or partial answer remain: bits are not harm. (2) One call has `N + C` observable states, where `N`
+counts the admissible ok and partial answers (fact values, presence, **order** and the partial bucket)
+and `C` the other closed outcome classes, some of which depend on the trusted declared names and types.
+No bound of 64 bits or 8 bytes is claimed here: ranges, canonical order and a load-time budget are a
+separate increment (Slice 2b). (3) Across calls the leakage adds. `max_uses_per_item` is optional and
+counted per actor, call and item, so a finite cumulative bound needs a finite cap on every applicable
+policy row; without one there is no finite guarantee. (4) The statements cover the adapter-controlled
+refusal projection only. The accepted raw command text kept in evidence, the registry success and
+abstention blocks (tags, digests, `ignored` counts) and `Fault::said` (which repeats model-chosen
+source text) are outside this fix. (5) `registry.tags` does not require a `next` link to stay on the
+same repository; `registry.pin` does.
 
 ## Alternatives considered
 
