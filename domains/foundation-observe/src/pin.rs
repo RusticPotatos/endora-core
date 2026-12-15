@@ -1709,17 +1709,85 @@ mod tests {
 
     #[test]
     fn a_page_over_a_hundred_records_fails_closed_counting_incomplete_records_too() {
+        // Exactly a hundred records, the last one incomplete, are read: the limit is 100.
+        let mut at_limit: Vec<serde_json::Value> = many(0, 99).iter().map(result_of).collect();
+        at_limit.push(json!({"name": "no-digest-here"}));
+        assert_eq!(at_limit.len(), 100);
+        let body = json!({"next": null, "results": at_limit}).to_string();
+        let (c, _) = cap(&["example/app"], vec![(FIRST, Ok(body))]);
+        assert!(c.call(CALL, "example/app\n3.0.0").is_ok());
+        // The 101st (an incomplete record counts too) is refused, with a sentence that holds the
+        // configured limit and never the page's own count.
         let mut over: Vec<serde_json::Value> = many(0, 100).iter().map(result_of).collect();
         over.push(json!({"name": "no-digest-here"}));
+        assert_eq!(over.len(), 101);
         let body = json!({"next": null, "results": over}).to_string();
         let (c, _) = cap(&["example/app"], vec![(FIRST, Ok(body))]);
         let err = c.call(CALL, "example/app\n3.0.0").unwrap_err();
-        assert!(err.reason.contains("100"), "{}", err.reason);
+        assert_eq!(
+            err.reason,
+            "the tags page lists more than 100 records; that many are not read"
+        );
+        assert!(err.facts.is_empty());
         // A hundred entries that are not even objects count as records as well.
         let junk: Vec<serde_json::Value> = (0..101).map(|i| json!(i)).collect();
         let body = json!({"next": null, "results": junk}).to_string();
         let (c, _) = cap(&["example/app"], vec![(FIRST, Ok(body))]);
         assert!(c.call(CALL, "example/app\n3.0.0").is_err());
+    }
+
+    /// Work #240 (2a), L7: the refusal never shows how many records the page held.
+    #[test]
+    fn the_over_a_hundred_sentence_is_the_same_for_every_page_size() {
+        let mut seen = std::collections::BTreeSet::new();
+        for n in [101_u64, 102, 150, 977, 5_000] {
+            let junk: Vec<serde_json::Value> = (0..n).map(|i| json!(i)).collect();
+            let body = json!({"next": null, "results": junk}).to_string();
+            let (c, _) = cap(&["example/app"], vec![(FIRST, Ok(body))]);
+            seen.insert(c.call(CALL, "example/app\n3.0.0").unwrap_err().reason);
+        }
+        assert_eq!(seen.len(), 1, "{seen:?}");
+    }
+
+    /// Work #240 (2a), L6: a page that is not JSON is one sentence, with no line, column or
+    /// serde text, wherever the text breaks.
+    #[test]
+    fn a_page_that_is_not_json_is_one_closed_sentence_whatever_its_breakage() {
+        let good = page(&[t("1.4.0", 1)], None);
+        let mut seen = std::collections::BTreeSet::new();
+        for cut in 1..good.len() {
+            let (c, _) = cap(&["example/app"], vec![(FIRST, Ok(good[..cut].to_owned()))]);
+            let Err(e) = c.call(CALL, "example/app\n1.4.0") else {
+                continue;
+            };
+            if e.reason.contains("not JSON") {
+                seen.insert(e.reason);
+            }
+        }
+        assert_eq!(
+            seen.into_iter().collect::<Vec<_>>(),
+            ["the tags page is not JSON"]
+        );
+    }
+
+    /// Work #240 (2a): what a source says on failure is wrapped with the trusted repository and
+    /// the walker's own page counter, and nothing the source or a `next` link named.
+    #[test]
+    fn a_source_failure_is_named_by_the_trusted_repository_and_the_walkers_page_counter() {
+        let next = "https://hub.docker.com/v2/repositories/example/app/tags?page=2";
+        let first = page(&[t("1.4.0", 1)], Some(next));
+        let (c, _) = cap(
+            &["example/app"],
+            vec![
+                (FIRST, Ok(first)),
+                (next, Err("the page file is missing or unreadable".into())),
+            ],
+        );
+        let e = c.call(CALL, "example/app\n1.4.0").unwrap_err();
+        assert_eq!(
+            e.reason,
+            "tag pages for example/app, page 2: the page file is missing or unreadable"
+        );
     }
 
     #[test]

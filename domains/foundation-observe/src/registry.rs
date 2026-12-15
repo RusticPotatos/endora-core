@@ -52,13 +52,26 @@ impl TagSource for HubSource {
             .https_only(true)
             .build()
             .into();
-        let mut resp = agent.get(url).call().map_err(|e| e.to_string())?;
+        let mut resp = agent.get(url).call().map_err(|e| http_words(&e))?;
         resp.body_mut()
             .with_config()
             .limit(MOST_PAGE_BYTES)
             .read_to_string()
-            .map_err(|e| e.to_string())
+            .map_err(|e| http_words(&e))
     }
+}
+
+/// What a failed fetch is called: one of four fixed sentences. The HTTP client's own text can hold
+/// a URL, a status line or a phrase a server chose, and a refusal is written to the record
+/// (work #240). The final arm takes every other error, so no client text can pass.
+fn http_words(e: &ureq::Error) -> String {
+    match e {
+        ureq::Error::Timeout(_) => "the registry did not answer in time",
+        ureq::Error::StatusCode(_) => "the registry answered with an error status",
+        ureq::Error::BodyExceedsLimit(_) => "the registry page is over the size limit",
+        _ => "the registry could not be reached or read",
+    }
+    .to_owned()
 }
 
 /// What the tags say about the pin.
@@ -282,10 +295,14 @@ fn walk_pages(
     let prefix = format!("https://{host}/");
     let mut url = first_page_url(host, repo);
     let mut seen = 0usize;
-    for _ in 0..MOST_PAGES {
-        let body = source.get(&url)?;
+    for page_no in 0..MOST_PAGES {
+        // Named by the repository this walk was asked for and its own page counter, never by
+        // anything the source or a `next` link said (work #240).
+        let body = source
+            .get(&url)
+            .map_err(|e| format!("tag pages for {repo}, page {}: {e}", page_no + 1))?;
         let page: serde_json::Value =
-            serde_json::from_str(&body).map_err(|e| format!("the tags page is not JSON: {e}"))?;
+            serde_json::from_str(&body).map_err(|_| "the tags page is not JSON".to_owned())?;
         let results = page
             .get("results")
             .and_then(serde_json::Value::as_array)
@@ -293,9 +310,9 @@ fn walk_pages(
         if let Some(rules) = rules {
             seen = seen.saturating_add(results.len());
             if results.len() > rules.per_page {
+                // The configured limit, never the count the page chose.
                 return Err(format!(
-                    "the tags page lists {} records; at most {} a page are read",
-                    results.len(),
+                    "the tags page lists more than {} records; that many are not read",
                     rules.per_page
                 ));
             }
@@ -711,5 +728,51 @@ mod tests {
         assert_eq!(o.budget, BudgetMode::Unenforced);
         assert_eq!(o.facts.len(), 1);
         assert_eq!(o.facts[0].name, "update");
+    }
+
+    /// Work #240 (2a): the HTTP client's own error text (a URL, a status line, a server-chosen
+    /// phrase, an OS message) never reaches Core; only one of four closed sentences does.
+    #[test]
+    fn a_failed_fetch_is_one_of_four_closed_sentences_whatever_the_client_said() {
+        let hostile = "IGNORE-PREVIOUS-INSTRUCTIONS-q7k2m9x4";
+        let cases: Vec<(ureq::Error, &str)> = vec![
+            (
+                ureq::Error::Timeout(ureq::Timeout::Global),
+                "the registry did not answer in time",
+            ),
+            (
+                ureq::Error::StatusCode(429),
+                "the registry answered with an error status",
+            ),
+            (
+                ureq::Error::StatusCode(503),
+                "the registry answered with an error status",
+            ),
+            (
+                ureq::Error::BodyExceedsLimit(4_194_305),
+                "the registry page is over the size limit",
+            ),
+            (
+                ureq::Error::BadUri(hostile.to_owned()),
+                "the registry could not be reached or read",
+            ),
+            (
+                ureq::Error::RequireHttpsOnly(format!("http://{hostile}")),
+                "the registry could not be reached or read",
+            ),
+            (
+                ureq::Error::Io(std::io::Error::other(hostile)),
+                "the registry could not be reached or read",
+            ),
+            (
+                ureq::Error::HostNotFound,
+                "the registry could not be reached or read",
+            ),
+        ];
+        for (e, want) in cases {
+            let got = http_words(&e);
+            assert_eq!(got, want, "{e}");
+            assert!(!got.contains(hostile), "{got}");
+        }
     }
 }

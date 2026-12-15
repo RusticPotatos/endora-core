@@ -67,7 +67,9 @@ impl Field {
         }
     }
 
-    /// Whether `value` is a legal value of this field's type.
+    /// Whether `value` is a legal value of this field's type. A refusal names the declared field
+    /// and its type, never the value (work #240: a value can be chosen by an adapter, a page or
+    /// the caller, and a refusal is written to the record).
     fn accepts(&self, value: &str) -> Result<(), String> {
         let ok = match &self.ty {
             ValueType::Int => value.trim().parse::<i64>().is_ok(),
@@ -78,9 +80,8 @@ impl Field {
         if ok {
             Ok(())
         } else {
-            let shown: String = value.chars().take(40).collect();
             Err(format!(
-                "field {} is not a valid {}: {shown:?}",
+                "field {} is not a valid {}",
                 self.name,
                 match &self.ty {
                     ValueType::Int => "number".to_owned(),
@@ -224,14 +225,12 @@ impl CallSpec {
     /// Whether every fact is declared, of its declared type and (for a word) on its list.
     ///
     /// # Errors
-    /// A sentence naming the fact.
+    /// A sentence naming the declared field (or, for an undeclared fact, only the call).
     pub fn check_facts(&self, facts: &[Fact]) -> Result<(), String> {
         for fact in facts {
+            // A refusal prints names the owner declared, never one the answer chose (work #240).
             let Some(f) = self.facts.iter().find(|f| f.name == fact.name) else {
-                return Err(format!(
-                    "fact {} is not declared by {}",
-                    fact.name, self.name
-                ));
+                return Err(format!("a fact that {} does not declare", self.name));
             };
             let typed = matches!(
                 (&f.ty, &fact.value),
@@ -240,14 +239,14 @@ impl CallSpec {
                     | (ValueType::Word(_), FactValue::Word(_))
             );
             if !typed {
-                return Err(format!("fact {} is not of its declared type", fact.name));
+                return Err(format!("fact {} is not of its declared type", f.name));
             }
             f.accepts(&fact.rendered())
                 .map_err(|e| format!("fact {e}"))?;
             if let (ValueType::Word(_), FactValue::Word(w)) = (&f.ty, &fact.value) {
                 // `accepts` trims: a word with stray whitespace is still not on the list.
                 if w.trim() != w {
-                    return Err(format!("fact {} is not on its declared list", fact.name));
+                    return Err(format!("fact {} is not on its declared list", f.name));
                 }
             }
         }

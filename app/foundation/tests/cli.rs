@@ -2374,7 +2374,7 @@ fn stale_page_files_fail_the_watch_closed_with_the_reason() {
     );
     assert!(status.contains("#1 [failed]"), "{status}");
     assert!(
-        ev.contains("failed: tag pages for example/app are stale"),
+        ev.contains("failed: tag pages for example/app, page 1: the tag pages are stale"),
         "{ev}"
     );
     assert!(!ev.contains("[facts]"), "{ev}");

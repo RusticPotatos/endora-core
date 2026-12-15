@@ -102,12 +102,9 @@ impl FilePages {
 
 /// `(namespace, name, page)` from a request URL of this host, or a sentence.
 fn parse_url(host: &str, url: &str) -> Result<(String, String, u32), String> {
-    let refuse = || {
-        format!(
-            "`{}` is not a tag page of {host}",
-            url.chars().take(120).collect::<String>()
-        )
-    };
+    // The link can be a page's own `next`: a refusal holds the owner's host and nothing of the link
+    // (work #240).
+    let refuse = || format!("a requested page is not a tag page of {host}");
     let rest = url
         .strip_prefix(&format!("https://{host}/v2/repositories/"))
         .ok_or_else(refuse)?;
@@ -136,7 +133,7 @@ fn parse_url(host: &str, url: &str) -> Result<(String, String, u32), String> {
     Ok(((*ns).to_owned(), (*name).to_owned(), page.unwrap_or(1)))
 }
 
-/// A short span in words: `2 d 3 h`, `3 h 5 min`, `45 s`.
+/// A short span in words: `2 d 3 h`, `3 h 5 min`, `45 s`. Only the owner's own limit is shown.
 fn span(secs: u64) -> String {
     let (d, h, m) = (secs / 86_400, secs % 86_400 / 3_600, secs % 3_600 / 60);
     match (d, h, m) {
@@ -147,59 +144,61 @@ fn span(secs: u64) -> String {
     }
 }
 
+const NOT_PLAIN: &str = "the page file is not a plain file";
+const OVER: &str = "the page file is over 4 MiB";
+
 impl TagSource for FilePages {
     fn get(&self, url: &str) -> Result<String, String> {
         let (ns, name, page) = parse_url(&self.host, url)?;
-        let repo = format!("{ns}/{name}");
+        // The repository and the page number can come from a page's own `next`, so no refusal
+        // below names them, nor the file, nor its age: the caller of this source (the page walk)
+        // adds the repository it asked for itself (work #240).
         let file_name = format!("page-{page}.json");
         let file = self
             .root
             .open_file(&[ns.as_str(), name.as_str(), file_name.as_str()])
             .map_err(|e| {
                 if e.kind() == std::io::ErrorKind::NotFound {
-                    format!("tag pages for {repo}: {file_name} is missing or unreadable")
+                    "the page file is missing or unreadable".to_owned()
                 } else {
-                    format!("tag pages for {repo}: {file_name} is not a plain file")
+                    NOT_PLAIN.to_owned()
                 }
             })?;
         let meta = file
             .metadata()
-            .map_err(|_| format!("tag pages for {repo}: {file_name} is unreadable"))?;
+            .map_err(|_| "the page file is unreadable".to_owned())?;
         if !meta.is_file() {
-            return Err(format!(
-                "tag pages for {repo}: {file_name} is not a plain file"
-            ));
+            return Err(NOT_PLAIN.to_owned());
         }
         if meta.len() > MOST_PAGE_BYTES {
-            return Err(format!("tag pages for {repo}: {file_name} is over 4 MiB"));
+            return Err(OVER.to_owned());
         }
         let written = meta
             .modified()
-            .map_err(|_| format!("tag pages for {repo}: {file_name} has no modification time"))?;
+            .map_err(|_| "the page file has no modification time".to_owned())?;
         let now = (self.clock)();
         match now.duration_since(written) {
             Ok(age) if age > self.max_age => {
                 return Err(format!(
-                    "tag pages for {repo} are stale ({file_name} is {} old, the limit is {})",
-                    span(age.as_secs()),
+                    "the tag pages are stale (the page file is older than the limit of {})",
                     span(self.max_age.as_secs())
                 ));
             }
             Ok(_) => {}
             Err(ahead) if ahead.duration() > MOST_SKEW => {
-                return Err(format!(
-                    "tag pages for {repo} are stale ({file_name} is dated {} in the future: a clock fault)",
-                    span(ahead.duration().as_secs())
-                ));
+                return Err(
+                    "the tag pages are stale (the page file is dated in the future: a clock fault)"
+                        .to_owned(),
+                );
             }
             Err(_) => {}
         }
         let mut body = String::new();
         file.take(MOST_PAGE_BYTES + 1)
             .read_to_string(&mut body)
-            .map_err(|_| format!("tag pages for {repo}: {file_name} cannot be read as text"))?;
+            .map_err(|_| "the page file cannot be read as text".to_owned())?;
         if body.len() as u64 > MOST_PAGE_BYTES {
-            return Err(format!("tag pages for {repo}: {file_name} is over 4 MiB"));
+            return Err(OVER.to_owned());
         }
         Ok(body)
     }

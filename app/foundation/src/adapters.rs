@@ -6,7 +6,7 @@
 //! return, the command whose output it reads), its directory is pinned by the SHA-256 of its tree
 //! (rechecked at start and before every call), and it runs confined (no network, nothing writable
 //! but a small tmpfs). What it answers is a status and facts; its own words never reach the
-//! evidence (Core writes fixed words and counts), and the command's raw text is kept beside every
+//! evidence (Core writes fixed words and a four-way bucket), and the command's raw text is kept beside every
 //! fact it produced so the fact can be replayed offline.
 
 use std::path::{Path, PathBuf};
@@ -360,9 +360,32 @@ fn crash_words(ran: &Ran) -> String {
         Ran::Crashed(Some(126)) => "crashed, exit 126: the adapter could not be executed".into(),
         Ran::Crashed(Some(127)) => "crashed, exit 127: the adapter or its interpreter was not found".into(),
         Ran::Crashed(Some(137)) => "crashed, exit 137: the adapter was killed, out of memory or stopped".into(),
-        Ran::Crashed(Some(n)) => format!("crashed, exit {n}"),
+        // Any other code is one sentence: the number is chosen by the adapter and a refusal is
+        // written to the record (work #240).
+        Ran::Crashed(Some(_)) => "crashed, exited with a code not in the known list".into(),
         _ => "crashed".into(),
     }
+}
+
+/// How much of the rows a partial answer parsed, as one of four fixed sentences. The two counts
+/// are chosen by the adapter and are never printed. The caller's invariant is kept here:
+/// `1 <= parsed < seen`, anything else is `None` (not the contract). Buckets, by exact
+/// cross-multiplication (no division, no overflow in `i128`): `4p <= s`; `2p <= s`; `4p <= 3s`;
+/// the rest.
+fn partial_words(seen: i64, parsed: i64) -> Option<&'static str> {
+    if parsed < 1 || parsed >= seen {
+        return None;
+    }
+    let (p, s) = (i128::from(parsed), i128::from(seen));
+    Some(if 4 * p <= s {
+        "a quarter or less of the rows parsed"
+    } else if 2 * p <= s {
+        "more than a quarter, up to half, of the rows parsed"
+    } else if 4 * p <= 3 * s {
+        "more than half, up to three quarters, of the rows parsed"
+    } else {
+        "more than three quarters, but not all, of the rows parsed"
+    })
 }
 
 /// What an adapter's answer means to Core (its own `reason` is dropped here, never kept).
@@ -692,11 +715,16 @@ impl Capability for Adapters {
                 facts,
                 seen,
                 parsed,
-            } => Err(CallFailure {
-                facts,
-                profile,
-                ..fail(&format!("partial (rows {parsed} of {seen})"))
-            }),
+            } => {
+                let Some(words) = partial_words(seen, parsed) else {
+                    return Err(unreadable("not the contract"));
+                };
+                Err(CallFailure {
+                    facts,
+                    profile,
+                    ..fail(&format!("partial ({words})"))
+                })
+            }
             Answer::Ok(facts) => Ok(CallOutput {
                 cost_micros: 0,
                 result: format!(
@@ -1099,7 +1127,10 @@ mod tests {
         let f = r.unwrap_err();
         assert_eq!(
             f.reason,
-            format!("adapter {}: partial (rows 2 of 5)", &l.hash[..8])
+            format!(
+                "adapter {}: partial (more than a quarter, up to half, of the rows parsed)",
+                &l.hash[..8]
+            )
         );
         assert_eq!(f.facts, vec![Fact::int("count", 1)]);
         assert!(f.profile.is_some());
@@ -1189,7 +1220,10 @@ mod tests {
     fn a_timeout_a_crash_and_an_oversized_answer_are_unreadable_and_no_confinement_is_not_a_run() {
         for (ran, word) in [
             (Ran::TimedOut, "timed out"),
-            (Ran::Crashed(Some(1)), "crashed, exit 1"),
+            (
+                Ran::Crashed(Some(1)),
+                "crashed, exited with a code not in the known list",
+            ),
             (Ran::TooLong, "too long"),
         ] {
             let p = std::sync::Arc::new(Canned::new(ran));
@@ -1212,8 +1246,18 @@ mod tests {
     #[test]
     fn a_crash_is_explained_from_a_fixed_table_by_its_exit_code_alone() {
         let table = [
-            (Ran::Crashed(Some(1)), "unreadable output (crashed, exit 1)"),
-            (Ran::Crashed(Some(2)), "unreadable output (crashed, exit 2)"),
+            (
+                Ran::Crashed(Some(1)),
+                "unreadable output (crashed, exited with a code not in the known list)",
+            ),
+            (
+                Ran::Crashed(Some(2)),
+                "unreadable output (crashed, exited with a code not in the known list)",
+            ),
+            (
+                Ran::Crashed(Some(125)),
+                "unreadable output (crashed, exited with a code not in the known list)",
+            ),
             (
                 Ran::Crashed(Some(126)),
                 "unreadable output (crashed, exit 126: the adapter could not be executed)",
@@ -1383,5 +1427,284 @@ mod tests {
         assert!(spec.check_facts(&[Fact::word("level", "low")]).is_ok());
         assert!(spec.check_facts(&[Fact::word("level", "medium")]).is_err());
         assert!(spec.check_facts(&[Fact::word("level", "Low")]).is_err());
+    }
+
+    // ---- work #240, slice 2a: a refusal text is a function of its closed class only ----------
+
+    type Shared = std::sync::Arc<Canned>;
+
+    fn partial_json(facts: &str, seen: i64, parsed: i64) -> Vec<u8> {
+        format!(
+            r#"{{"status": "partial", "reason": "", "facts": [{facts}], "rows_seen": {seen}, "rows_parsed": {parsed}}}"#
+        )
+        .into_bytes()
+    }
+
+    /// The oracle for a partial's bucket, written independently of the production comparisons:
+    /// the bucket is `ceil(4 * parsed / seen)`.
+    fn oracle_bucket(parsed: i64, seen: i64) -> usize {
+        let (p, s) = (i128::from(parsed), i128::from(seen));
+        usize::try_from((4 * p + s - 1) / s).unwrap()
+    }
+
+    const BUCKET_WORDS: [&str; 4] = [
+        "a quarter or less of the rows parsed",
+        "more than a quarter, up to half, of the rows parsed",
+        "more than half, up to three quarters, of the rows parsed",
+        "more than three quarters, but not all, of the rows parsed",
+    ];
+
+    fn loaded(name: &str) -> (Tree, AdapterLine, Adapters, Shared) {
+        let (t, l, root) = staged(name, ADAPTER_JSON, MANIFEST);
+        let p = std::sync::Arc::new(Canned::answer(OK));
+        let a = load_with(&l, &root, "echo x", &p).unwrap();
+        (t, l, a, p)
+    }
+
+    /// L3: the pair `(parsed, seen)` is never printed; one of four sentences is, by the exact
+    /// boundaries `4p <= s`, `2p <= s`, `4p <= 3s`.
+    #[test]
+    fn l3_a_partial_names_one_of_four_buckets_and_never_a_count() {
+        let (_t, l, a, p) = loaded("buckets");
+        let mut pairs: Vec<(i64, i64)> = vec![
+            (1, 4),
+            (1, 3),
+            (2, 4),
+            (2, 3),
+            (3, 4),
+            (3, 5),
+            (4, 5),
+            (1, 2),
+            (1, i64::MAX),
+            (i64::MAX - 1, i64::MAX),
+            (i64::MAX / 2, i64::MAX),
+            (i64::MAX / 4, i64::MAX),
+        ];
+        let mut x: u64 = 0x2545_F491_4F6C_DD1D;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        while pairs.len() < 1_000 {
+            let shift = next() % 62;
+            let seen = i64::try_from((next() >> shift) & u64::try_from(i64::MAX).unwrap())
+                .unwrap()
+                .max(2);
+            let parsed = 1 + i64::try_from(next() % u64::try_from(seen - 1).unwrap()).unwrap();
+            pairs.push((parsed, seen));
+        }
+        let mut hit = [false; 4];
+        for (parsed, seen) in pairs {
+            *p.reply.lock().unwrap() = Ran::Answer(partial_json(
+                r#"{"name": "count", "value": 1}"#,
+                seen,
+                parsed,
+            ));
+            let f = a.call(&l.call_name(), "").unwrap_err();
+            let b = oracle_bucket(parsed, seen);
+            hit[b - 1] = true;
+            assert_eq!(
+                f.reason,
+                format!(
+                    "adapter {}: partial ({})",
+                    &l.hash[..8],
+                    BUCKET_WORDS[b - 1]
+                ),
+                "{parsed} of {seen}"
+            );
+            assert_eq!(f.facts, vec![Fact::int("count", 1)], "facts are kept");
+        }
+        assert_eq!(hit, [true; 4], "every bucket is reachable");
+    }
+
+    #[test]
+    fn l3_a_partial_pair_outside_one_to_below_seen_is_still_not_the_contract() {
+        let (_t, l, a, p) = loaded("badpairs");
+        for (parsed, seen) in [(0, 5), (5, 5), (6, 5), (-1, 5), (1, 1), (1, 0), (1, -3)] {
+            *p.reply.lock().unwrap() = Ran::Answer(partial_json(
+                r#"{"name": "count", "value": 1}"#,
+                seen,
+                parsed,
+            ));
+            let f = a.call(&l.call_name(), "").unwrap_err();
+            assert_eq!(
+                f.reason,
+                format!(
+                    "adapter {}: unreadable output (not the contract)",
+                    &l.hash[..8]
+                ),
+                "{parsed} of {seen}"
+            );
+            assert!(f.facts.is_empty());
+        }
+    }
+
+    /// L4: every exit code outside the known table is the one generic sentence.
+    #[test]
+    fn l4_an_exit_code_outside_the_table_is_one_generic_sentence() {
+        let (_t, l, a, p) = loaded("exits");
+        let known = |code: i32| match code {
+            126 => "crashed, exit 126: the adapter could not be executed",
+            127 => "crashed, exit 127: the adapter or its interpreter was not found",
+            137 => "crashed, exit 137: the adapter was killed, out of memory or stopped",
+            _ => "crashed, exited with a code not in the known list",
+        };
+        for code in (0..=255).chain([256, 1_000, -1, i32::MIN, i32::MAX]) {
+            *p.reply.lock().unwrap() = Ran::Crashed(Some(code));
+            let f = a.call(&l.call_name(), "").unwrap_err();
+            assert_eq!(
+                f.reason,
+                format!(
+                    "adapter {}: unreadable output ({})",
+                    &l.hash[..8],
+                    known(code)
+                ),
+                "exit {code}"
+            );
+            assert!(f.facts.is_empty());
+        }
+    }
+
+    // ---- the whole pipeline: Core, SQLite, desk-v1, the advisor's source text -----------------
+
+    fn core_with(
+        a: Adapters,
+        call: &str,
+    ) -> (
+        endora_foundation::application::Core,
+        endora_foundation::domain::ItemId,
+    ) {
+        use endora_foundation::application::{Core, NewGoal};
+        use endora_foundation::domain::{Actor, Criterion, PolicyRow};
+        use endora_foundation::infrastructure::ManualClock;
+        let mut core = Core::in_memory(std::sync::Arc::new(ManualClock::new(1))).unwrap();
+        core.register(std::sync::Arc::new(a)).unwrap();
+        let token = "0123456789abcdef".repeat(4);
+        core.enroll_owner(&token).unwrap();
+        let owner = core.authenticate_owner(&token).unwrap();
+        core.set_overall_cap(&owner, 100).unwrap();
+        let g = core
+            .add_goal(
+                &owner,
+                NewGoal {
+                    title: "t".into(),
+                    why: "w".into(),
+                    criteria: vec![Criterion {
+                        text: "c".into(),
+                        check: None,
+                    }],
+                    scope: vec![call.into()],
+                    tier: Tier::Internal,
+                    spend_cap_micros: 100,
+                },
+            )
+            .unwrap();
+        core.grant(
+            &owner,
+            PolicyRow {
+                actor: "p".into(),
+                call: call.into(),
+                band: Reversibility::Observe,
+                tier: Tier::Internal,
+                max_uses_per_item: None,
+            },
+        )
+        .unwrap();
+        let item = core.add_item(g, "i").unwrap();
+        core.start(&Actor::capability("runner").unwrap(), item)
+            .unwrap();
+        (core, item)
+    }
+
+    /// Every text a refusal can land in: the outcome, every evidence row, the item reason, the
+    /// whole `desk-v1` document, and the sources the Desk advisor is asked about.
+    fn every_destination(
+        core: &endora_foundation::application::Core,
+        item: endora_foundation::domain::ItemId,
+        said: &str,
+    ) -> Vec<(String, String)> {
+        use endora_foundation::application::SnapshotLimits;
+        let mut places = vec![("outcome".to_owned(), said.to_owned())];
+        for e in core.store().evidence_tail(50).unwrap() {
+            places.push((format!("evidence {} {}", e.id, e.call), e.output));
+        }
+        places.push((
+            "item reason".into(),
+            core.store().item(item).unwrap().reason.unwrap_or_default(),
+        ));
+        let doc = core.desk_snapshot(SnapshotLimits::default()).unwrap();
+        let snap = endora_desk::view::parse_snapshot(&doc).unwrap();
+        places.push(("snapshot".into(), doc));
+        let rows = snap.evidence.get(&item.0).cloned().unwrap_or_default();
+        for (name, text) in endora_desk::episode::advice_sources(&rows) {
+            places.push((format!("advisor source {name}"), text));
+        }
+        places
+    }
+
+    #[test]
+    fn a_hostile_undeclared_name_in_an_ok_or_partial_answer_is_a_closed_violation_end_to_end() {
+        use endora_foundation::application::Outcome;
+        use endora_foundation::domain::Actor;
+        let hostile = "q7k2m9x4v1b8n3c6d5f0g2h1j4l9p8wz";
+        let ok = format!(
+            r#"{{"status": "ok", "reason": "", "facts": [{{"name": "{hostile}", "value": 1}}]}}"#
+        )
+        .into_bytes();
+        let partial = partial_json(&format!(r#"{{"name": "{hostile}", "value": 1}}"#), 9, 2);
+        for (case, reply) in [("ok", ok), ("partial", partial)] {
+            let (_t, l, a, p) = loaded(&format!("e2e-{case}"));
+            *p.reply.lock().unwrap() = Ran::Answer(reply);
+            let call = l.call_name();
+            let (core, item) = core_with(a, &call);
+            let o = core
+                .call(&Actor::capability("p").unwrap(), item, &call, "")
+                .unwrap();
+            let want = format!("a fact that {call} does not declare");
+            assert!(
+                matches!(&o, Outcome::Contract(w) if *w == want),
+                "{case}: {o:?}"
+            );
+            for (place, text) in every_destination(&core, item, &want) {
+                assert!(!text.contains(hostile), "{case}: reached {place}: {text}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_valid_partial_is_a_closed_failure_that_keeps_only_its_checked_facts_end_to_end() {
+        use endora_foundation::application::Outcome;
+        use endora_foundation::domain::Actor;
+        let (_t, l, a, p) = loaded("e2e-partial-ok");
+        *p.reply.lock().unwrap() = Ran::Answer(partial_json(
+            r#"{"name": "count", "value": 1}"#,
+            1_234_567_890_123,
+            1_234_567_890,
+        ));
+        let call = l.call_name();
+        let (core, item) = core_with(a, &call);
+        let o = core
+            .call(&Actor::capability("p").unwrap(), item, &call, "")
+            .unwrap();
+        let Outcome::Failed(reason) = &o else {
+            panic!("{o:?}")
+        };
+        let want = format!(
+            "adapter {}: partial (a quarter or less of the rows parsed)",
+            &l.hash[..8]
+        );
+        assert_eq!(*reason, want);
+        for (place, text) in every_destination(&core, item, reason) {
+            for digits in ["1234567890", "1234567890123"] {
+                assert!(!text.contains(digits), "reached {place}: {text}");
+            }
+        }
+        let rows = core.store().evidence_tail(10).unwrap();
+        assert!(
+            rows.iter().any(|e| e.output.contains("[facts] count=1")),
+            "the checked fact is kept"
+        );
     }
 }
