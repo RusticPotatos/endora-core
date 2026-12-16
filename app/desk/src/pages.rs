@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 use crate::config::AdvisorMode;
 use crate::desk::{Desk, View};
 use crate::episode::{Episode, EpisodeState, fan_out_line};
+use crate::loops::{self, Severity};
 use crate::ports::ReadError;
 use crate::proposal::{self, Card, State};
 use crate::store::Advisory;
@@ -350,6 +351,46 @@ fn episode_card(v: &View, e: &Episode) -> String {
     s
 }
 
+/// The loops section of `/episodes` (work #246): one line per finding, built only from the
+/// owner's routine title (escaped), a fixed sentence, Core ids and the word "paused". No digest,
+/// no evidence. Empty when there is no finding.
+fn loops_section(v: &View) -> String {
+    if v.loops.is_empty() {
+        return String::new();
+    }
+    let mut s = String::from("<section id=\"loops\"><h2>Loops</h2>");
+    for f in &v.loops {
+        let _ = write!(
+            s,
+            "<p class=\"loop\">{}: {}{}. <a href=\"/items/{}\">item {}</a>, since item {}</p>",
+            line(&f.routine_title),
+            escape(&loops::summary(f)),
+            if f.paused { " (paused)" } else { "" },
+            f.item,
+            f.item,
+            f.since_item,
+        );
+    }
+    s.push_str("</section>");
+    s
+}
+
+/// The home chip: two integers and fixed words, linking to the section; empty with no finding.
+fn loops_chip(v: &View) -> String {
+    if v.loops.is_empty() {
+        return String::new();
+    }
+    let stuck = v
+        .loops
+        .iter()
+        .filter(|f| f.severity == Severity::Stuck)
+        .count();
+    format!(
+        "<p><a class=\"chip\" href=\"/episodes#loops\">{stuck} stuck, {} repeating</a></p>",
+        v.loops.len() - stuck
+    )
+}
+
 /// `/`: what needs the owner, the failures, and the goals with their routines.
 #[must_use]
 pub fn home(v: &View) -> String {
@@ -363,6 +404,7 @@ pub fn home(v: &View) -> String {
         age_words(v.age_ms),
         if s.stop_switch { "ON" } else { "off" }
     );
+    b.push_str(&loops_chip(v));
     b.push_str("<h2>Needs you</h2>");
     let failing: Vec<&Episode> = v
         .episodes
@@ -866,6 +908,7 @@ pub fn routines(v: &View) -> String {
 #[must_use]
 pub fn episodes(v: &View) -> String {
     let mut b = banners(v, true);
+    b.push_str(&loops_section(v));
     if v.episodes.is_empty() {
         b.push_str(
             "<div class=\"banner good\">No watch has failed long enough for Core to say so.</div>",

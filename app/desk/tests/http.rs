@@ -281,3 +281,125 @@ fn connections_over_the_cap_are_turned_away_not_queued_without_end() {
     let r = request(&u.addr, "GET", "/", "");
     assert_eq!(status(&r), 503, "{r}");
 }
+
+// ---- the loops route (work #246): login first, then method, then the route --------------------
+
+/// A reader that counts how often Core's snapshot is read.
+struct Counting {
+    snap: endora_desk::view::Snapshot,
+    reads: Arc<std::sync::atomic::AtomicUsize>,
+}
+impl endora_desk::ports::SnapshotReader for Counting {
+    fn read(&self) -> Result<endora_desk::view::Snapshot, endora_desk::ports::ReadError> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        Ok(self.snap.clone())
+    }
+}
+
+fn up_counting(cfg: endora_desk::desk::Settings) -> (Up, Arc<std::sync::atomic::AtomicUsize>) {
+    let w = world(&[("web", "pull access denied", false)]);
+    w.fail_for_a_while();
+    let snap = snap_of(&w);
+    let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let clock = common::FixedClock(std::sync::Mutex::new(snap.generated_at_ms + 1_000));
+    let desk = Arc::new(endora_desk::desk::Desk::new(
+        Box::new(Counting {
+            snap,
+            reads: reads.clone(),
+        }),
+        endora_desk::store::DeskStore::open_memory().unwrap(),
+        endora_desk::advisor::Advisor::new(vec![]),
+        Box::new(clock),
+        cfg,
+    ));
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    let stop = Arc::new(AtomicBool::new(false));
+    let (d2, s2) = (desk.clone(), stop.clone());
+    std::thread::spawn(move || serve(&listener, &d2, &s2, ServerLimits::default()));
+    (Up { addr, stop, desk }, reads)
+}
+
+#[test]
+fn the_loops_route_is_login_gated_first_then_get_and_head_only() {
+    let mut cfg = settings();
+    cfg.allow_logins = vec!["jane.doe@example.com".into()];
+    let (u, reads) = up_counting(cfg);
+    let owner = "Tailscale-User-Login: jane.doe@example.com\r\n";
+    let stranger = "Tailscale-User-Login: john.doe@example.com\r\n";
+    // No login, or the wrong one: 403 for every method, with no `Allow`, and Core's snapshot is
+    // never read for them.
+    for method in ["GET", "HEAD", "POST"] {
+        for hdr in ["", stranger] {
+            let r = request(&u.addr, method, "/api/v1/loops", hdr);
+            assert_eq!(status(&r), 403, "{method} {hdr:?}: {r}");
+            assert_eq!(header(&r, "allow"), None, "{method}: {r}");
+            assert!(!body(&r).contains("loops"), "{method}: {r}");
+        }
+    }
+    assert_eq!(
+        reads.load(Ordering::SeqCst),
+        0,
+        "a stranger read the snapshot"
+    );
+    // The owner reads the nine-key elements.
+    let get = request(&u.addr, "GET", "/api/v1/loops", owner);
+    assert_eq!(status(&get), 200, "{get}");
+    assert_eq!(header(&get, "content-type"), Some("application/json"));
+    let doc: serde_json::Value = serde_json::from_str(body(&get)).unwrap();
+    assert_eq!(doc["schema"], "desk-v1");
+    assert_eq!(doc["stale"], false);
+    let list = doc["loops"].as_array().unwrap();
+    assert!(!list.is_empty(), "a failing watch is a loop: {get}");
+    for el in list {
+        assert_eq!(el.as_object().unwrap().len(), 9, "{el}");
+    }
+    // HEAD: the same headers, no body.
+    let head = request(&u.addr, "HEAD", "/api/v1/loops", owner);
+    assert_eq!(status(&head), 200, "{head}");
+    assert_eq!(body(&head), "");
+    assert_eq!(
+        header(&head, "content-length").and_then(|n| n.parse::<usize>().ok()),
+        Some(body(&get).len())
+    );
+    assert_eq!(header(&head, "content-type"), Some("application/json"));
+    let reads_so_far = reads.load(Ordering::SeqCst);
+    assert_eq!(reads_so_far, 2, "one read per owner GET and HEAD");
+    // Every write method: 405 with `Allow: GET, HEAD`, before the route is looked at.
+    for method in ["POST", "PUT", "DELETE", "PATCH"] {
+        let r = request(&u.addr, method, "/api/v1/loops", owner);
+        assert_eq!(status(&r), 405, "{method}: {r}");
+        assert_eq!(header(&r, "allow"), Some("GET, HEAD"), "{method}: {r}");
+    }
+    assert_eq!(
+        reads.load(Ordering::SeqCst),
+        reads_so_far,
+        "a write read the snapshot"
+    );
+}
+
+#[test]
+fn a_stale_snapshot_still_answers_loops_and_says_so_and_an_unreadable_one_is_an_error() {
+    let w = world(&[("web", "pull access denied", false)]);
+    w.fail_for_a_while();
+    let snap = snap_of(&w);
+    let (d, clock) = common::desk_clock(Ok(snap.clone()), settings());
+    *clock.0.lock().unwrap() = snap.generated_at_ms + 10_000_000;
+    let r = endora_desk::http::route(&d, "/api/v1/loops");
+    assert_eq!(r.status, 200);
+    let doc: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
+    assert_eq!(doc["stale"], true);
+    assert_eq!(doc["schema"], "desk-v1");
+    assert!(!doc["loops"].as_array().unwrap().is_empty());
+    // No snapshot: the existing error shape, 503.
+    let d = desk_over(Err(endora_desk::ports::ReadError::Missing), settings());
+    let r = endora_desk::http::route(&d, "/api/v1/loops");
+    assert_eq!(r.status, 503);
+    let doc: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
+    assert_eq!(doc["schema"], "desk-v1");
+    assert_eq!(doc["error"]["kind"], "missing");
+    assert!(doc.get("loops").is_none());
+    // An unknown sub-path is still a missing page.
+    let d = desk_over(Ok(snap), settings());
+    assert_eq!(endora_desk::http::route(&d, "/api/v1/loops/x").status, 404);
+}

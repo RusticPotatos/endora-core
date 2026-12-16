@@ -493,3 +493,118 @@ fn a_credential_shape_typed_into_a_goal_routine_item_or_fault_never_reaches_a_pa
     let (_, home) = page(&d, "/");
     assert!(home.contains("[redacted]"), "the redaction is visible");
 }
+
+// ---- loops (work #246) --------------------------------------------------------------------------
+
+#[test]
+fn the_episodes_page_lists_loops_with_a_fixed_sentence_and_the_home_page_has_one_chip() {
+    let w = two_failing();
+    let s = snap_of(&w);
+    let d = desk_over(Ok(s.clone()), settings());
+    let (status, html) = page(&d, "/episodes");
+    assert_eq!(status, 200);
+    let section = html
+        .split_once("<section id=\"loops\">")
+        .and_then(|(_, r)| r.split_once("</section>"))
+        .map(|(i, _)| i.to_owned())
+        .expect("a loops section on /episodes");
+    // Two failing watches, each the same cause 8 times in a row (the window), stuck.
+    assert_eq!(
+        section
+            .matches("same cause 8 times in a row, stuck")
+            .count(),
+        2,
+        "{section}"
+    );
+    for name in ["web", "db"] {
+        let newest = s
+            .items
+            .iter()
+            .filter(|i| {
+                i.state == "failed"
+                    && s.routines
+                        .iter()
+                        .any(|r| r.id == i.routine.unwrap() && r.title == name)
+            })
+            .map(|i| i.id)
+            .max()
+            .unwrap();
+        assert!(
+            section.contains(&format!("<a href=\"/items/{newest}\">")),
+            "{section}"
+        );
+        assert!(
+            section.contains(&format!("{name}: same cause 8 times")),
+            "{section}"
+        );
+    }
+    assert!(section.contains("since item "), "{section}");
+    assert!(
+        !section.contains("cam"),
+        "a healthy watch is not a loop: {section}"
+    );
+    // No digest and no evidence text in the section.
+    assert!(!section.contains("pull access denied"), "{section}");
+    assert!(
+        !section
+            .bytes()
+            .collect::<Vec<_>>()
+            .windows(64)
+            .any(|w| w.iter().all(u8::is_ascii_hexdigit)),
+        "a digest in the section: {section}"
+    );
+    // The home page: one chip, closed words and two integers, linking to the section.
+    let (_, home) = page(&d, "/");
+    assert_eq!(home.matches("href=\"/episodes#loops\"").count(), 1);
+    assert!(
+        home.contains("<a class=\"chip\" href=\"/episodes#loops\">2 stuck, 0 repeating</a>"),
+        "{home}"
+    );
+    // The existing failure cards are still there.
+    assert!(html.contains("chip-failing"), "{html}");
+}
+
+#[test]
+fn no_loop_means_no_section_and_no_chip() {
+    let w = world(&[("cam", "all fine", true)]);
+    for _ in 0..3 {
+        w.pass(common::MIN);
+    }
+    let d = desk_over(Ok(snap_of(&w)), settings());
+    let (_, episodes) = page(&d, "/episodes");
+    let (_, home) = page(&d, "/");
+    assert!(!episodes.contains("id=\"loops\""), "{episodes}");
+    assert!(!home.contains("episodes#loops"), "{home}");
+    let (_, api) = page(&d, "/api/v1/loops");
+    let doc: serde_json::Value = serde_json::from_str(&api).unwrap();
+    assert_eq!(doc["loops"], serde_json::json!([]));
+    let (_, health) = page(&d, "/api/v1/health");
+    let h: serde_json::Value = serde_json::from_str(&health).unwrap();
+    assert_eq!(
+        (h["loops_stuck"].clone(), h["loops_repeating"].clone()),
+        (serde_json::json!(0), serde_json::json!(0))
+    );
+}
+
+#[test]
+fn a_paused_routine_says_paused_in_its_loop_line() {
+    // Core pauses a routine at its failure cap; here the routine has 2 failures to spare.
+    let w = world(&[("web", LINE, false)]);
+    w.fail_for_a_while();
+    let mut doc = snap_of(&w).to_json();
+    for r in doc["routines"].as_array_mut().unwrap() {
+        r["status"] = serde_json::json!("paused_failures");
+    }
+    let s = endora_desk::view::parse_snapshot(&doc.to_string()).unwrap();
+    let d = desk_over(Ok(s), settings());
+    let (_, html) = page(&d, "/episodes");
+    let section = html
+        .split_once("<section id=\"loops\">")
+        .and_then(|(_, r)| r.split_once("</section>"))
+        .map(|(i, _)| i.to_owned())
+        .expect("a loops section");
+    assert!(section.contains("paused"), "{section}");
+    let (_, api) = page(&d, "/api/v1/loops");
+    let j: serde_json::Value = serde_json::from_str(&api).unwrap();
+    assert_eq!(j["loops"][0]["paused"], true);
+}

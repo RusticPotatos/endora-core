@@ -22,6 +22,7 @@ pub mod config;
 pub mod desk;
 pub mod episode;
 pub mod http;
+pub mod loops;
 pub mod model_http;
 pub mod pages;
 pub mod ports;

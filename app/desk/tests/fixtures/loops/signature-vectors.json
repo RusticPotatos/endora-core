@@ -1,0 +1,425 @@
+[
+ {
+  "name": "absent rows",
+  "rows": [],
+  "expect": null
+ },
+ {
+  "name": "only core control rows",
+  "rows": [
+   {
+    "call": "core.start",
+    "output": "item started"
+   },
+   {
+    "call": "core.watch",
+    "output": "watch failed"
+   }
+  ],
+  "expect": null
+ },
+ {
+  "name": "only empty rows",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": ""
+   },
+   {
+    "call": "probe.run",
+    "output": "   \t\n"
+   }
+  ],
+  "expect": null
+ },
+ {
+  "name": "only Unicode White_Space rows (NBSP, NEL, ideographic space, LS, PS)",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "\u00a0\u0085\u3000\u2028\u2029\u2003"
+   }
+  ],
+  "expect": null
+ },
+ {
+  "name": "a lone U+001F is NOT Rust whitespace: row is eligible",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "\u001f"
+   }
+  ],
+  "expect": "sha256:6c54b558756aa9f6402748c0b8f1f3d7b83aa502e00c50c3d8ff587ab86f89d0"
+ },
+ {
+  "name": "U+200B zero width space is not whitespace: eligible",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "\u200b"
+   }
+  ],
+  "expect": "sha256:828991207afd8c5eebb777f608ea8a398bd043ae795814bb3f25b03094cade00"
+ },
+ {
+  "name": "one row",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "ab"
+   }
+  ],
+  "expect": "sha256:969caaeb3626c0d5695eefa6aea53305b312b33d505272adc6cb24450650c243"
+ },
+ {
+  "name": "kind is irrelevant, non-core control-kind call is included",
+  "rows": [
+   {
+    "call": "adapter.x",
+    "output": "ab"
+   }
+  ],
+  "expect": "sha256:969caaeb3626c0d5695eefa6aea53305b312b33d505272adc6cb24450650c243"
+ },
+ {
+  "name": "call prefix is case sensitive and needs the dot: Core. and core included",
+  "rows": [
+   {
+    "call": "Core.x",
+    "output": "a"
+   },
+   {
+    "call": "core",
+    "output": "b"
+   },
+   {
+    "call": "xcore.y",
+    "output": "c"
+   }
+  ],
+  "expect": "sha256:13e228567e8249fce53337f25d7970de3bd68ab2653424c7b8f9fd05e33caedf"
+ },
+ {
+  "name": "core. row excluded between eligible rows",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "a"
+   },
+   {
+    "call": "core.watch",
+    "output": "zzz"
+   },
+   {
+    "call": "probe.run",
+    "output": "b"
+   }
+  ],
+  "expect": "sha256:8fb20ef63ced4145fc2e983ffe597d1dcff39154c3bf21f0fa9dde6a0c50fdc9"
+ },
+ {
+  "name": "multiple rows, each followed by NUL",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "one"
+   },
+   {
+    "call": "probe.run",
+    "output": "two"
+   }
+  ],
+  "expect": "sha256:00db5aa8ed0fcd5600f39464c23599d08a285fbf57d883db796587d8a898e726"
+ },
+ {
+  "name": "empty row between rows is skipped, adds no NUL",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "one"
+   },
+   {
+    "call": "probe.run",
+    "output": " "
+   },
+   {
+    "call": "probe.run",
+    "output": "two"
+   }
+  ],
+  "expect": "sha256:00db5aa8ed0fcd5600f39464c23599d08a285fbf57d883db796587d8a898e726"
+ },
+ {
+  "name": "row order matters",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "two"
+   },
+   {
+    "call": "probe.run",
+    "output": "one"
+   }
+  ],
+  "expect": "sha256:3a5ab9fcea5f074b38d5441499381442c7104a8fbf4b4b6f3757aca141ebea5e"
+ },
+ {
+  "name": "row-boundary: ab + c",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "ab"
+   },
+   {
+    "call": "probe.run",
+    "output": "c"
+   }
+  ],
+  "expect": "sha256:629c2f14f654f026086f2aefe1855533d0897f49df86a19073be17b237361b09"
+ },
+ {
+  "name": "row-boundary: a + bc",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "a"
+   },
+   {
+    "call": "probe.run",
+    "output": "bc"
+   }
+  ],
+  "expect": "sha256:aa795aa4bbb6117911ef062e271bcb05ccfd58ea439da7d46a44e3a3fcefa790"
+ },
+ {
+  "name": "a single row 'ab c' is not the two rows ab, c",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "ab c"
+   }
+  ],
+  "expect": "sha256:1ef9a189f8a6debb00fce6d547e1f631e7b842b89bab3671040fc8e545ce0785"
+ },
+ {
+  "name": "whitespace collapse (tab, newline, runs)",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "a  b\tc\nd"
+   }
+  ],
+  "expect": "sha256:e457bc8ac829fc41d128a156e828ecfe1140bd291631b4b3c89a8095383fcdcd"
+ },
+ {
+  "name": "NBSP and NEL split words",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "a\u00a0b\u0085c"
+   }
+  ],
+  "expect": "sha256:c99cda8e1fccb24caff2be297a6460d5bbbd94338d063415fa484a909772e94b"
+ },
+ {
+  "name": "U+001F does not split words",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "a\u001fb"
+   }
+  ],
+  "expect": "sha256:664ea96ccbc7294584eee539e0b4a57218ddde0d31bd8648d2d2bbc27f8e3b3f"
+ },
+ {
+  "name": "U+200B does not split words",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "a\u200bb"
+   }
+  ],
+  "expect": "sha256:58db78567cb3cf6b90f8e2adf9c90a7eeeacfe31f5ed44762eafa41aa90b34ba"
+ },
+ {
+  "name": "ASCII digits clock word is replaced",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "at 2026-12-16T08:00:00Z failed"
+   }
+  ],
+  "expect": "sha256:42f00266f2fb4316624aac6e35df86722c7ca7cd8c1ed1e7b640817bc59012c4"
+ },
+ {
+  "name": "Arabic-Indic digits are NOT ASCII digits: word kept verbatim",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "at \u0662\u0660\u0662\u0666-\u0661\u0662-\u0661\u0666T\u0660\u0668:\u0660\u0660:\u0660\u0660Z failed"
+   }
+  ],
+  "expect": "sha256:ad75fc9f14acb4ef3073b07f9ca5dc01fe4913f8d0576194536e1ff092561e23"
+ },
+ {
+  "name": "full-width digits are NOT ASCII digits: word kept verbatim",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "\uff12\uff10\uff12\uff16-\uff11\uff12-\uff11\uff16T\uff10\uff18:\uff10\uff10:\uff10\uff10Z"
+   }
+  ],
+  "expect": "sha256:005e488eb938a806f91794c106c98041326b7c37c6c21efd07e426116df669a6"
+ },
+ {
+  "name": "timey('12:34:56.789') is True",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "x 12:34:56.789 y"
+   }
+  ],
+  "expect": "sha256:23ad7ea0ae76dc312595e5a74d6b7008dc4e6aee5ab35477caf09bda4700a98d"
+ },
+ {
+  "name": "timey('1700000000') is True",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "x 1700000000 y"
+   }
+  ],
+  "expect": "sha256:23ad7ea0ae76dc312595e5a74d6b7008dc4e6aee5ab35477caf09bda4700a98d"
+ },
+ {
+  "name": "timey('170000000') is False",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "x 170000000 y"
+   }
+  ],
+  "expect": "sha256:605e1ef492b2de1717ebbf7a9bc5da6b76fc075874770b069b1bb3ac2e91387b"
+ },
+ {
+  "name": "timey('2026-12-16') is True",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "x 2026-12-16 y"
+   }
+  ],
+  "expect": "sha256:23ad7ea0ae76dc312595e5a74d6b7008dc4e6aee5ab35477caf09bda4700a98d"
+ },
+ {
+  "name": "timey('12:34') is False",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "x 12:34 y"
+   }
+  ],
+  "expect": "sha256:6c4e34d6bdcae1b909e50d6917fd7a0991eb9a25af99afbf6f35f926b9c90c05"
+ },
+ {
+  "name": "timey('2026-12') is False",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "x 2026-12 y"
+   }
+  ],
+  "expect": "sha256:3f1126c007639829cd4117d02717cf4f09a95c7e714195af7949460449266644"
+ },
+ {
+  "name": "timey('(2026-12-16T08:00:00Z),') is True",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "x (2026-12-16T08:00:00Z), y"
+   }
+  ],
+  "expect": "sha256:23ad7ea0ae76dc312595e5a74d6b7008dc4e6aee5ab35477caf09bda4700a98d"
+ },
+ {
+  "name": "timey('2026-12-16T08:00:00+00:00') is True",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "x 2026-12-16T08:00:00+00:00 y"
+   }
+  ],
+  "expect": "sha256:23ad7ea0ae76dc312595e5a74d6b7008dc4e6aee5ab35477caf09bda4700a98d"
+ },
+ {
+  "name": "timey('1-2-3-4-5') is True",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "x 1-2-3-4-5 y"
+   }
+  ],
+  "expect": "sha256:23ad7ea0ae76dc312595e5a74d6b7008dc4e6aee5ab35477caf09bda4700a98d"
+ },
+ {
+  "name": "timey('--------') is False",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "x -------- y"
+   }
+  ],
+  "expect": "sha256:9ecf42cbe1149fba360a14ffa02b09369e99dc97f42fb8645672a09dbeb0aa3e"
+ },
+ {
+  "name": "timey('abc12345') is False",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "x abc12345 y"
+   }
+  ],
+  "expect": "sha256:f063947e21e8ab80a8ed35f885526b049742ab0b5b0527da5dd5bea642525380"
+ },
+ {
+  "name": "timey('v2026-12-16') is False",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "x v2026-12-16 y"
+   }
+  ],
+  "expect": "sha256:aa4386924dbdcb22f24179d23756549d0675c34448dce489843bd6468c4ec2f3"
+ },
+ {
+  "name": "timey('\u65e51:234567') is False",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "x \u65e51:234567 y"
+   }
+  ],
+  "expect": "sha256:ce5e29cb03e5e90d8b665543f154dcdb0da25f7dbafb91d176bc13d7efbc2e79"
+ },
+ {
+  "name": "timey('12:34:5\u0669') is False",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "x 12:34:5\u0669 y"
+   }
+  ],
+  "expect": "sha256:e6213a2090c873b3cab86a368007d4a775de1594f45f91d1b7cf5bdb4f2e99fe"
+ },
+ {
+  "name": "same cause, only the clock moved",
+  "rows": [
+   {
+    "call": "probe.run",
+    "output": "boom at 12:00:01.123 on 2026-12-16"
+   }
+  ],
+  "expect": "sha256:97ae3c288278de3b9f32a5360f47abd017153c61fe966c63ea38c7a2caf6ed70"
+ }
+]

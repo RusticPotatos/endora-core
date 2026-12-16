@@ -7,6 +7,19 @@ tagged release.
 
 ## [Unreleased]
 
+### Added (desk: repeat-failure detection, work #246, EXPERIMENTAL, additive `desk-v1`)
+
+- The Desk flags a routine whose newest completed item failed and whose newest 8 completed items hold a
+  repetition: the same known cause in a row (`repeat_cause`, `stuck` from 6), the same known cause with other
+  results between (`flapping_cause`), or a run of 3 or more failures with differing or unknown causes
+  (`changing_cause`). An unknown cause never matches another unknown one; `open`, `running` and `blocked`
+  items are left out of the window. New: `GET /api/v1/loops` (nine-key elements), `loops_stuck` and
+  `loops_repeating` on `/api/v1/health`, a `loop` key on the latest unrecovered episode of its routine, a
+  loops section on `/episodes` and a home chip. Pure and read-only: no Core change, no schema bump, no new
+  crate, nothing kept between reads, no alert and no advisor involvement. Replayed over every item of a sealed
+  backup: 163 flagged positions, none on an item that worked. Realistic yield beyond Core's own failing notice
+  is one position (an interrupted repetition one watch tick earlier); the value is a cheap deterministic guard.
+
 ### Security (foundation: refusal channel, work #240 Slice 2a, EXPERIMENTAL rows, text only)
 
 - A refusal, failure or contract-violation text no longer holds a byte an adapter, a registry page or
