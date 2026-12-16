@@ -118,11 +118,10 @@ pub fn snapshot_json(store: &Store, now_ms: i64, limits: SnapshotLimits) -> Res<
         if budget == 0 {
             break;
         }
-        let mut rows = store.evidence_for(id)?;
-        let keep = rows
-            .len()
-            .saturating_sub(limits.evidence_rows_per_item.min(budget));
-        let rows = rows.split_off(keep);
+        let rows = trim_evidence(
+            store.evidence_for(id)?,
+            limits.evidence_rows_per_item.min(budget),
+        );
         budget -= rows.len();
         evidence.insert(
             id.0.to_string(),
@@ -252,6 +251,46 @@ fn evidence_row(e: &Evidence, limits: SnapshotLimits) -> Value {
     })
 }
 
+/// Keep at most `max_rows` newest evidence rows for one item. If trimming would drop every
+/// `task.receipt` row on that item, retain the newest dropped `task.receipt` row in slot 0
+/// (chronological order) even if a later `task.*` row exists; otherwise, if trimming would drop
+/// every `task.*` row, retain the newest dropped `task.*` row in slot 0 so the Desk's task cards
+/// and shadow-mode provenance check never lose sight of it (work #235, B1).
+fn trim_evidence(mut rows: Vec<Evidence>, max_rows: usize) -> Vec<Evidence> {
+    if rows.len() <= max_rows {
+        return rows;
+    }
+    if max_rows == 0 {
+        return Vec::new();
+    }
+    let keep = rows.len() - max_rows;
+    let dropped_receipt = (!rows[keep..].iter().any(|e| e.call == "task.receipt"))
+        .then(|| {
+            rows[..keep]
+                .iter()
+                .rev()
+                .find(|e| e.call == "task.receipt")
+                .cloned()
+        })
+        .flatten();
+    let dropped_task = dropped_receipt.or_else(|| {
+        (!rows[keep..].iter().any(|e| e.call.starts_with("task.")))
+            .then(|| {
+                rows[..keep]
+                    .iter()
+                    .rev()
+                    .find(|e| e.call.starts_with("task."))
+                    .cloned()
+            })
+            .flatten()
+    });
+    let mut kept = rows.split_off(keep);
+    if let Some(task_row) = dropped_task {
+        kept[0] = task_row;
+    }
+    kept
+}
+
 /// At most `max` characters of `text`, with a marker saying that it was cut. The marker holds
 /// only the cap, never the length of the part that is not shown (work #240: that length is a
 /// number the producer of the text chose).
@@ -262,4 +301,54 @@ fn clip(text: &str, max: usize) -> String {
     }
     let kept: String = text.chars().take(max).collect();
     format!("{kept}\n[truncated: kept {max} characters]")
+}
+
+#[cfg(test)]
+mod tests {
+    use endora_kernel::Reversibility;
+
+    use super::*;
+    use crate::domain::{ActorKind, Kind};
+
+    fn ev(id: i64, call: &str) -> Evidence {
+        Evidence {
+            id,
+            item: Some(ItemId(1)),
+            call: call.into(),
+            actor: "core".into(),
+            actor_kind: ActorKind::Core,
+            band: Reversibility::Observe,
+            allowed: true,
+            kind: Kind::Result,
+            intent_id: None,
+            inputs_hash: String::new(),
+            output: format!("out-{id}"),
+            at_ms: id * 100,
+            cost_micros: 0,
+            profile: None,
+        }
+    }
+
+    #[test]
+    fn trim_evidence_keeps_dropped_task_receipt_even_if_later_task_other_row_exists() {
+        let rows = vec![
+            ev(1, "task.receipt"),
+            ev(2, "probe.run"),
+            ev(3, "task.other"),
+            ev(4, "probe.run"),
+            ev(5, "probe.run"),
+        ];
+        let trimmed = trim_evidence(rows, 3);
+        assert_eq!(trimmed.len(), 3);
+        assert_eq!(trimmed[0].id, 1);
+        assert_eq!(trimmed[0].call, "task.receipt");
+        assert_eq!(trimmed[1].id, 4);
+        assert_eq!(trimmed[2].id, 5);
+
+        let one = trim_evidence(vec![ev(1, "task.receipt"), ev(2, "probe.run")], 1);
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0].call, "task.receipt");
+
+        assert!(trim_evidence(vec![ev(1, "task.receipt")], 0).is_empty());
+    }
 }

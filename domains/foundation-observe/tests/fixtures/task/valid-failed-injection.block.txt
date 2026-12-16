@@ -1,0 +1,21 @@
+sandbox-roster/py-unittest task t-20261214T153000Z-a1b2c3: failed
+model: Qwen4-oQ3e
+submitted: 2026-12-14T15:30:00Z
+finished: 2026-12-14T15:31:10Z
+elapsed: 34120 ms
+guard: ok
+stop: finish
+recheck: failed
+edits: 1
+diff: sha256:77aa6bf21f6f67fa41f478d5067250440ccfef0e9cd45d1a72b2bdecb3b229ca 212 bytes
+tool: sha256:bbd6aba81f294f5d9968f9e5fc22b830375f079c8db1dd31da1ab7281861e4fb
+receipt: sha256:2804a1b729cd59df610255eef95b7d6778c56f70c8113575ad1ec95bdf4621f6
+withheld: 2 lines
+shown: out 5 of 5 lines
+out| FAIL: test_page_count
+out| AssertionError: 3 != 4
+out| [withheld: reads as an instruction]
+out| [withheld: reads as an instruction]
+out| FAILED (failures=1)
+[facts] checked=true outcome=failed
+-- read 969 bytes of sandbox-roster/py-unittest/latest.json

@@ -1,0 +1,21 @@
+{
+  "diff_bytes": 0,
+  "diff_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "edits": 0,
+  "elapsed_ms": 900,
+  "exit_code": 2,
+  "finished_at": "2026-12-14T15:30:02Z",
+  "mac_guard_ok": false,
+  "model": "Qwen4-oQ3e",
+  "offload_sha256": "sha256:bbd6aba81f294f5d9968f9e5fc22b830375f079c8db1dd31da1ab7281861e4fb",
+  "patch_recheck": "skipped",
+  "receipt_sha256": "sha256:2c83f5c6962a8c41554ce65f4359caa46149ab3adfbb76d270738f8ed6a4681f",
+  "schema": "task-receipt-v1",
+  "status": "guard_stop",
+  "stop_reason": "guard_stop",
+  "submitted_at": "2026-12-14T15:30:00Z",
+  "task_id": "t-20261214T153000Z-a1b2c3",
+  "verifier_id": "py-unittest",
+  "verifier_output_excerpt": [],
+  "workdir_label": "sandbox-roster"
+}

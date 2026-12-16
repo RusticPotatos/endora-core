@@ -1,0 +1,25 @@
+{
+  "diff_bytes": 212,
+  "diff_sha256": "sha256:77aa6bf21f6f67fa41f478d5067250440ccfef0e9cd45d1a72b2bdecb3b229ca",
+  "edits": 1,
+  "elapsed_ms": 34120,
+  "exit_code": 0,
+  "finished_at": "2026-12-14T15:31:10Z",
+  "mac_guard_ok": true,
+  "model": "Qwen4-oQ3e",
+  "offload_sha256": "sha256:bbd6aba81f294f5d9968f9e5fc22b830375f079c8db1dd31da1ab7281861e4fb",
+  "patch_recheck": "passed",
+  "receipt_sha256": "sha256:2671c6b9e07f89f95b341af24f10af66adad04fba1f1fe1eccade7a9fe6f8112",
+  "schema": "task-receipt-v1",
+  "status": "verified",
+  "stop_reason": "finish",
+  "submitted_at": "2026-12-14T15:30:00Z",
+  "task_id": "t-20261214T153000Z-a1b2c3",
+  "verifier_id": "py-unittest",
+  "verifier_output_excerpt": [
+    ".....",
+    "Ran 5 tests in 0.000s",
+    "OK"
+  ],
+  "workdir_label": "sandbox-roster"
+}

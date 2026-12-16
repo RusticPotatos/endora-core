@@ -233,3 +233,41 @@ fn no_source_names_an_internal_lab_artifact() {
         }
     }
 }
+
+/// Bounded-task cards (work #235): the module that reads a receipt block is pure, and no page names
+/// a form, a button or a way to send anything back.
+#[test]
+fn the_task_card_module_is_pure_and_no_page_can_send_anything() {
+    let files = src();
+    let get = |n: &str| {
+        files
+            .iter()
+            .find(|(name, _)| name.ends_with(n))
+            .unwrap_or_else(|| panic!("no source file {n}"))
+            .1
+            .clone()
+    };
+    let module = get("task_receipt.rs");
+    for banned in [
+        "std::fs",
+        "std::net",
+        "std::env",
+        "std::io",
+        "rusqlite",
+        "ureq",
+        "Command",
+        "File::",
+        "TcpStream",
+        "write!(std",
+    ] {
+        assert!(
+            !module.contains(banned),
+            "task_receipt.rs must stay pure: it contains `{banned}`"
+        );
+    }
+    for (name, text) in &files {
+        for banned in ["<form", "<button", "<input", "method=\"post\"", "fetch("] {
+            assert!(!text.contains(banned), "{name} contains `{banned}`");
+        }
+    }
+}

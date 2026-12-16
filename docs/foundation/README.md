@@ -191,6 +191,16 @@ instead of the network, with no `..`, no symlink at any step of the path (every 
 result once a page is older than `registry-pages-max-age` seconds (default 172800, range 60 to
 2592000). It needs `registry-host`; `registry.tags` keeps reading the host. See ADR 0156.
 
+`task-receipts DIR` plus `task-profile LABEL VERIFIER` (repeatable, at most 16) register `task.receipt
+<workdir_label> <verifier_id>` (EXPERIMENTAL, observe band, zero cost, no model, no network). A host task runner outside
+Core (`deploy/tasks`, EXPERIMENTAL) runs a small model's edit loop in a disposable copy and a named check, and writes
+`DIR/<label>/<verifier>/latest.json`; Core only reads it, with every path part opened relative to a directory held
+open since startup (no link, a plain file only, at most 64 KiB), and answers a fixed block plus the facts
+`checked=true` and `outcome` (`verified`, `failed`, `unavailable` or `guard_stop`). A receipt that is not
+exactly the closed shape, that holds a secret or a personal value, or whose dates and counts disagree is a failed
+call, not a guess. `task-receipts-max-age SECONDS` (60 to 31,536,000) optionally refuses an older file; the
+default is no bound. The call changes nothing and nothing here applies a patch. See ADR 0157.
+
 ## Known limits
 
 What an operator cannot do today. Each item is **not implemented**; nothing here says it is coming.

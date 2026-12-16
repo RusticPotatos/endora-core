@@ -4,6 +4,7 @@
 
 use sha2::{Digest as _, Sha256};
 
+use crate::task_receipt;
 use crate::view::{EvidenceRow, Notice, Snapshot};
 
 /// Watches that began failing within this long of the first, with identical failure text, are one
@@ -170,6 +171,7 @@ pub fn fan_out_line(e: &Episode) -> Option<String> {
 pub fn advice_sources(rows: &[EvidenceRow]) -> Vec<(String, String)> {
     rows.iter()
         .filter(|r| !r.call.starts_with("core.") && !r.output.trim().is_empty())
+        .filter(|r| !task_receipt::is_unreadable_row(r))
         .map(|r| (format!("evidence-{}", r.id), r.output.clone()))
         .collect()
 }

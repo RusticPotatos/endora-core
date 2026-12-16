@@ -8,6 +8,7 @@ use crate::episode::fan_out_line;
 use crate::ports::ReadError;
 use crate::proposal::{self, Shown};
 use crate::store::Advisory;
+use crate::task_receipt;
 
 /// The schema every document names.
 pub const SCHEMA: &str = "desk-v1";
@@ -180,4 +181,40 @@ pub fn proposals(v: &View) -> Value {
         })
         .collect();
     json!({"schema": SCHEMA, "proposals": list})
+}
+
+/// `/api/v1/tasks`: the bounded-task cards Core's `task.receipt` wrote, newest first. Additive
+/// inside `desk-v1`; every field is either a closed word, a digest, a count or escaped-on-render
+/// text. No patch text is carried: the patch stays on the host.
+#[must_use]
+pub fn tasks(v: &View) -> Value {
+    let list: Vec<Value> = task_receipt::cards(&v.snapshot)
+        .iter()
+        .map(|c| {
+            json!({
+                "item": c.item,
+                "evidence_id": c.evidence_id,
+                "at_ms": c.at_ms,
+                "profile": {"workdir_label": c.workdir_label, "verifier_id": c.verifier_id},
+                "task_id": c.task_id,
+                "state": c.state.word(),
+                "model": c.model,
+                "submitted_at": c.submitted_at,
+                "finished_at": c.finished_at,
+                "elapsed_ms": c.elapsed_ms,
+                "guard_ok": c.guard_ok,
+                "stop_reason": c.stop_reason,
+                "recheck": c.recheck,
+                "edits": c.edits,
+                "diff": {"sha256": c.diff_sha256, "bytes": c.diff_bytes},
+                "tool_sha256": c.tool_sha256,
+                "receipt_sha256": c.receipt_sha256,
+                "withheld": c.withheld,
+                "shown": {"out": c.out_shown, "out_of": c.out_total},
+                "output_lines": c.output_lines,
+                "detail": c.detail,
+            })
+        })
+        .collect();
+    json!({"schema": SCHEMA, "tasks": list})
 }

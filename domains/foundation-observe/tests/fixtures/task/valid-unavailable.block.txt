@@ -1,0 +1,16 @@
+sandbox-roster/py-unittest task t-20261214T153000Z-a1b2c3: unavailable
+model: Qwen4-oQ3e
+submitted: 2026-12-14T15:30:00Z
+finished: 2026-12-14T15:30:05Z
+elapsed: 2500 ms
+guard: ok
+stop: api_error
+recheck: skipped
+edits: 0
+diff: sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 0 bytes
+tool: sha256:bbd6aba81f294f5d9968f9e5fc22b830375f079c8db1dd31da1ab7281861e4fb
+receipt: sha256:95311e2e896022cc79b198e4331fc7b6d5723e2f66548265a67f16f1783e72d2
+withheld: 0 lines
+shown: out 0 of 0 lines
+[facts] checked=true outcome=unavailable
+-- read 752 bytes of sandbox-roster/py-unittest/latest.json

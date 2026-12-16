@@ -15,6 +15,7 @@ use crate::episode::{EpisodeState, advice_sources, episodes};
 use crate::ports::AdvisoryModel;
 use crate::proposal;
 use crate::store::{Advisory, DeskStore};
+use crate::task_receipt;
 use crate::view::Snapshot;
 
 /// Most advisories (model chains) in any 24 hours.
@@ -57,6 +58,10 @@ pub enum Skip {
     /// The item carries a `registry.pin` proposal row (work #234): a deterministic answer exists,
     /// so no model chain is spent on it.
     HasProposal,
+    /// The item's task receipts are all infrastructure outcomes (the model endpoint, the runner or
+    /// the memory guard: a closed word already says why), so no model chain is spent on the Mac
+    /// whose memory pressure may have caused it (work #235).
+    TaskInfra,
 }
 
 /// What a tick did.
@@ -160,6 +165,10 @@ impl Advisor {
             let rows = snap.evidence.get(&item).map_or(&[][..], Vec::as_slice);
             if proposal::has_proposal(rows) {
                 why(&mut rep, Skip::HasProposal);
+                continue;
+            }
+            if task_receipt::is_task_infra(rows) {
+                why(&mut rep, Skip::TaskInfra);
                 continue;
             }
             let Some(signature) = ep.signature.clone() else {

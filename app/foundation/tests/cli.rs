@@ -2379,3 +2379,109 @@ fn stale_page_files_fail_the_watch_closed_with_the_reason() {
     );
     assert!(!ev.contains("[facts]"), "{ev}");
 }
+
+// ---- task.receipt (work #235, Slice 3): task-receipts, task-receipts-max-age, task-profile ----
+
+#[test]
+fn bad_task_receipt_config_lines_are_refused_when_the_config_loads() {
+    let lab = Lab::new("task-config");
+    let dir = lab.dir.join("receipts");
+    std::fs::create_dir_all(&dir).unwrap();
+    let d = dir.to_str().unwrap();
+    let file = lab.dir.join("not-a-dir");
+    std::fs::write(&file, "x").unwrap();
+    let many: String = (0..17)
+        .map(|i| format!("task-profile label{i} verifier\n"))
+        .collect();
+    let cases: Vec<(String, &str)> = vec![
+        (
+            "task-profile sandbox-roster py-unittest".into(),
+            "task-receipts",
+        ),
+        ("task-receipts relative/dir".into(), "absolute"),
+        (format!("task-receipts {d}/../receipts"), "absolute"),
+        (format!("task-receipts {d}/missing"), "task-receipts"),
+        (
+            format!("task-receipts {}", file.display()),
+            "not a directory",
+        ),
+        ("task-receipts-max-age 3600".into(), "task-receipts"),
+        (
+            format!("task-receipts {d}\ntask-receipts-max-age 59"),
+            "task-receipts-max-age",
+        ),
+        (
+            format!("task-receipts {d}\ntask-receipts-max-age 31536001"),
+            "task-receipts-max-age",
+        ),
+        (
+            format!("task-receipts {d}\ntask-receipts-max-age soon"),
+            "seconds",
+        ),
+        (
+            format!("task-receipts {d}\ntask-receipts-max-age 3600\ntask-receipts-max-age 7200"),
+            "task-receipts-max-age is given twice",
+        ),
+        (
+            format!("task-receipts {d}\ntask-receipts {d}"),
+            "task-receipts is given twice",
+        ),
+        (
+            format!("task-receipts {d}\ntask-profile a b\ntask-profile a b"),
+            "given twice",
+        ),
+        (format!("task-receipts {d}\n{many}"), "at most 16"),
+        (
+            format!("task-receipts {d}\ntask-profile Bad_Name verifier"),
+            "task-profile",
+        ),
+        (
+            format!("task-receipts {d}\ntask-profile a/b verifier"),
+            "task-profile",
+        ),
+        (
+            format!("task-receipts {d}\ntask-profile onlyone"),
+            "cannot read",
+        ),
+    ];
+    for (config, want) in cases {
+        let db = lab.dir.join("live.db");
+        let cfg = lab.config(&config);
+        let o = lab.run_plain(&db, &cfg, &["capabilities"]);
+        assert_ne!(code(&o), 0, "{config}: {}", text(&o));
+        assert!(text(&o).contains(want), "{want:?} in {}", text(&o));
+        assert!(
+            !db.exists(),
+            "a refused config opened no database: {config}"
+        );
+    }
+}
+
+#[test]
+fn task_receipt_is_offered_only_when_task_receipts_is_configured() {
+    let lab = Lab::new("task-offer");
+    let dir = lab.dir.join("receipts");
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = lab.dir.join("live.db");
+    let cfg = lab.config(&format!(
+        "task-receipts {}\ntask-receipts-max-age 86400\ntask-profile sandbox-roster py-unittest",
+        dir.display()
+    ));
+    let o = lab.run_plain(&db, &cfg, &["capabilities"]);
+    assert_eq!(code(&o), 0, "{}", text(&o));
+    let line = text(&o)
+        .lines()
+        .find(|l| l.contains("task.receipt"))
+        .map(str::to_owned)
+        .unwrap_or_else(|| panic!("task.receipt: {}", text(&o)));
+    assert!(line.contains("observe"), "{line}");
+    // Receipts with no profile still offer the call; every input is then refused as not configured.
+    let bare = lab.config(&format!("task-receipts {}", dir.display()));
+    let o = lab.run_plain(&lab.dir.join("bare.db"), &bare, &["capabilities"]);
+    assert_eq!(code(&o), 0, "{}", text(&o));
+    assert!(text(&o).contains("task.receipt"), "{}", text(&o));
+    let none = lab.config("probe web tcp 127.0.0.1:9 60");
+    let o = lab.run_plain(&lab.dir.join("none.db"), &none, &["capabilities"]);
+    assert_eq!(code(&o), 0, "{}", text(&o));
+    assert!(!text(&o).contains("task.receipt"), "{}", text(&o));
+}
