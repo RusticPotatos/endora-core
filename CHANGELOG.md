@@ -45,6 +45,22 @@ tagged release.
   No write route, no schema bump, `desk-v1`, `registry.tags` and `registry.pin` unchanged, no new crate.
   See ADR 0157.
 
+### Changed (foundation: adapter view budget, ranges and canonical order, work #240 Slice 2b, EXPERIMENTAL)
+
+- An `adapter` line whose facts allow more than 2^64 different answers is refused when the config is
+  read (exit 1, `config line <n>`), also by `Adapters::load` for a line built by hand. A bare `int`
+  is still accepted but counts as 64 bits, so a line needs a range on its ints.
+- Facts are stored in declaration order, on the ok and the partial path.
+- An int outside its declared range fails the call with one fixed sentence; it is never clamped.
+
+### Added (foundation: `int:lo..hi`, work #240 Slice 2b)
+
+- `fact=<name>:int:<lo>..<hi>` (inclusive signed 64-bit endpoints); the fact is still an `int` to a
+  pinned `adapter.json`, so no manifest is rehashed and no call name changes.
+- Migration: give every `int` of an `adapter` line a range inside the budget, then install the new
+  binary and the new config together (an old binary refuses `int:lo..hi`, the new one refuses a bare
+  `int` line). `stop` works with no config at all: omit `--config`, unset `ENDORA_FOUNDATION_CONFIG`.
+
 ### Added (foundation and Desk: `registry.pin`, `FilePages`, pin proposal cards, work #234, EXPERIMENTAL)
 
 - `registry.pin <image> <pin>` (observe band, zero cost, no model): a fixed result block and the facts

@@ -90,7 +90,8 @@ struct Settings {
     probe_env: Vec<String>,
     /// `adapter <family> <probe> <tree-sha256> observe fact=<name>:<type>...`: a pinned parser
     /// the owner classified (ADR 0154). Observe band only; the facts it may return are the ones
-    /// on the line.
+    /// on the line (`int`, `int:lo..hi`, `bool`, `word:a|b`), and a line whose facts allow more
+    /// than 2^64 different answers is refused when the config is read.
     adapters: Vec<adapters::AdapterLine>,
     /// `adapter-image <image>`: the local image Docker runs adapters in where `bwrap` cannot
     /// (it must hold `python3`; never pulled).
@@ -140,7 +141,8 @@ struct Settings {
 /// Reads the line-based config: `probe <name> <tcp|http|command> <target...> <interval-seconds>`
 /// `probe-env <NAME>...` (variables a command probe may inherit),
 /// `adapter <family> <probe> <tree-sha256> observe fact=<name>:<type>...` (a pinned parser of a
-/// command probe's text; observe band only) and `adapter-image <image>`,
+/// command probe's text; observe band only; a type is `int`, `int:lo..hi`, `bool` or `word:a|b`)
+/// and `adapter-image <image>`,
 /// `action <name> reversible <command...>` (a repair; any other declaration is refused),
 /// `registry-host <host>` (the read-only `registry.tags` call; an allow-listed host only),
 /// `registry-image <name>` (an image `registry.pin` may read; repeatable), `registry-pages <dir>`

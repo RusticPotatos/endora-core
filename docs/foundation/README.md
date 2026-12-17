@@ -130,7 +130,7 @@ probe slow command sleep 3 300                     # kind `command`: the rest of
 git /var/lib/endora/jobs /srv/template -- sh agent.sh   # scratch root, template, agent command line
 action restart-web reversible touch /var/lib/endora/restart-web   # name, `reversible` (any other word is refused), command
 registry-host hub.docker.com                       # enables the read-only registry.tags call; only an allow-listed host loads
-adapter ss_listen web-ports <tree-sha256> observe fact=listen_count:int fact=ssh_listening:bool   # family probe pin band facts
+adapter ss_listen web-ports <tree-sha256> observe fact=listen_count:int:0..131072 fact=ssh_listening:bool   # family probe pin band facts; an int carries its range, int:lo..hi
 adapter-image python:3.12-slim                     # the local image Docker runs adapters in where bwrap cannot
 ```
 

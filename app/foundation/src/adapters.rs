@@ -9,10 +9,14 @@
 //! evidence (Core writes fixed words and a four-way bucket), and the command's raw text is kept beside every
 //! fact it produced so the fact can be replayed offline.
 
+mod budget;
+
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
+pub use budget::IntRange;
+use budget::{canonical, in_range, parse_range, validate_line};
 use endora_foundation::application::{CallFailure, CallOutput, Capability};
 use endora_foundation::domain::{BudgetMode, CallSpec, Fact, Field};
 use endora_foundation_git::{
@@ -37,7 +41,7 @@ pub const DEFAULT_IMAGE: &str = "python:3.12-slim";
 /// The type the owner's line gives a fact.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FactKind {
-    Int,
+    Int(IntRange),
     Bool,
     Word(Vec<String>),
 }
@@ -52,7 +56,7 @@ pub struct FactDecl {
 impl FactDecl {
     fn field(&self) -> Field {
         match &self.kind {
-            FactKind::Int => Field::int(&self.name),
+            FactKind::Int(_) => Field::int(&self.name),
             FactKind::Bool => Field::bool(&self.name),
             FactKind::Word(words) => {
                 let w: Vec<&str> = words.iter().map(String::as_str).collect();
@@ -62,7 +66,7 @@ impl FactDecl {
     }
     fn kind_name(&self) -> &'static str {
         match self.kind {
-            FactKind::Int => "int",
+            FactKind::Int(_) => "int",
             FactKind::Bool => "bool",
             FactKind::Word(_) => "word",
         }
@@ -104,8 +108,9 @@ fn plain_word(s: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-'))
 }
 
-/// Reads `adapter <family> <probe-name> <tree-sha256> observe fact=<name>:<int|bool|word:a|b>...`
-/// (the words after `adapter`, already split).
+/// Reads `adapter <family> <probe-name> <tree-sha256> observe fact=<name>:<int|int:lo..hi|bool|word:a|b>...`
+/// (the words after `adapter`, already split). A line whose facts allow more than `2^64` different
+/// answers is refused here (see [`budget`]).
 ///
 /// # Errors
 /// A sentence naming what is wrong. The only band accepted is `observe`: this path cannot
@@ -151,33 +156,21 @@ pub fn parse_line(t: &[&str]) -> Result<AdapterLine, String> {
             ));
         }
         let kind = match ty {
-            "int" => FactKind::Int,
+            "int" => FactKind::Int(IntRange::FULL),
             "bool" => FactKind::Bool,
             _ => {
-                let list = ty.strip_prefix("word:").ok_or_else(|| {
-                    format!("adapter {family}: fact `{name}` has unknown type `{ty}` (int, bool or word:a|b)")
-                })?;
-                let words: Vec<String> = list.split('|').map(str::to_owned).collect();
-                let probe_spec = CallSpec {
-                    name: format!("adapter.{family}"),
-                    band: Some(Reversibility::Observe),
-                    input: String::new(),
-                    output: String::new(),
-                    tier: Tier::Internal,
-                    max_cost_micros: 0,
-                    max_seconds: endora_foundation::domain::DEFAULT_MAX_SECONDS,
-                    max_turns: None,
-                    inputs: Vec::new(),
-                    facts: vec![Field::word(
-                        name,
-                        &words.iter().map(String::as_str).collect::<Vec<_>>(),
-                    )],
-                    budget: BudgetMode::Unenforced,
-                };
-                probe_spec
-                    .validate_shape()
-                    .map_err(|e| format!("adapter {family}: {e}"))?;
-                FactKind::Word(words)
+                if let Some(range) = ty.strip_prefix("int:") {
+                    FactKind::Int(
+                        parse_range(range).map_err(|e| budget::range_error(family, name, e))?,
+                    )
+                } else {
+                    let list = ty.strip_prefix("word:").ok_or_else(|| {
+                        format!("adapter {family}: fact `{name}` has unknown type `{ty}` (int, int:lo..hi, bool or word:a|b)")
+                    })?;
+                    let words: Vec<String> = list.split('|').map(str::to_owned).collect();
+                    check_words(family, name, &words)?;
+                    FactKind::Word(words)
+                }
             }
         };
         decls.push(FactDecl {
@@ -185,12 +178,38 @@ pub fn parse_line(t: &[&str]) -> Result<AdapterLine, String> {
             kind,
         });
     }
-    Ok(AdapterLine {
+    let line = AdapterLine {
         family: (*family).to_owned(),
         probe: (*probe).to_owned(),
         hash: (*hash).to_owned(),
         facts: decls,
-    })
+    };
+    // After every earlier error keeps its own words: the view budget (work #240, slice 2b).
+    validate_line(&line)?;
+    Ok(line)
+}
+
+/// A word list as the call contract defines one (1 to 32 characters of `a-z 0-9 _ -` each).
+fn check_words(family: &str, name: &str, words: &[String]) -> Result<(), String> {
+    let probe_spec = CallSpec {
+        name: format!("adapter.{family}"),
+        band: Some(Reversibility::Observe),
+        input: String::new(),
+        output: String::new(),
+        tier: Tier::Internal,
+        max_cost_micros: 0,
+        max_seconds: endora_foundation::domain::DEFAULT_MAX_SECONDS,
+        max_turns: None,
+        inputs: Vec::new(),
+        facts: vec![Field::word(
+            name,
+            &words.iter().map(String::as_str).collect::<Vec<_>>(),
+        )],
+        budget: BudgetMode::Unenforced,
+    };
+    probe_spec
+        .validate_shape()
+        .map_err(|e| format!("adapter {family}: {e}"))
 }
 
 /// The canonical SHA-256 of a directory tree the adapter gate computes: sorted
@@ -581,6 +600,8 @@ impl Adapters {
         let mut held = Vec::new();
         let mut seen: Vec<String> = Vec::new();
         for line in lines {
+            // A line built by hand gets the same checks as one read from the config.
+            validate_line(line)?;
             let call = line.call_name();
             if seen.contains(&call) {
                 return Err(format!(
@@ -705,7 +726,30 @@ impl Capability for Adapters {
                 });
             }
         };
-        match read_answer(&bytes) {
+        a.judge(profile, printed.text, lines, &bytes)
+    }
+}
+
+impl Ready {
+    /// What Core is given for one adapter answer: the checks that need only the answer, the
+    /// owner's declaration and the command's text. No process runs here.
+    fn judge(
+        &self,
+        profile: Option<String>,
+        text: String,
+        lines: usize,
+        bytes: &[u8],
+    ) -> Result<CallOutput, CallFailure> {
+        let h8 = &self.line.hash[..8];
+        let fail = |what: &str| CallFailure {
+            profile: None,
+            ..CallFailure::new(format!("adapter {h8}: {what}"))
+        };
+        let unreadable = |why: &str| CallFailure {
+            profile: profile.clone(),
+            ..fail(&format!("unreadable output ({why})"))
+        };
+        match read_answer(bytes) {
             Answer::Unreadable => Err(unreadable("not the contract")),
             Answer::Refused => Err(CallFailure {
                 profile,
@@ -719,22 +763,28 @@ impl Capability for Adapters {
                 let Some(words) = partial_words(seen, parsed) else {
                     return Err(unreadable("not the contract"));
                 };
+                if !in_range(&self.line.facts, &facts) {
+                    return Err(unreadable("a value outside its declared range"));
+                }
                 Err(CallFailure {
-                    facts,
+                    facts: canonical(&self.line.facts, facts),
                     profile,
                     ..fail(&format!("partial ({words})"))
                 })
+            }
+            Answer::Ok(facts) if !in_range(&self.line.facts, &facts) => {
+                Err(unreadable("a value outside its declared range"))
             }
             Answer::Ok(facts) => Ok(CallOutput {
                 cost_micros: 0,
                 result: format!(
                     "adapter {} {h8}: {} facts from {lines} lines",
-                    a.line.family,
+                    self.line.family,
                     facts.len()
                 ),
-                facts,
+                facts: canonical(&self.line.facts, facts),
                 // The command's own text, as `probe.run` keeps it: the fact can be replayed from it.
-                evidence: printed.text,
+                evidence: text,
                 profile,
             }),
         }
@@ -742,20 +792,26 @@ impl Capability for Adapters {
 }
 
 #[cfg(test)]
+mod attack_tests;
+#[cfg(test)]
+mod budget_tests;
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::Mutex;
 
     // Written as a digest (`sha256:...`): the pin of a fixture tree, not a secret.
     const PIN_A: &str = "sha256:f029466c77ba1d617c8bba0662cfbaf28744db2055374b76b1eca9abec78cba3";
-    const HASH_A: &str = PIN_A.split_at("sha256:".len()).1;
+    pub(super) const HASH_A: &str = PIN_A.split_at("sha256:".len()).1;
 
-    fn line(t: &str) -> Result<AdapterLine, String> {
+    pub(super) fn line(t: &str) -> Result<AdapterLine, String> {
         let words: Vec<&str> = t.split_whitespace().collect();
         parse_line(&words)
     }
     fn good(extra: &str) -> String {
-        format!("adapter demo demo-cmd {HASH_A} observe fact=count:int fact=up:bool {extra}")
+        format!(
+            "adapter demo demo-cmd {HASH_A} observe fact=count:int:0..1000 fact=up:bool {extra}"
+        )
     }
 
     // ---- the config line --------------------------------------------------------------------
@@ -836,9 +892,9 @@ mod tests {
 
     // ---- the pin ----------------------------------------------------------------------------
 
-    struct Tree(PathBuf);
+    pub(super) struct Tree(pub(super) PathBuf);
     impl Tree {
-        fn new(name: &str) -> Self {
+        pub(super) fn new(name: &str) -> Self {
             // Unique per fixture: the tests run in parallel and a name may be reused.
             static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
             let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -848,7 +904,7 @@ mod tests {
             std::fs::create_dir_all(&d).unwrap();
             Self(d)
         }
-        fn file(&self, rel: &str, body: &str) {
+        pub(super) fn file(&self, rel: &str, body: &str) {
             let p = self.0.join(rel);
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(p, body).unwrap();
@@ -894,18 +950,18 @@ mod tests {
 
     // ---- loading ----------------------------------------------------------------------------
 
-    struct Canned {
-        seen: Mutex<Vec<String>>,
-        reply: Mutex<Ran>,
+    pub(super) struct Canned {
+        pub(super) seen: Mutex<Vec<String>>,
+        pub(super) reply: Mutex<Ran>,
     }
     impl Canned {
-        fn new(reply: Ran) -> Self {
+        pub(super) fn new(reply: Ran) -> Self {
             Self {
                 seen: Mutex::new(Vec::new()),
                 reply: Mutex::new(reply),
             }
         }
-        fn answer(json: &str) -> Self {
+        pub(super) fn answer(json: &str) -> Self {
             Self::new(Ran::Answer(json.as_bytes().to_vec()))
         }
     }
@@ -922,11 +978,16 @@ mod tests {
         }
     }
 
-    const ADAPTER_JSON: &str = r#"{"call": "adapter.demo", "facts": [{"name": "count", "type": "int"}, {"name": "up", "type": "bool"}], "band": "observe", "network": false, "writes": false}"#;
-    const MANIFEST: &str = r#"{"name": "demo", "egress": [], "write_scope": [], "secrets": []}"#;
+    pub(super) const ADAPTER_JSON: &str = r#"{"call": "adapter.demo", "facts": [{"name": "count", "type": "int"}, {"name": "up", "type": "bool"}], "band": "observe", "network": false, "writes": false}"#;
+    pub(super) const MANIFEST: &str =
+        r#"{"name": "demo", "egress": [], "write_scope": [], "secrets": []}"#;
 
     /// An adapter directory under a root, named by its real hash, plus a config line for it.
-    fn staged(name: &str, adapter_json: &str, manifest: &str) -> (Tree, AdapterLine, PathBuf) {
+    pub(super) fn staged(
+        name: &str,
+        adapter_json: &str,
+        manifest: &str,
+    ) -> (Tree, AdapterLine, PathBuf) {
         let t = Tree::new(name);
         let stage = t.0.join("stage");
         std::fs::create_dir_all(&stage).unwrap();
@@ -942,13 +1003,13 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         std::fs::rename(&stage, root.join(&hash)).unwrap();
         let l = line(&format!(
-            "adapter demo cmd {hash} observe fact=count:int fact=up:bool"
+            "adapter demo cmd {hash} observe fact=count:int:0..1000 fact=up:bool"
         ))
         .unwrap();
         (t, l, root)
     }
 
-    fn load_with(
+    pub(super) fn load_with(
         l: &AdapterLine,
         root: &Path,
         command: &str,
@@ -1085,7 +1146,7 @@ mod tests {
 
     // ---- one call ---------------------------------------------------------------------------
 
-    const OK: &str = r#"{"status": "ok", "reason": "", "facts": [{"name": "count", "value": 3}, {"name": "up", "value": true}]}"#;
+    pub(super) const OK: &str = r#"{"status": "ok", "reason": "", "facts": [{"name": "count", "value": 3}, {"name": "up", "value": true}]}"#;
 
     fn call_with(
         command: &str,
@@ -1431,9 +1492,9 @@ mod tests {
 
     // ---- work #240, slice 2a: a refusal text is a function of its closed class only ----------
 
-    type Shared = std::sync::Arc<Canned>;
+    pub(super) type Shared = std::sync::Arc<Canned>;
 
-    fn partial_json(facts: &str, seen: i64, parsed: i64) -> Vec<u8> {
+    pub(super) fn partial_json(facts: &str, seen: i64, parsed: i64) -> Vec<u8> {
         format!(
             r#"{{"status": "partial", "reason": "", "facts": [{facts}], "rows_seen": {seen}, "rows_parsed": {parsed}}}"#
         )
@@ -1454,7 +1515,7 @@ mod tests {
         "more than three quarters, but not all, of the rows parsed",
     ];
 
-    fn loaded(name: &str) -> (Tree, AdapterLine, Adapters, Shared) {
+    pub(super) fn loaded(name: &str) -> (Tree, AdapterLine, Adapters, Shared) {
         let (t, l, root) = staged(name, ADAPTER_JSON, MANIFEST);
         let p = std::sync::Arc::new(Canned::answer(OK));
         let a = load_with(&l, &root, "echo x", &p).unwrap();
@@ -1569,7 +1630,7 @@ mod tests {
 
     // ---- the whole pipeline: Core, SQLite, desk-v1, the advisor's source text -----------------
 
-    fn core_with(
+    pub(super) fn core_with(
         a: Adapters,
         call: &str,
     ) -> (
@@ -1620,7 +1681,7 @@ mod tests {
 
     /// Every text a refusal can land in: the outcome, every evidence row, the item reason, the
     /// whole `desk-v1` document, and the sources the Desk advisor is asked about.
-    fn every_destination(
+    pub(super) fn every_destination(
         core: &endora_foundation::application::Core,
         item: endora_foundation::domain::ItemId,
         said: &str,
