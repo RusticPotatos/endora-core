@@ -1,4 +1,12 @@
 //! The Desk's config file: one setting per line, `#` starts a comment, nothing unknown is skipped.
+//!
+//! Lines: `snapshot PATH`, `db PATH`, `listen HOST:PORT`, `model LABEL HOST:PORT MODEL [OPTION ...]`,
+//! `advisor shadow|visible`, `validated LABEL`, `allow-login LOGIN`, `stale-seconds N`,
+//! `poll-seconds N`, and `envelope-dir PATH` (work #247: the directory holding the envelope check's
+//! two exported files, read-only; at most once, absolute, no NUL; absent means host health is
+//! unconfigured). Words are split on whitespace and `#` starts a comment, so neither can be part of
+//! a path: a directory whose path holds one cannot be configured. An `envelope-dir` mistake is
+//! reported with its line number only, never the path.
 
 use std::path::PathBuf;
 
@@ -51,6 +59,8 @@ pub struct Config {
     pub stale_seconds: i64,
     /// The advisor's tick.
     pub poll_seconds: u64,
+    /// The envelope check's export directory (`envelope-dir PATH`); `None`: host health unconfigured.
+    pub envelope_dir: Option<PathBuf>,
 }
 
 /// Reads the config text.
@@ -67,6 +77,7 @@ pub fn parse_config(text: &str) -> Result<Config, String> {
     let mut allow_logins: Vec<String> = Vec::new();
     let mut stale = None;
     let mut poll = None;
+    let mut envelope_dir: Option<PathBuf> = None;
     for (n, raw) in text.lines().enumerate() {
         let line = raw.split('#').next().unwrap_or("").trim();
         if line.is_empty() {
@@ -154,6 +165,14 @@ pub fn parse_config(text: &str) -> Result<Config, String> {
                         .ok_or_else(|| at("poll-seconds is a number from 1"))?,
                 );
             }
+            ("envelope-dir", 2) => {
+                once(&envelope_dir, "envelope-dir", &at)?;
+                let dir = std::path::Path::new(t[1]);
+                if !dir.is_absolute() || t[1].contains('\0') {
+                    return Err(at("envelope-dir must be an absolute path"));
+                }
+                envelope_dir = Some(dir.to_path_buf());
+            }
             (other, _) => {
                 return Err(at(&format!(
                     "cannot read `{other}` with {} word(s)",
@@ -178,6 +197,7 @@ pub fn parse_config(text: &str) -> Result<Config, String> {
         allow_logins,
         stale_seconds: stale.unwrap_or(600),
         poll_seconds: poll.unwrap_or(30),
+        envelope_dir,
     })
 }
 

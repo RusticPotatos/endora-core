@@ -189,7 +189,7 @@ fn layout(title: &str, body: &str) -> String {
     out.push_str(
         "<header><strong>Endora Desk</strong>\
 <a href=\"/\">Home</a><a href=\"/goals\">Goals</a><a href=\"/routines\">Routines</a>\
-<a href=\"/episodes\">Failures</a><a href=\"/about\">About</a></header><main>",
+<a href=\"/episodes\">Failures</a><a href=\"/envelopes\">Hosts</a><a href=\"/about\">About</a></header><main>",
     );
     let _ = write!(out, "<h1>{}</h1>{body}</main></body></html>", line(title));
     out
@@ -1073,6 +1073,189 @@ database or to the container runtime, and never writes to Core. Its advisor stor
         }
     }
     layout("About", &b)
+}
+
+/// A rounded value with a fixed number of decimals, or a dash.
+fn decimals(v: Option<f64>, dp: usize) -> String {
+    v.map_or_else(|| "-".to_owned(), |x| format!("{x:.dp$}"))
+}
+
+/// The words for a rule's status.
+fn rule_words(r: &crate::envelopes::Rule) -> &'static str {
+    match r.status {
+        crate::envelopes::RuleStatus::Ok => "ok",
+        crate::envelopes::RuleStatus::Warn => "warn",
+        crate::envelopes::RuleStatus::Alert => "alert",
+        crate::envelopes::RuleStatus::Warmup => r.reason.map_or("warming up", |w| w.words()),
+    }
+}
+
+/// `/envelopes` (work #247): host health from the envelope check's two recorded files. Every
+/// sentence is a fixed one from `envelopes`; every other string is a closed word, a public volume id
+/// or a re-formatted number or stamp, and still goes through `escape` or `line`.
+#[must_use]
+pub fn envelopes(r: &crate::envelopes::Report) -> String {
+    use crate::envelopes::{self as env, RuleId, RuleStatus};
+    let mut b = String::new();
+    let _ = write!(
+        b,
+        "<div class=\"banner {}\">{}</div>",
+        env::banner_class(r.status),
+        escape(&env::banner_text(r.status))
+    );
+    match (r.latest_collected_at_utc(), r.age_hours) {
+        (Some(stamp), Some(age)) => {
+            let _ = write!(
+                b,
+                "<p>{}</p>",
+                line(&env::sample_sentence(&stamp, age, r.sample_count))
+            );
+        }
+        _ => {
+            let _ = write!(b, "<p>{}</p>", line(env::NO_SAMPLE_SENTENCE));
+        }
+    }
+    if r.warming_up {
+        let _ = write!(b, "<p>{}</p>", line(env::WARMING_SENTENCE));
+    }
+    let _ = write!(
+        b,
+        "<p>{}</p><p class=\"meta\">{}</p><p class=\"meta\">{}</p>",
+        line(env::freshness_text(r.freshness)),
+        line(env::COVERAGE_SENTENCE),
+        line(env::FLOORS_SENTENCE)
+    );
+    b.push_str("<h2>Volumes</h2>");
+    let volumes: Vec<&env::Rule> = r.rules.iter().filter(|x| x.id == RuleId::R1).collect();
+    if volumes.is_empty() {
+        b.push_str("<p>No volume in the last recorded sample.</p>");
+    } else {
+        b.push_str("<div class=\"table-wrap\"><table><tr><th>Volume</th><th>Size GiB</th><th>Available GiB</th><th>Free percent</th><th>R1 free space</th><th>R2 24 h change</th></tr>");
+        for r1 in volumes {
+            let r2 = r
+                .rules
+                .iter()
+                .find(|x| x.id == RuleId::R2 && x.volume == r1.volume);
+            let change = r2.map_or_else(
+                || "-".to_owned(),
+                |x| {
+                    if x.status == RuleStatus::Warmup {
+                        return rule_words(x).to_owned();
+                    }
+                    format!(
+                        "{}: {} GiB in 24 h (floor {} GiB)",
+                        rule_words(x),
+                        x.value
+                            .map_or_else(|| "-".to_owned(), |v| format!("{v:+.2}")),
+                        decimals(x.floor_gib, 0)
+                    )
+                },
+            );
+            let _ = write!(
+                b,
+                "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+                line(r1.volume.as_deref().unwrap_or("-")),
+                decimals(r1.size_gib, 1),
+                decimals(r1.value, 2),
+                decimals(r1.free_pct, 1),
+                rule_words(r1),
+                line(&change)
+            );
+        }
+        b.push_str("</table></div>");
+    }
+    let _ = write!(b, "<p class=\"meta\">{}</p>", line(env::LABELS_SENTENCE));
+    b.push_str("<h2>Memory</h2>");
+    let memory: Vec<&env::Rule> = r
+        .rules
+        .iter()
+        .filter(|x| matches!(x.id, RuleId::R7a | RuleId::R7b | RuleId::R7c))
+        .collect();
+    if memory.is_empty() {
+        b.push_str("<p>No memory reading in the last recorded sample.</p>");
+    } else {
+        b.push_str(
+            "<div class=\"table-wrap\"><table><tr><th>Check</th><th>Value</th><th>Status</th></tr>",
+        );
+        for x in memory {
+            let (what, value) = match x.id {
+                RuleId::R7a => (
+                    "Swap-out rate (R7a)",
+                    x.value.map(|v| format!("{v:.0} MiB per day")),
+                ),
+                RuleId::R7b => (
+                    "Memory pressure, PSI full avg300 (R7b)",
+                    x.value.map(|v| format!("{v:.2}")),
+                ),
+                _ => (
+                    "Memory available (R7c)",
+                    x.value.map(|v| format!("{v:.2} GiB")),
+                ),
+            };
+            let _ = write!(
+                b,
+                "<tr><td>{what}</td><td>{}</td><td>{}</td></tr>",
+                line(value.as_deref().unwrap_or("-")),
+                rule_words(x)
+            );
+        }
+        b.push_str("</table></div>");
+    }
+    b.push_str("<h2>Problems</h2>");
+    if r.issues.is_empty() {
+        b.push_str("<p>None.</p>");
+    } else {
+        b.push_str("<ul>");
+        for (code, count) in &r.issues {
+            let _ = write!(
+                b,
+                "<li>{} Count: {count}.</li>",
+                line(env::issue_sentence(code))
+            );
+        }
+        if !r.failed_sources.is_empty() {
+            let _ = write!(
+                b,
+                "<li>Failed sources: {}.</li>",
+                line(&r.failed_sources.join(", "))
+            );
+        }
+        if !r.stale_sources.is_empty() {
+            let _ = write!(
+                b,
+                "<li>Stale sources: {}.</li>",
+                line(&r.stale_sources.join(", "))
+            );
+        }
+        b.push_str("</ul>");
+    }
+    b.push_str("<p><a href=\"/\">Back to Home</a></p>");
+    layout("Host health", &b)
+}
+
+/// The home chip for host health: `None` when unconfigured.
+#[must_use]
+pub fn envelope_chip(r: &crate::envelopes::Report) -> Option<String> {
+    crate::envelopes::chip_text(r).map(|c| {
+        format!(
+            "<p><a class=\"chip\" href=\"/envelopes\">{}</a></p>",
+            escape(&c)
+        )
+    })
+}
+
+/// The home page with the host health chip just before the first "Needs you" heading.
+#[must_use]
+pub fn home_with_envelope_chip(v: &View, r: &crate::envelopes::Report) -> String {
+    let page = home(v);
+    let Some(chip) = envelope_chip(r) else {
+        return page;
+    };
+    page.replacen(
+        "<h2>Needs you</h2>",
+        &format!("{chip}<h2>Needs you</h2>"),
+        1,
+    )
 }
 
 #[cfg(test)]

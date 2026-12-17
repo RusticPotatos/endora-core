@@ -33,6 +33,10 @@ pub struct Desk {
     advisor: Advisor,
     clock: Box<dyn Clock>,
     settings: Settings,
+    /// Host health's reader (work #247); `None`: unconfigured.
+    envelope_reader: Option<Box<dyn crate::ports::EnvelopeReader>>,
+    /// One host health evaluation at a time (tried, never waited on).
+    envelope_gate: std::sync::Mutex<()>,
 }
 
 /// One consistent look at Core and the advisories.
@@ -77,7 +81,43 @@ impl Desk {
             advisor,
             clock,
             settings,
+            envelope_reader: None,
+            envelope_gate: std::sync::Mutex::new(()),
         }
+    }
+
+    /// The Desk with host health read from `reader` (work #247; `main` attaches the file reader
+    /// only when the config names an `envelope-dir`).
+    #[must_use]
+    pub fn with_envelopes(mut self, reader: Box<dyn crate::ports::EnvelopeReader>) -> Self {
+        self.envelope_reader = Some(reader);
+        self
+    }
+
+    /// Whether host health is configured.
+    #[must_use]
+    pub fn has_envelopes(&self) -> bool {
+        self.envelope_reader.is_some()
+    }
+
+    /// Host health now: read and evaluated on every call, nothing kept. Only one evaluation runs
+    /// at a time; when another holds the gate this answers `reader_busy` at once and reads nothing,
+    /// so a read stuck in the file system holds one request thread and never a queue of them.
+    #[must_use]
+    pub fn envelopes(&self) -> crate::envelopes::Report {
+        let now_s = self.now_ms().div_euclid(1000);
+        let Some(reader) = &self.envelope_reader else {
+            return crate::envelopes::evaluate(&crate::envelopes::Input::Unconfigured, now_s);
+        };
+        let _held = match self.envelope_gate.try_lock() {
+            Ok(g) => g,
+            // The gate guards no data, so a panic elsewhere left nothing to repair.
+            Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => {
+                return crate::envelopes::evaluate(&crate::envelopes::Input::Busy, now_s);
+            }
+        };
+        crate::envelopes::evaluate(&reader.read(), now_s)
     }
 
     /// The Desk's own database.

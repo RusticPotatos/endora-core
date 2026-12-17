@@ -44,6 +44,13 @@ pub trait SnapshotReader: Send + Sync {
     fn read(&self) -> Result<Snapshot, ReadError>;
 }
 
+/// Where host health comes from (work #247). The one real adapter reads the envelope check's two
+/// recorded files; it never writes, and nothing here can change the host.
+pub trait EnvelopeReader: Send + Sync {
+    /// The two files as found, or why they could not be had.
+    fn read(&self) -> crate::envelopes::Input;
+}
+
 /// Unix milliseconds now.
 pub trait Clock: Send + Sync {
     /// The time.

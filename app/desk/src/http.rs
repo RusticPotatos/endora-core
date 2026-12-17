@@ -106,6 +106,20 @@ pub fn route(desk: &Desk, target: &str) -> Response {
         let v = desk.view();
         return Response::html(200, pages::about(desk, v.as_ref()));
     }
+    // Host health (work #247) is answered before Core's snapshot is read: it does not need Core.
+    match segs.as_slice() {
+        ["envelopes"] => {
+            let r = desk.envelopes();
+            let code = crate::envelopes::http_status(r.status);
+            return Response::html(code, pages::envelopes(&r));
+        }
+        ["api", "v1", "envelopes"] => {
+            let r = desk.envelopes();
+            let code = crate::envelopes::http_status(r.status);
+            return Response::json(code, &api::envelopes(&r));
+        }
+        _ => {}
+    }
     let known = matches!(
         segs.as_slice(),
         [""] | ["goals"]
@@ -137,6 +151,10 @@ pub fn route(desk: &Desk, target: &str) -> Response {
     };
     let missing = || Response::html(404, pages::not_found());
     match segs.as_slice() {
+        [""] if desk.has_envelopes() => Response::html(
+            200,
+            pages::home_with_envelope_chip(&view, &desk.envelopes()),
+        ),
         [""] => Response::html(200, pages::home(&view)),
         ["goals"] => Response::html(200, pages::goals(&view)),
         ["goals", g] => id(g)
