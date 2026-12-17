@@ -128,10 +128,13 @@ fn the_advisor_cannot_reach_a_write_path_and_nothing_reads_it_back_into_an_actio
         "accept(",
         "stop(",
     ] {
-        assert!(
-            !code(&root().join("src/advisor.rs")).contains(banned),
-            "advisor uses `{banned}`"
-        );
+        // The loop detector (work #246) is held to the same line: no owner proof, no write path.
+        for module in ["src/advisor.rs", "src/loops.rs"] {
+            assert!(
+                !code(&root().join(module)).contains(banned),
+                "{module} uses `{banned}`"
+            );
+        }
     }
     assert!(advisor.contains("application::{Advice, advise}"));
     assert!(advisor.contains("domain::diagnosis"));
@@ -269,5 +272,76 @@ fn the_task_card_module_is_pure_and_no_page_can_send_anything() {
         for banned in ["<form", "<button", "<input", "method=\"post\"", "fetch("] {
             assert!(!text.contains(banned), "{name} contains `{banned}`");
         }
+    }
+}
+
+/// Repeat-failure detection (work #246): a pure function of a parsed snapshot. It opens nothing
+/// (a stricter line than "no writes": not even a read), reads no clock and starts no thread, and
+/// it imports only the snapshot types and the failure signature.
+#[test]
+fn the_loops_module_is_pure_and_imports_only_the_view_and_the_signature() {
+    let raw = std::fs::read_to_string(root().join("src/loops.rs")).unwrap();
+    let module = code(&root().join("src/loops.rs"));
+    for banned in [
+        "std::fs",
+        "fs::",
+        "File::",
+        "OpenOptions",
+        "read_to_string",
+        "std::net",
+        "TcpStream",
+        "TcpListener",
+        "rusqlite",
+        "std::process",
+        "Command",
+        "std::env",
+        "std::io",
+        "std::time",
+        "SystemTime",
+        "Instant",
+        "std::thread",
+    ] {
+        assert!(
+            !module.contains(banned),
+            "loops.rs must stay pure: it contains `{banned}`"
+        );
+    }
+    let imports: Vec<&str> = raw
+        .lines()
+        .map(str::trim)
+        .filter(|l| l.starts_with("use crate::"))
+        .collect();
+    assert_eq!(
+        imports,
+        vec![
+            "use crate::episode::signature;",
+            "use crate::view::Snapshot;"
+        ],
+        "loops.rs may import only the snapshot and the signature"
+    );
+}
+
+/// Nothing that stores, asks a model, reads Core's file or configures the Desk knows of loops, and
+/// the loop detector knows nothing of them: no advisory, no owner proof, no accept call.
+#[test]
+fn advisor_and_action_code_never_names_loops_and_loops_never_names_them() {
+    for module in [
+        "advisor.rs",
+        "store.rs",
+        "ports.rs",
+        "model_http.rs",
+        "reader_file.rs",
+        "config.rs",
+    ] {
+        let text = std::fs::read_to_string(root().join("src").join(module)).unwrap();
+        assert!(
+            !text.to_lowercase().contains("loops"),
+            "{module} mentions loops"
+        );
+    }
+    // Comments included: the module does not even talk about them.
+    let loops = std::fs::read_to_string(root().join("src/loops.rs")).unwrap();
+    for banned in ["advisor", "Advice", "store", "OwnerProof", "accept("] {
+        assert!(!loops.contains(banned), "loops.rs mentions `{banned}`");
     }
 }

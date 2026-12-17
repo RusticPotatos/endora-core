@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use crate::config::AdvisorMode;
 use crate::desk::View;
 use crate::episode::fan_out_line;
+use crate::loops::Severity;
 use crate::ports::ReadError;
 use crate::proposal::{self, Shown};
 use crate::store::Advisory;
@@ -84,6 +85,8 @@ pub fn health(v: &View) -> Value {
         "store_schema": v.snapshot.store_schema,
         "stop_switch": v.snapshot.stop_switch,
         "episodes_failing": failing,
+        "loops_stuck": v.loops.iter().filter(|f| f.severity == Severity::Stuck).count(),
+        "loops_repeating": v.loops.iter().filter(|f| f.severity == Severity::Repeating).count(),
         "needs_owner": v.snapshot.needs_owner.len(),
         "advisor": {"mode": mode_word(v.mode), "models": v.models, "validated": v.validated},
     })
@@ -113,10 +116,49 @@ pub fn episodes(v: &View) -> Value {
                 "shared_with": e.shared_with,
                 "advisory_outcome": adv.map(|a| a.outcome.clone()),
                 "advisory_shadow": adv.map(|a| !v.is_cleared(a)),
+                // Additive (work #246): the repeat-failure finding of the latest unrecovered
+                // episode of this routine, or null. Four keys, all closed words or ids.
+                "loop": v.loop_for(e).map(|f| json!({
+                    "class": f.class.word(),
+                    "severity": f.severity.word(),
+                    "count": f.count,
+                    "since_item": f.since_item,
+                })),
             })
         })
         .collect();
     json!({"schema": SCHEMA, "episodes": list})
+}
+
+/// `/api/v1/loops`: the repeated-failure findings of the snapshot (work #246), `stuck` first.
+/// Additive inside `desk-v1`. Every field is a closed word, a Core id or count, the owner's own
+/// routine title, or the `signature` digest the episodes already carry (null for a changing
+/// cause); no evidence text, item title or reason is read into it.
+#[must_use]
+pub fn loops(v: &View) -> Value {
+    let list: Vec<Value> = v
+        .loops
+        .iter()
+        .map(|f| {
+            json!({
+                "routine": f.routine,
+                "routine_title": f.routine_title,
+                "class": f.class.word(),
+                "severity": f.severity.word(),
+                "count": f.count,
+                "since_item": f.since_item,
+                "item": f.item,
+                "signature": f.signature,
+                "paused": f.paused,
+            })
+        })
+        .collect();
+    json!({
+        "schema": SCHEMA,
+        "as_of_ms": v.snapshot.generated_at_ms,
+        "stale": v.stale,
+        "loops": list,
+    })
 }
 
 fn diagnosis(v: &View, a: &Advisory) -> Value {

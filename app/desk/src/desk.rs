@@ -4,7 +4,8 @@
 
 use crate::advisor::{Advisor, TickReport};
 use crate::config::AdvisorMode;
-use crate::episode::{Episode, episodes};
+use crate::episode::{Episode, EpisodeState, episodes};
+use crate::loops::{Finding, findings};
 use crate::ports::{Clock, ReadError, SnapshotReader};
 use crate::store::{Advisory, DeskStore};
 use crate::task_receipt;
@@ -41,6 +42,9 @@ pub struct View {
     pub snapshot: Snapshot,
     /// Its failure episodes, newest first.
     pub episodes: Vec<Episode>,
+    /// Repeated failures found among each routine's newest completed items: `stuck` first, then
+    /// by routine. Recomputed from the snapshot every time; nothing is kept.
+    pub loops: Vec<Finding>,
     /// The newest advisories.
     pub advisories: Vec<Advisory>,
     /// Now.
@@ -105,6 +109,7 @@ impl Desk {
         let advisories = self.store.recent(300).unwrap_or_default();
         Ok(View {
             episodes: episodes(&snapshot),
+            loops: findings(&snapshot),
             snapshot,
             advisories,
             now_ms,
@@ -128,6 +133,25 @@ impl Desk {
 }
 
 impl View {
+    /// The loop finding that belongs to an episode: only the **latest unrecovered** episode of its
+    /// routine (the first `failing` one in the Desk's own episode order) carries it. A recovered
+    /// episode, or a second unrecovered one, never does; a finding with no such episode is shown
+    /// only on its own list.
+    #[must_use]
+    pub fn loop_for(&self, e: &Episode) -> Option<&Finding> {
+        if e.state != EpisodeState::Failing {
+            return None;
+        }
+        let latest = self
+            .episodes
+            .iter()
+            .find(|x| x.routine == e.routine && x.state == EpisodeState::Failing)?;
+        if latest.key != e.key {
+            return None;
+        }
+        self.loops.iter().find(|f| f.routine == e.routine)
+    }
+
     /// The advisory kept for an episode's fan-out and cause: its decision, else its newest
     /// `unavailable` attempt.
     #[must_use]

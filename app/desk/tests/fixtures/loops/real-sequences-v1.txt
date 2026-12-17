@@ -1,0 +1,254 @@
+# real-sequences-v1: the completed items of the routines that ever failed in a sealed backup of a
+# live Core, scrubbed to numbers. `ok N` is N done items in a row. `F <item> <cause>` is one failed
+# item and its cause label: equal labels mean equal `episode::signature`, `-` means no signature.
+# No text of any kind is kept. Routines that never failed are left out (they never flag).
+routine 3
+ok 297
+F 4448 c0
+F 4454 c0
+F 4460 c0
+F 4466 c0
+F 4472 c0
+F 4478 c0
+F 4484 c0
+ok 37
+F 4712 c0
+ok 49
+F 5012 c1
+ok 251
+F 6525 c0
+ok 159
+F 7484 c1
+ok 105
+F 8121 c0
+ok 183
+F 9224 c0
+ok 408
+F 11674 c0
+ok 119
+F 12394 c0
+ok 48
+F 12688 c0
+F 12694 c0
+F 12700 c0
+F 12706 c0
+F 12712 c0
+F 12718 c0
+F 12724 c0
+F 12730 c0
+F 12736 c0
+F 12742 c0
+F 12748 c0
+F 12754 c0
+F 12760 c0
+F 12766 c0
+F 12772 c0
+F 12779 c0
+F 12785 c0
+F 12791 c0
+F 12796 c0
+F 12802 c0
+F 12808 c0
+F 12814 c0
+F 12820 c0
+F 12826 c0
+F 12832 c0
+F 12838 c0
+F 12844 c0
+F 12850 c0
+F 12856 c0
+F 12862 c0
+F 12868 c0
+F 12874 c0
+F 12880 c0
+F 12886 c0
+F 12893 c0
+F 12899 c0
+F 12905 c0
+F 12910 c0
+F 12916 c0
+F 12922 c0
+F 12928 c0
+F 12934 c0
+F 12940 c0
+F 12946 c0
+F 12952 c0
+F 12958 c0
+F 12964 c0
+F 12970 c0
+F 12976 c0
+F 12982 c0
+F 12988 c0
+ok 70
+F 13414 c2
+ok 38
+F 13653 c2
+ok 102
+routine 4
+ok 292
+F 4419 c3
+ok 4
+F 4450 c3
+F 4455 c3
+F 4461 c3
+F 4467 c3
+F 4473 c3
+F 4479 c3
+F 4485 c3
+ok 209
+F 5746 c3
+ok 595
+F 9321 c3
+ok 46
+F 9603 c3
+ok 236
+F 11021 c3
+ok 117
+F 11729 c3
+ok 108
+F 12383 c3
+ok 50
+F 12689 c3
+F 12695 c3
+F 12701 c3
+F 12707 c3
+F 12713 c3
+F 12719 c3
+F 12725 c3
+F 12731 c3
+F 12737 c3
+F 12743 c3
+F 12749 c3
+F 12755 c3
+F 12761 c3
+F 12767 c3
+F 12773 c3
+F 12780 c3
+F 12786 c3
+F 12792 c3
+F 12797 c3
+F 12803 c3
+F 12809 c3
+F 12815 c3
+F 12821 c3
+F 12827 c3
+F 12833 c3
+F 12839 c3
+F 12845 c3
+F 12851 c3
+F 12857 c3
+F 12863 c3
+F 12869 c3
+F 12875 c3
+F 12881 c3
+F 12887 c3
+F 12894 c3
+F 12900 c3
+F 12906 c3
+F 12911 c3
+F 12917 c3
+F 12923 c3
+F 12929 c3
+F 12935 c3
+F 12941 c3
+F 12947 c3
+F 12953 c3
+F 12959 c3
+F 12965 c3
+F 12971 c3
+F 12977 c3
+F 12983 c3
+F 12989 c3
+ok 212
+routine 5
+ok 39
+F 2903 c4
+ok 223
+F 4246 c4
+ok 33
+F 4451 c4
+F 4456 c4
+F 4462 c4
+F 4468 c4
+F 4474 c4
+F 4480 c4
+F 4486 c4
+ok 32
+F 4684 c4
+ok 168
+F 5698 c4
+ok 32
+F 5896 c4
+ok 129
+F 6676 c4
+ok 41
+F 6929 c4
+ok 80
+F 7414 c4
+ok 99
+F 8014 c4
+ok 234
+F 9424 c4
+ok 106
+F 10067 c4
+ok 155
+F 10998 c4
+ok 24
+F 11149 c4
+ok 105
+F 11784 c4
+ok 63
+F 12168 c4
+ok 86
+F 12690 c4
+F 12696 c4
+F 12702 c4
+F 12708 c4
+F 12714 c4
+F 12720 c4
+F 12726 c4
+F 12732 c4
+F 12738 c4
+F 12744 c4
+F 12750 c4
+F 12756 c4
+F 12762 c4
+F 12768 c4
+F 12774 c4
+F 12781 c4
+F 12787 c4
+F 12793 c4
+F 12799 c4
+F 12804 c4
+F 12810 c4
+F 12816 c4
+F 12822 c4
+F 12828 c4
+F 12834 c4
+F 12840 c4
+F 12846 c4
+F 12852 c4
+F 12858 c4
+F 12864 c4
+F 12870 c4
+F 12876 c4
+F 12882 c4
+F 12888 c4
+F 12895 c4
+F 12901 c4
+F 12907 c4
+F 12912 c4
+F 12918 c4
+F 12924 c4
+F 12930 c4
+F 12936 c4
+F 12942 c4
+F 12948 c4
+F 12954 c4
+F 12960 c4
+F 12966 c4
+F 12972 c4
+F 12978 c4
+F 12984 c4
+F 12990 c4
+ok 212
