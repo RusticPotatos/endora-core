@@ -260,3 +260,64 @@ pub fn tasks(v: &View) -> Value {
         .collect();
     json!({"schema": SCHEMA, "tasks": list})
 }
+
+/// `GET /api/v1/envelopes` (work #247): host health from the envelope check's two recorded files.
+/// Exactly twenty keys, every one always present; every string is from a closed vocabulary or the
+/// re-formatted sample stamp.
+#[must_use]
+pub fn envelopes(r: &crate::envelopes::Report) -> Value {
+    let rules: Vec<Value> = r
+        .rules
+        .iter()
+        .map(|x| {
+            // The swap-out rate is a whole number of MiB per day; every other value is a decimal.
+            let value = match (x.id, x.value) {
+                (crate::envelopes::RuleId::R7a, Some(v)) => json!(v as i64),
+                (_, v) => json!(v),
+            };
+            json!({
+                "id": x.id.word(),
+                "volume": x.volume,
+                "status": x.status.word(),
+                "value": value,
+                "unit": x.id.unit(),
+                "floor_gib": x.floor_gib,
+                "free_pct": x.free_pct,
+                "size_gib": x.size_gib,
+                "reason_code": x.reason.map(crate::envelopes::Reason::word),
+            })
+        })
+        .collect();
+    let issues: Vec<Value> = r
+        .issues
+        .iter()
+        .map(|(code, count)| json!({"code": code, "count": count}))
+        .collect();
+    json!({
+        "schema": SCHEMA,
+        "configured": r.configured,
+        "scope": "last_recorded_sample",
+        "overall_status": r.status.word(),
+        "warming_up": r.warming_up,
+        "as_of_ms": r.as_of_ms,
+        "latest_collected_at_utc": r.latest_collected_at_utc(),
+        "age_hours": r.age_hours,
+        "sample_count": r.sample_count,
+        "sample_max_age_hours": crate::envelopes::STALE_SECONDS / 3600,
+        "counts": {
+            "checked": r.counts.checked,
+            "skipped": r.counts.skipped,
+            "errors": r.counts.errors,
+            "findings": r.counts.findings,
+        },
+        "rules_evaluated": if r.configured { vec!["R1", "R2", "R7", "R11"] } else { Vec::new() },
+        "rules_not_evaluated": ["R9"],
+        "r11_not_observable": crate::envelopes::R11_NOT_OBSERVABLE,
+        "r2_floors": "default",
+        "freshness_coverage": r.freshness.word(),
+        "rules": rules,
+        "issues": issues,
+        "failed_sources": r.failed_sources,
+        "stale_sources": r.stale_sources,
+    })
+}

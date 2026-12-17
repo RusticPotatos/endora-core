@@ -13,6 +13,7 @@ use endora_desk::advisor::Advisor;
 use endora_desk::config::{Config, parse_config, resolve_listen};
 use endora_desk::desk::{Desk, Settings, SystemClock};
 use endora_desk::http::{ServerLimits, serve};
+use endora_desk::reader_envelope::FileEnvelopeReader;
 use endora_desk::reader_file::FileSnapshotReader;
 use endora_desk::store::DeskStore;
 
@@ -26,7 +27,8 @@ usage: endora-desk --config FILE [--listen HOST:PORT]
   --version, --help
 
 It answers GET and HEAD only, listens on loopback only, starts no process and writes only its own
-desk.db. The advisor runs only when the config names a model.
+desk.db. The advisor runs only when the config names a model. An `envelope-dir PATH` line shows host
+health from the envelope check's two exported files, read-only (/envelopes).
 ";
 
 struct Args {
@@ -77,6 +79,10 @@ fn build(cfg: &Config, listen: &str) -> Result<(Arc<Desk>, TcpListener), String>
             models: cfg.models.iter().map(|m| m.label.clone()).collect(),
         },
     );
+    let desk = match &cfg.envelope_dir {
+        Some(dir) => desk.with_envelopes(Box::new(FileEnvelopeReader::new(dir))),
+        None => desk,
+    };
     let listener = TcpListener::bind(&addrs[..])
         .map_err(|e| format!("cannot listen on {listen}: {}", e.kind()))?;
     Ok((Arc::new(desk), listener))
