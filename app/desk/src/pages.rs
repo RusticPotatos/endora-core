@@ -1023,10 +1023,15 @@ pub fn item(v: &View, id: i64) -> Option<String> {
 #[must_use]
 pub fn about(desk: &Desk, core: Result<&View, &ReadError>) -> String {
     let s = desk.settings();
-    let mut b = String::from(
+    let mut b = String::from(if desk.owner_requests_on() {
+        "<p>Endora Desk is a window on Core. Owner requests: on, preview then confirm, queue only (one bounded repair task \
+for an allowlisted profile, written into the Desk's own inbox for a host promoter to judge again); everything else answers GET and HEAD only. \
+It starts no process, holds no access to Core's database or to the container runtime, and never writes to Core. Its advisor stores its words in its own \
+file and nothing reads them back into an action.</p>"
+    } else {
         "<p>Endora Desk is a read-only window on Core. It answers GET and HEAD only, starts no process, holds no access to Core's \
-database or to the container runtime, and never writes to Core. Its advisor stores its words in its own file and nothing reads them back into an action.</p>",
-    );
+database or to the container runtime, and never writes to Core. Its advisor stores its words in its own file and nothing reads them back into an action.</p>"
+    });
     let _ = write!(
         b,
         "<p class=\"meta\">Desk {}; schema desk-v1; advisor mode {}; arms: {}; validated: {}.</p>",

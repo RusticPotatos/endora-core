@@ -7,6 +7,12 @@
 //! unconfigured). Words are split on whitespace and `#` starts a comment, so neither can be part of
 //! a path: a directory whose path holds one cannot be configured. An `envelope-dir` mistake is
 //! reported with its line number only, never the path.
+//!
+//! Owner requests (work #267), all optional; absent or `owner-submit off` is today's read-only
+//! Desk: `owner-submit on|off`, `owner-login LOGIN` (repeats; each must also be an `allow-login`),
+//! `owner-origin https://HOST[:PORT]`, `owner-profile LABEL/VERIFIER` (repeats), `owner-inbox
+//! PATH`, `owner-spool PATH`, `owner-receipts PATH` (absolute), `owner-step-up-sha256 HEX` and
+//! `owner-deny WORD` (repeats). With `on`, a missing or invalid piece is a start-up error.
 
 use std::path::PathBuf;
 
@@ -61,6 +67,58 @@ pub struct Config {
     pub poll_seconds: u64,
     /// The envelope check's export directory (`envelope-dir PATH`); `None`: host health unconfigured.
     pub envelope_dir: Option<PathBuf>,
+    /// Owner requests (work #267); `None`: no `owner-*` line, the read-only Desk.
+    pub owner: Option<OwnerConfig>,
+}
+
+/// The `owner-*` lines (work #267).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct OwnerConfig {
+    /// `owner-submit on` (absent or `off`: false).
+    pub enabled: bool,
+    /// `owner-login` lines.
+    pub logins: Vec<String>,
+    /// `owner-origin`.
+    pub origin: Option<String>,
+    /// `owner-profile` lines.
+    pub profiles: Vec<String>,
+    /// `owner-inbox`: the one directory the Desk may create files in.
+    pub inbox: Option<PathBuf>,
+    /// `owner-spool`: the spool root, read only (names only).
+    pub spool: Option<PathBuf>,
+    /// `owner-receipts`: the receipts root, read only.
+    pub receipts: Option<PathBuf>,
+    /// `owner-step-up-sha256`.
+    pub step_up_sha256: Option<String>,
+    /// `owner-deny` lines.
+    pub deny: Vec<String>,
+}
+
+impl OwnerConfig {
+    /// The owner policy these lines describe (validated by the config already when `on`).
+    #[must_use]
+    pub fn policy(&self) -> crate::owner_policy::Policy {
+        let origin = self.origin.clone().unwrap_or_default();
+        let host = origin.strip_prefix("https://").unwrap_or("").to_owned();
+        crate::owner_policy::Policy {
+            enabled: self.enabled,
+            owner_logins: self.logins.clone(),
+            origin,
+            host,
+            profiles: self.profiles.clone(),
+            step_up_sha256: self.step_up_sha256.clone(),
+            denylist: self.deny.clone(),
+            ..crate::owner_policy::Policy::default()
+        }
+    }
+}
+
+fn owner_path(word: &str, at: &dyn Fn(&str) -> String, what: &str) -> Result<PathBuf, String> {
+    let p = std::path::Path::new(word);
+    if !p.is_absolute() || word.contains('\0') {
+        return Err(at(&format!("{what} must be an absolute path")));
+    }
+    Ok(p.to_path_buf())
 }
 
 /// Reads the config text.
@@ -78,6 +136,8 @@ pub fn parse_config(text: &str) -> Result<Config, String> {
     let mut stale = None;
     let mut poll = None;
     let mut envelope_dir: Option<PathBuf> = None;
+    let mut owner: Option<OwnerConfig> = None;
+    let mut submit_seen = false;
     for (n, raw) in text.lines().enumerate() {
         let line = raw.split('#').next().unwrap_or("").trim();
         if line.is_empty() {
@@ -173,6 +233,64 @@ pub fn parse_config(text: &str) -> Result<Config, String> {
                 }
                 envelope_dir = Some(dir.to_path_buf());
             }
+            (word, 2) if word.starts_with("owner-") => {
+                let o = owner.get_or_insert_with(OwnerConfig::default);
+                let v = t[1];
+                match word {
+                    "owner-submit" => {
+                        if submit_seen {
+                            return Err(at("`owner-submit` is given twice"));
+                        }
+                        submit_seen = true;
+                        o.enabled = match v {
+                            "on" => true,
+                            "off" => false,
+                            _ => return Err(at("owner-submit is `on` or `off`")),
+                        };
+                    }
+                    "owner-login" => {
+                        if o.logins.iter().any(|l| l == v) {
+                            return Err(at("an owner-login is given twice"));
+                        }
+                        o.logins.push(v.to_owned());
+                    }
+                    "owner-origin" => {
+                        once(&o.origin, "owner-origin", &at)?;
+                        o.origin = Some(v.to_owned());
+                    }
+                    "owner-profile" => {
+                        if o.profiles.iter().any(|p| p == v) {
+                            return Err(at("an owner-profile is given twice"));
+                        }
+                        o.profiles.push(v.to_owned());
+                    }
+                    "owner-inbox" => {
+                        once(&o.inbox, "owner-inbox", &at)?;
+                        o.inbox = Some(owner_path(v, &at, "owner-inbox")?);
+                    }
+                    "owner-spool" => {
+                        once(&o.spool, "owner-spool", &at)?;
+                        o.spool = Some(owner_path(v, &at, "owner-spool")?);
+                    }
+                    "owner-receipts" => {
+                        once(&o.receipts, "owner-receipts", &at)?;
+                        o.receipts = Some(owner_path(v, &at, "owner-receipts")?);
+                    }
+                    "owner-step-up-sha256" => {
+                        once(&o.step_up_sha256, "owner-step-up-sha256", &at)?;
+                        o.step_up_sha256 = Some(v.to_owned());
+                    }
+                    "owner-deny" => {
+                        if o.deny.len() >= crate::owner_policy::MAX_DENYLIST {
+                            return Err(at("too many owner-deny lines"));
+                        }
+                        o.deny.push(v.to_owned());
+                    }
+                    other => {
+                        return Err(at(&format!("cannot read `{other}` with 1 word(s)")));
+                    }
+                }
+            }
             (other, _) => {
                 return Err(at(&format!(
                     "cannot read `{other}` with {} word(s)",
@@ -187,6 +305,9 @@ pub fn parse_config(text: &str) -> Result<Config, String> {
     {
         return Err(format!("`validated {ghost}` names no `model {ghost}` line"));
     }
+    if let Some(o) = owner.as_ref().filter(|o| o.enabled) {
+        check_owner(o, &allow_logins)?;
+    }
     Ok(Config {
         snapshot: snapshot.ok_or("config: `snapshot PATH` is required")?,
         db: db.ok_or("config: `db PATH` is required")?,
@@ -198,7 +319,30 @@ pub fn parse_config(text: &str) -> Result<Config, String> {
         stale_seconds: stale.unwrap_or(600),
         poll_seconds: poll.unwrap_or(30),
         envelope_dir,
+        owner,
     })
+}
+
+/// `owner-submit on` needs every piece, and the read gate is never weaker than the write gate.
+fn check_owner(o: &OwnerConfig, allow_logins: &[String]) -> Result<(), String> {
+    let need = |ok: bool, what: &str| {
+        if ok {
+            Ok(())
+        } else {
+            Err(format!("config: `owner-submit on` needs `{what}`"))
+        }
+    };
+    need(!o.logins.is_empty(), "owner-login")?;
+    need(o.origin.is_some(), "owner-origin")?;
+    need(o.inbox.is_some(), "owner-inbox")?;
+    need(o.spool.is_some(), "owner-spool")?;
+    need(o.receipts.is_some(), "owner-receipts")?;
+    if o.logins.iter().any(|l| !allow_logins.contains(l)) {
+        return Err("config: every `owner-login` must also be an `allow-login` line".to_owned());
+    }
+    o.policy()
+        .validate()
+        .map_err(|field| format!("config: the owner settings are not valid ({field})"))
 }
 
 impl Config {

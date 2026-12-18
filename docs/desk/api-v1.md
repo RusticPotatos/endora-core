@@ -10,7 +10,9 @@ between them and the Desk's own HTTP interface. The decision is [ADR 0155](../ad
 
 - It does not write to Core, call Core, hold Core's owner token or open Core's database.
 - It answers `GET` and `HEAD` only. Every other method gets `405` with `Allow: GET, HEAD`, except
-  that when an `allow-login` list is set the login check comes first (see "Order of checks").
+  that when an `allow-login` list is set the login check comes first (see "Order of checks"). The one
+  exception is the default-off owner request path (see "Owner requests"): with `owner-submit on`, two
+  `/api/v1/owner/` routes take a small JSON `POST` and one takes a `GET`.
 - It starts no process and has no container runtime access. A test fails the build if its source
   names a process call, the container runtime or its socket.
 - It adds no third-party crate (`serde_json`, `rusqlite` and `sha2` are already in the lock file).
@@ -98,6 +100,37 @@ argument (including the removed `--allow-non-loopback-for-tests`) is an error.
    what the Desk accepts).
 2. Then the method: anything but `GET` or `HEAD` is `405` with `Allow: GET, HEAD`.
 3. Then the route. So an unauthorized `POST` is `403`, an authorized or unrestricted `POST` is `405`.
+
+With `owner-submit on`, a path under `/api/v1/owner` or `/owner` goes to the owner gate between steps 1
+and 2; every other path keeps this order unchanged.
+
+### Owner requests (work #267, EXPERIMENTAL, default off)
+
+Without `owner-submit on` none of this exists: `/owner` is `404` and every `POST` is the `405` above. With it,
+the owner can ask for exactly two things, in a closed grammar: one bounded repair run of an allowlisted
+profile (`repair LABEL/VERIFIER`, optionally `smallest change`) and the state of a task. The prompt the runner
+gets is one of two fixed templates that name only the verifier id; no owner text reaches it.
+
+| Route | What |
+|---|---|
+| `GET /owner` | One page with a fixed script (its own CSP hash; every other page keeps the no-script CSP) |
+| `POST /api/v1/owner/preview` | `{phrase}` or a structured request: the canonical request, its effects and a single-use token (300 s) with a CSRF value |
+| `POST /api/v1/owner/confirm` | The token and CSRF value: writes one `task-request-v1` (`via: "gate"`) into the Desk's own inbox and answers the task id |
+| `GET /api/v1/owner/task/ID` | The task's state from the spool names and the sealed receipt only; success needs a receipt whose hash checks |
+
+Before any body byte is read: the TCP peer must be loopback (the proxy on the same host), `Host` must match
+the configured origin, there must be exactly one owner login (each `owner-login` is also an `allow-login`), and
+a `POST` must carry the configured `Origin`, no `Sec-Fetch-Site` other than `same-origin`, `Content-Type:
+application/json`, one `Content-Length` of at most 2 KiB and no `Transfer-Encoding`; a confirm also needs one
+`X-Desk-Csrf`. Per-owner rate limits (20 previews, 5 confirms a minute) and at most 16 open previews apply. Tokens are HMAC-SHA256 under a key drawn at start-up, so a
+restart forgets every preview. A confirm whose write may have happened (`OUTCOME_UNCERTAIN`) answers `202` with
+the task id and spends the token; the token comes back only when nothing was written.
+
+The Desk never writes the runner's spool. A host promoter (`deploy/tasks/desk_inbox_promote.py`, see
+`deploy/tasks/README.md`) judges each inbox file again and copies it into the spool. Config lines: `owner-submit
+on|off`, `owner-login`, `owner-origin`, `owner-profile`, `owner-inbox`, `owner-spool`, `owner-receipts`,
+`owner-step-up-sha256` and `owner-deny`; with `on`, a missing or invalid piece stops the Desk at start-up.
+Turning it on for a live Desk is owner-reserved.
 
 ### The Desk's own database
 

@@ -1,6 +1,10 @@
 //! The only inbound interface: `GET` and `HEAD` over plain HTTP on a loopback socket (a proxy such
 //! as `tailscale serve` is what the owner reaches). Every other method is `405` with
 //! `Allow: GET, HEAD`, before anything else is looked at. No request changes anything.
+//!
+//! The one exception (work #267) is off by default: with `owner-submit on`, the owner routes are
+//! dispatched between the login check and the method gate (`owner_http`), and only they may read a
+//! body. With the flag off this module answers every request exactly as before.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -10,6 +14,8 @@ use std::time::Duration;
 
 use crate::api;
 use crate::desk::Desk;
+use crate::owner_http::{self, OwnerStep};
+use crate::owner_wire;
 use crate::pages;
 use crate::ports::ReadError;
 
@@ -61,21 +67,39 @@ impl Response {
         let reason = match self.status {
             200 => "OK",
             400 => "Bad Request",
+            202 => "Accepted",
             403 => "Forbidden",
             404 => "Not Found",
             405 => "Method Not Allowed",
             408 => "Request Timeout",
+            409 => "Conflict",
+            410 => "Gone",
+            413 => "Content Too Large",
             414 => "URI Too Long",
+            415 => "Unsupported Media Type",
+            429 => "Too Many Requests",
             431 => "Request Header Fields Too Large",
+            500 => "Internal Server Error",
             _ => "Service Unavailable",
         };
+        // A route-scoped policy (the owner page, work #267) replaces the global one; every other
+        // response carries the global one unchanged.
+        let csp = self
+            .extra
+            .iter()
+            .find(|(k, _)| *k == "Content-Security-Policy")
+            .map_or(CSP, |(_, v)| v.as_str());
         let mut h = format!(
-            "HTTP/1.1 {} {reason}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: {CSP}\r\nConnection: close\r\n",
+            "HTTP/1.1 {} {reason}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: {csp}\r\nConnection: close\r\n",
             self.status,
             self.content_type,
             self.body.len()
         );
-        for (k, v) in &self.extra {
+        for (k, v) in self
+            .extra
+            .iter()
+            .filter(|(k, _)| *k != "Content-Security-Policy")
+        {
             h.push_str(&format!("{k}: {v}\r\n"));
         }
         h.push_str("\r\n");
@@ -199,35 +223,19 @@ pub struct Request {
 /// The status to answer with: 400 for anything not a plain HTTP/1 request line and headers, 414
 /// for a target over 2,048 bytes.
 pub fn parse_head(head: &str) -> Result<Request, u16> {
-    let mut lines = head.split("\r\n");
-    let first = lines.next().unwrap_or("");
-    let parts: Vec<&str> = first.split(' ').collect();
-    let [method, target, version] = parts.as_slice() else {
-        return Err(400);
-    };
-    if method.is_empty() || !method.chars().all(|c| c.is_ascii_alphanumeric()) {
-        return Err(400);
+    owner_wire::parse_head(head)
+        .map(|h| legacy_request(&h))
+        .map_err(|l| l.status)
+}
+
+/// The legacy view of a head: what every existing route has always been given (one parser makes
+/// both views, so the owner layer and this one never disagree about a header).
+fn legacy_request(h: &owner_wire::Head) -> Request {
+    Request {
+        method: h.method.clone(),
+        target: h.target.clone(),
+        headers: h.legacy_headers.clone(),
     }
-    if *version != "HTTP/1.1" && *version != "HTTP/1.0" {
-        return Err(400);
-    }
-    if target.len() > 2048 {
-        return Err(414);
-    }
-    if !target.starts_with('/') || target.starts_with("//") || target.chars().any(char::is_control)
-    {
-        return Err(400);
-    }
-    let mut headers = Vec::new();
-    for l in lines.filter(|l| !l.is_empty()) {
-        let (k, v) = l.split_once(':').ok_or(400_u16)?;
-        headers.push((k.trim().to_ascii_lowercase(), v.trim().to_owned()));
-    }
-    Ok(Request {
-        method: (*method).to_owned(),
-        target: (*target).to_owned(),
-        headers,
-    })
 }
 
 /// The answer to a parsed request: the login check, then the method gate, then the route.
@@ -273,7 +281,33 @@ impl Default for ServerLimits {
     }
 }
 
-fn handle(mut s: TcpStream, desk: &Desk, limits: ServerLimits) {
+/// Reads exactly `want` body bytes after the head (`have` already arrived), within the request's
+/// one deadline. `Err(400)`: more arrived than declared; `Err(408)`: fewer, in time.
+fn read_body(
+    s: &mut TcpStream,
+    have: &[u8],
+    want: usize,
+    started: std::time::Instant,
+    limits: ServerLimits,
+) -> Result<Vec<u8>, u16> {
+    let mut body = have.to_vec();
+    let mut chunk = [0u8; 2048];
+    while body.len() < want {
+        if started.elapsed() > limits.read_timeout {
+            return Err(408);
+        }
+        match s.read(&mut chunk) {
+            Ok(0) | Err(_) => return Err(408),
+            Ok(n) => body.extend_from_slice(&chunk[..n]),
+        }
+    }
+    if body.len() > want {
+        return Err(400);
+    }
+    Ok(body)
+}
+
+fn handle(mut s: TcpStream, peer_loopback: bool, desk: &Desk, limits: ServerLimits) {
     let _ = s.set_nonblocking(false);
     let _ = s.set_read_timeout(Some(limits.read_timeout));
     let _ = s.set_write_timeout(Some(limits.read_timeout));
@@ -300,9 +334,22 @@ fn handle(mut s: TcpStream, desk: &Desk, limits: ServerLimits) {
         let _ = s.write_all(&Response::text(400, "bad request\n").to_bytes(false));
         return;
     };
-    let (resp, head_only) = match parse_head(head) {
-        Ok(req) => (respond(desk, &req), req.method == "HEAD"),
-        Err(code) => (Response::text(code, "bad request\n"), false),
+    let (resp, head_only) = match owner_wire::parse_head(head) {
+        Ok(h) => {
+            let resp = match owner_http::before_body(desk, &h, peer_loopback) {
+                OwnerStep::NotOwner => respond(desk, &legacy_request(&h)),
+                OwnerStep::Answer(r) => r,
+                OwnerStep::NeedBody(want) => {
+                    match read_body(&mut s, &buf[end + 4..], want, started, limits) {
+                        Ok(body) => owner_http::with_body(desk, &h, peer_loopback, body),
+                        Err(400) => owner_http::length_mismatch(),
+                        Err(_) => Response::text(408, "request timeout\n"),
+                    }
+                }
+            };
+            (resp, h.method == "HEAD")
+        }
+        Err(l) => (Response::text(l.status, "bad request\n"), false),
     };
     let _ = s.write_all(&resp.to_bytes(head_only));
     let _ = s.flush();
@@ -318,7 +365,7 @@ pub fn serve(
     let _ = listener.set_nonblocking(true);
     let in_flight = Arc::new(AtomicUsize::new(0));
     while !stop.load(Ordering::Relaxed) {
-        let Ok((mut s, _)) = listener.accept() else {
+        let Ok((mut s, peer)) = listener.accept() else {
             std::thread::sleep(Duration::from_millis(10));
             continue;
         };
@@ -330,7 +377,7 @@ pub fn serve(
         in_flight.fetch_add(1, Ordering::SeqCst);
         let (desk, in_flight) = (Arc::clone(desk), Arc::clone(&in_flight));
         std::thread::spawn(move || {
-            handle(s, &desk, limits);
+            handle(s, peer.ip().is_loopback(), &desk, limits);
             in_flight.fetch_sub(1, Ordering::SeqCst);
         });
     }
