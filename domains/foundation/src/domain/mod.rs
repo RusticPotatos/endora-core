@@ -10,6 +10,7 @@ pub mod hold;
 pub mod notice;
 pub mod pairing;
 pub mod repair;
+pub mod responsibility;
 
 pub use accept::{AUTO_ACCEPT, AUTO_OBSERVE, AcceptFacts, AcceptRefusal, authorise};
 pub use actor::{Actor, ActorError, ActorKind, is_reserved};
