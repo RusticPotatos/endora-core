@@ -1,0 +1,2076 @@
+{
+ "contract": "endora-join-wire-extension",
+ "extends": {
+  "PAIRING-WIRE-CONTRACT.md": "sha256:c0d93c929220ef4e31b3cf003437746c6cdf26f22efc0dda8b7259200ac75bec",
+  "pairing_vectors.json": "sha256:cc59cca9b4cb45a042a83b159a413ff981c3e613330442d54895f5b82c7c4c71"
+ },
+ "fixture_encoding": "grouped-hex-16-v1",
+ "new_codes": {
+  "accepted": [
+   "OFFER_ISSUED"
+  ],
+  "endpoint": [
+   "ENDPOINT_CLEARTEXT_REFUSED",
+   "ENDPOINT_HOST_REFUSED",
+   "ENDPOINT_IPV6_UNBRACKETED",
+   "ENDPOINT_NOT_ASCII",
+   "ENDPOINT_OK",
+   "ENDPOINT_PATH_REFUSED",
+   "ENDPOINT_PORT_REFUSED",
+   "ENDPOINT_QUERY_OR_FRAGMENT_REFUSED",
+   "ENDPOINT_SCHEME_REFUSED",
+   "ENDPOINT_SCOPE_REFUSED",
+   "ENDPOINT_SYNTAX_REFUSED",
+   "ENDPOINT_USERINFO_REFUSED",
+   "ENDPOINT_ZONE_ID_REFUSED"
+  ],
+  "refused": [
+   "REVOKED_KEY_REFUSED"
+  ]
+ },
+ "now_epoch_s": 1797508800,
+ "resolutions": {
+  "N3": "A local owner revoke ends the pairing at once on the node where it is run, with or without the peer; a peer's signed revoke notice naming this node is honoured but advisory; a revoked key is refused on every later ceremony on either side, so coming back needs a new pair start and a new key.",
+  "N4": "A peer endpoint is scheme, host and port only: https (http only for a loopback literal when TLS is not required), a bracketed IPv6, a strict dotted IPv4 or a lowercase LDH hostname, port 1 to 65535 without leading zeros; no userinfo, zone id, path, query, fragment, percent-encoding or non-ASCII; IP literals must be loopback or private."
+ },
+ "synthetic": true,
+ "transport_rules": {
+  "connect_only_validated_addresses": true,
+  "echo_endpoint_in_errors": false,
+  "follow_redirects": false,
+  "resolved_addresses_must_pass_scope": true
+ },
+ "vectors": [
+  {
+   "cases": [
+    "unilateral_joiner_revoke"
+   ],
+   "event": {
+    "event": "owner_revoke",
+    "owner_proof": true,
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5"
+   },
+   "expect": {
+    "accepted": true,
+    "code": "REVOKED",
+    "drops_grants_for": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "next_state": "revoked",
+    "peer_notice": "best_effort",
+    "revoked_at": 1797508800
+   },
+   "id": "N3-01-joiner-local-revoke-while-active",
+   "kind": "event",
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "active"
+   },
+   "note": "pair revoke on the joiner: takes effect locally at once, drops every grant received from that issuer",
+   "now": 1797508800,
+   "threats": [
+    "compromised_node"
+   ],
+   "transport": "reachable"
+  },
+  {
+   "cases": [
+    "unilateral_issuer_revoke"
+   ],
+   "event": {
+    "event": "owner_revoke",
+    "owner_proof": true,
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172"
+   },
+   "expect": {
+    "accepted": true,
+    "code": "REVOKED",
+    "drops_grants_for": "593e21a9ce477238-ae68f9ac46ed9172",
+    "next_state": "revoked",
+    "peer_notice": "best_effort",
+    "revoked_at": 1797508800
+   },
+   "id": "N3-02-issuer-local-revoke-while-key-pinned",
+   "kind": "event",
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "key_pinned"
+   },
+   "note": "pair revoke on the issuer before the first heartbeat",
+   "now": 1797508800,
+   "threats": [
+    "compromised_node"
+   ],
+   "transport": "reachable"
+  },
+  {
+   "cases": [
+    "offline_revoke",
+    "unilateral_joiner_revoke"
+   ],
+   "event": {
+    "event": "owner_revoke",
+    "owner_proof": true,
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5"
+   },
+   "expect": {
+    "accepted": true,
+    "code": "REVOKED",
+    "drops_grants_for": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "next_state": "revoked",
+    "peer_notice": "best_effort",
+    "revoked_at": 1797595200
+   },
+   "id": "N3-03-local-revoke-while-partitioned",
+   "kind": "event",
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "active"
+   },
+   "note": "the peer has been silent for a day and cannot be reached: the local revoke still takes effect",
+   "now": 1797595200,
+   "threats": [
+    "partition",
+    "compromised_node"
+   ],
+   "transport": "unreachable"
+  },
+  {
+   "cases": [
+    "revoke_needs_owner_proof"
+   ],
+   "event": {
+    "event": "owner_revoke",
+    "owner_proof": false,
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5"
+   },
+   "expect": {
+    "accepted": false,
+    "code": "OWNER_PROOF_REQUIRED",
+    "next_state": "active"
+   },
+   "id": "N3-04-local-revoke-without-owner-proof",
+   "kind": "event",
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "active"
+   },
+   "note": "no owner token, no revoke; nothing about the pairing is revealed first",
+   "now": 1797508800,
+   "threats": [],
+   "transport": "reachable"
+  },
+  {
+   "cases": [],
+   "event": {
+    "event": "owner_revoke",
+    "owner_proof": true,
+    "peer_id": "5e352c55dd9300de-cb43afc9c55cd65c"
+   },
+   "expect": {
+    "accepted": false,
+    "code": "UNPINNED_PEER",
+    "next_state": "active"
+   },
+   "id": "N3-05-local-revoke-of-a-peer-not-pinned-here",
+   "kind": "event",
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "active"
+   },
+   "note": "the named peer id is not the peer of this pairing record",
+   "now": 1797508800,
+   "threats": [],
+   "transport": "reachable"
+  },
+  {
+   "cases": [],
+   "event": {
+    "event": "owner_revoke",
+    "owner_proof": true,
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172"
+   },
+   "expect": {
+    "accepted": false,
+    "code": "STATE_REFUSED",
+    "next_state": "code_issued"
+   },
+   "id": "N3-06-local-revoke-while-code-issued",
+   "kind": "event",
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "note": "an open offer ends by owner_reject (stopping pair start), not by revoke",
+   "now": 1797508800,
+   "threats": [],
+   "transport": "reachable"
+  },
+  {
+   "cases": [
+    "joiner_side_revoke_notice"
+   ],
+   "expect": {
+    "accepted": true,
+    "code": "REVOKED",
+    "drops_grants_for": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "next_state": "revoked",
+    "peer_notice": null,
+    "revoked_at": 1797508800
+   },
+   "expect_strict_287": {
+    "accepted": false,
+    "code": "UNPINNED_PEER",
+    "next_state": "active"
+   },
+   "id": "N3-07-joiner-receives-revoke-naming-itself",
+   "kind": "message",
+   "message": {
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "reason": "owner_revoked",
+    "revoked_by": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "revoke",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "active"
+   },
+   "note": "the issuer's best-effort notice reaches the joiner; #287 refused it (N3), the extension honours it",
+   "now": 1797508800,
+   "sig": "valid",
+   "threats": [
+    "compromised_node"
+   ]
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "code": "UNPINNED_PEER",
+    "next_state": "active"
+   },
+   "id": "N3-08-revoke-notice-speaking-as-this-node",
+   "kind": "message",
+   "message": {
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "reason": "owner_revoked",
+    "revoked_by": "593e21a9ce477238-ae68f9ac46ed9172",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "revoke",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "active"
+   },
+   "note": "a network message can never claim to be this node's own decision",
+   "now": 1797508800,
+   "sig": "valid",
+   "threats": [
+    "compromised_node"
+   ]
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "code": "UNPINNED_PEER",
+    "next_state": "active"
+   },
+   "id": "N3-09-revoke-notice-naming-me-from-a-stranger",
+   "kind": "message",
+   "message": {
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "reason": "owner_revoked",
+    "revoked_by": "5e352c55dd9300de-cb43afc9c55cd65c",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "revoke",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "active"
+   },
+   "note": "only the pinned peer may tell this node it was revoked",
+   "now": 1797508800,
+   "sig": "valid",
+   "threats": [
+    "compromised_node"
+   ]
+  },
+  {
+   "cases": [
+    "revoke_notice_is_advisory"
+   ],
+   "expect": {
+    "accepted": false,
+    "code": "STATE_REFUSED",
+    "next_state": "revoked"
+   },
+   "id": "N3-10-revoke-notice-after-local-revoke",
+   "kind": "message",
+   "message": {
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "reason": "owner_revoked",
+    "revoked_by": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "revoke",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "revoked"
+   },
+   "note": "the notice is advisory: arriving after the local revoke it changes nothing",
+   "now": 1797508800,
+   "sig": "valid",
+   "threats": []
+  },
+  {
+   "cases": [
+    "post_revoke_replay_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "code": "STATE_REFUSED",
+    "next_state": "revoked"
+   },
+   "id": "N3-11-heartbeat-after-joiner-revoke",
+   "kind": "message",
+   "message": {
+    "counter": 9,
+    "node_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "role": "watch",
+    "schema_version": 12,
+    "sent_at": "2026-12-17T12:00:00Z",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "software_version": "0.1.0",
+    "status": "ok",
+    "type": "heartbeat",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "revoked"
+   },
+   "note": "a revoked record accepts only refusal, even with a fresh counter",
+   "now": 1797508800,
+   "sig": "valid",
+   "threats": [
+    "replay",
+    "compromised_node"
+   ]
+  },
+  {
+   "cases": [
+    "post_revoke_rejoin_needs_new_key"
+   ],
+   "expect": {
+    "accepted": false,
+    "code": "REVOKED_KEY_REFUSED",
+    "consumes_code": true,
+    "next_state": "expired"
+   },
+   "id": "N3-12-rejoin-with-revoked-key-burns-offer",
+   "kind": "message",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "v15HKlEksibI_3P5rKBFXg",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "mPEH15wOjksieQCR9m9AEA",
+    "proof": "7240bbdad7bbafa6-fa2715d47224acb4-5c146c0a77ba43d6-353b517577b85d8c",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "31443b058546358c-09c638292f1dc8f0",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "mPEH15wOjksieQCR9m9AEA"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "revoked_peer_ids": [
+     "593e21a9ce477238-ae68f9ac46ed9172"
+    ],
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "note": "a fresh offer, a valid proof, but the joiner key was revoked: refused and the offer burns",
+   "now": 1797508800,
+   "sig": "valid",
+   "threats": [
+    "compromised_node",
+    "code_leak"
+   ]
+  },
+  {
+   "cases": [
+    "fresh_key_rejoin_accepted"
+   ],
+   "expect": {
+    "accepted": true,
+    "code": "JOIN_ACCEPTED_PENDING_OWNER",
+    "consumes_code": true,
+    "next_state": "code_issued"
+   },
+   "id": "N3-13-rejoin-with-fresh-key-accepted",
+   "kind": "message",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "v15HKlEksibI_3P5rKBFXg",
+    "joiner_pub": "0_s6S54oMg-7Uw2ar8mBhvfLpjCFShqPpHiTGvZeutU",
+    "offer_id": "mPEH15wOjksieQCR9m9AEA",
+    "proof": "4e866c771bd44294-78607b166b3fcaaf-b276be2008960ee1-862a33a1471e32c4",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "31443b058546358c-09c638292f1dc8f0",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "mPEH15wOjksieQCR9m9AEA"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "revoked_peer_ids": [
+     "593e21a9ce477238-ae68f9ac46ed9172"
+    ],
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "note": "a new ceremony with a new key is the only way back",
+   "now": 1797508800,
+   "sig": "valid",
+   "threats": []
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "code": "BAD_PROOF",
+    "failed_attempts_after": 1,
+    "next_state": "code_issued"
+   },
+   "id": "N3-14-rejoin-with-revoked-key-bad-proof",
+   "kind": "message",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "v15HKlEksibI_3P5rKBFXg",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "mPEH15wOjksieQCR9m9AEA",
+    "proof": "07faae04260b0441-9c9dddd9fb4147b4-7b0001f27784d07b-b235a385bc1375f4",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "31443b058546358c-09c638292f1dc8f0",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "mPEH15wOjksieQCR9m9AEA"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "revoked_peer_ids": [
+     "593e21a9ce477238-ae68f9ac46ed9172"
+    ],
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "note": "the proof is checked first, so a sender without the code learns nothing about revoked keys",
+   "now": 1797508800,
+   "sig": "valid",
+   "threats": [
+    "code_leak"
+   ]
+  },
+  {
+   "cases": [
+    "post_revoke_rejoin_needs_new_key"
+   ],
+   "expect": {
+    "accepted": false,
+    "code": "REVOKED_KEY_REFUSED",
+    "next_state": "expired"
+   },
+   "id": "N3-15-joiner-refuses-a-revoked-issuer-key",
+   "kind": "message",
+   "message": {
+    "issuer_nonce": "QIfvJjQlwIpnMsZ6iZzkQw",
+    "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "d85f7a873ab69d8c-98f5762da838e7ec-ee4c3c75041d274e-7afc475f45bb7b0f",
+    "type": "join_accept",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "revoked_peer_ids": [
+     "379e2a02c093cf14-6a94fbaa0d1ac2a5"
+    ],
+    "role": "joiner",
+    "state": "code_issued"
+   },
+   "note": "the joiner keeps its own revoked list: a reused issuer key is refused",
+   "now": 1797508800,
+   "sig": "valid",
+   "threats": [
+    "compromised_node"
+   ]
+  },
+  {
+   "cases": [],
+   "event": {
+    "event": "pair_start",
+    "owner_proof": true,
+    "ttl_s": 600
+   },
+   "expect": {
+    "accepted": false,
+    "code": "STATE_REFUSED",
+    "next_state": "revoked"
+   },
+   "id": "N3-16-pair-start-on-a-revoked-record",
+   "kind": "event",
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "revoked"
+   },
+   "note": "a revoked record is never reused; pair start opens a new record",
+   "now": 1797508800,
+   "threats": [],
+   "transport": "reachable"
+  },
+  {
+   "cases": [],
+   "event": {
+    "event": "pair_start",
+    "owner_proof": true,
+    "ttl_s": 600
+   },
+   "expect": {
+    "accepted": true,
+    "code": "OFFER_ISSUED",
+    "next_state": "code_issued"
+   },
+   "id": "N3-17-pair-start-on-a-new-record",
+   "kind": "event",
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "unpaired"
+   },
+   "note": "the owner-authorized ceremony start",
+   "now": 1797508800,
+   "threats": [],
+   "transport": "reachable"
+  },
+  {
+   "cases": [
+    "revoke_needs_owner_proof"
+   ],
+   "event": {
+    "event": "pair_start",
+    "owner_proof": false,
+    "ttl_s": 600
+   },
+   "expect": {
+    "accepted": false,
+    "code": "OWNER_PROOF_REQUIRED",
+    "next_state": "unpaired"
+   },
+   "id": "N3-18-pair-start-needs-owner-proof",
+   "kind": "event",
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "unpaired"
+   },
+   "note": "no owner token, no offer",
+   "now": 1797508800,
+   "threats": [],
+   "transport": "reachable"
+  },
+  {
+   "cases": [],
+   "event": {
+    "event": "pair_start",
+    "owner_proof": true,
+    "ttl_s": 901
+   },
+   "expect": {
+    "accepted": false,
+    "code": "SCHEMA_REFUSED",
+    "next_state": "unpaired"
+   },
+   "id": "N3-19-pair-start-ttl-above-max",
+   "kind": "event",
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "unpaired"
+   },
+   "note": "the lifetime bound of #287 section 2 (60 to 900 s)",
+   "now": 1797508800,
+   "threats": [],
+   "transport": "reachable"
+  },
+  {
+   "cases": [
+    "post_revoke_replay_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "code": "REPLAY_REFUSED",
+    "next_state": "active"
+   },
+   "id": "N3-20-revoke-notice-replay-at-joiner",
+   "kind": "message",
+   "message": {
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "reason": "owner_revoked",
+    "revoked_by": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "seq": 2,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "revoke",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "active"
+   },
+   "note": "the sequence must be strictly greater",
+   "now": 1797508800,
+   "sig": "valid",
+   "threats": [
+    "replay"
+   ]
+  },
+  {
+   "cases": [
+    "post_revoke_replay_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "code": "STATE_REFUSED",
+    "next_state": "revoked"
+   },
+   "id": "N3-21-join-request-to-a-revoked-record",
+   "kind": "message",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "47f00e446774f4df-6ff937366e9b7c36-e5f96049db9fa139-30a66fdd81911dbc",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "revoked"
+   },
+   "note": "a replayed join against a dead record",
+   "now": 1797508800,
+   "sig": "valid",
+   "threats": [
+    "replay"
+   ]
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "code": "BAD_PROOF",
+    "next_state": "code_issued"
+   },
+   "id": "N3-22-join-accept-revoked-issuer-bad-proof",
+   "kind": "message",
+   "message": {
+    "issuer_nonce": "QIfvJjQlwIpnMsZ6iZzkQw",
+    "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "085f7a873ab69d8c-98f5762da838e7ec-ee4c3c75041d274e-7afc475f45bb7b0f",
+    "type": "join_accept",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "revoked_peer_ids": [
+     "379e2a02c093cf14-6a94fbaa0d1ac2a5"
+    ],
+    "role": "joiner",
+    "state": "code_issued"
+   },
+   "note": "join_accept checks accept_proof before revoked_peer_ids so a forged accept cannot probe revoked keys or force expired",
+   "now": 1797508800,
+   "sig": "valid",
+   "threats": [
+    "code_leak"
+   ]
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "code": "UNPINNED_PEER",
+    "next_state": "active"
+   },
+   "id": "SIG-01-heartbeat-invalid-signature",
+   "kind": "message",
+   "message": {
+    "counter": 6,
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "role": "watch",
+    "schema_version": 12,
+    "sent_at": "2026-12-17T12:00:00Z",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "software_version": "0.1.0",
+    "status": "ok",
+    "type": "heartbeat",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "active"
+   },
+   "note": "a signature that does not verify under the pinned key",
+   "now": 1797508800,
+   "sig": "invalid",
+   "threats": [
+    "compromised_node"
+   ]
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "code": "UNPINNED_PEER",
+    "next_state": "active"
+   },
+   "id": "SIG-02-revoke-notice-invalid-signature",
+   "kind": "message",
+   "message": {
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "reason": "owner_revoked",
+    "revoked_by": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "revoke",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "active"
+   },
+   "note": "a forged notice cannot end a pairing",
+   "now": 1797508800,
+   "sig": "invalid",
+   "threats": [
+    "compromised_node"
+   ]
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "code": "UNPINNED_PEER",
+    "next_state": "key_pinned"
+   },
+   "id": "SIG-03-grant-invalid-signature",
+   "kind": "message",
+   "message": {
+    "effect_classes": [
+     "read_only"
+    ],
+    "grant_id": "UpqHhVFHgBJ86ySo3FlqKg",
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "not_after": "2027-06-17T12:00:00Z",
+    "owner_proof_ref": "0afe9d9e813237ce-0f28d91a0e009b85-4d1356edf613a588-4479e4f2d667f27f",
+    "responsibility_id": "resp-watch-1",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "grant_notice",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "key_pinned"
+   },
+   "note": "a grant not signed by the pinned owner node",
+   "now": 1797508800,
+   "sig": "invalid",
+   "threats": [
+    "lying_capabilities"
+   ]
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "code": "UNPINNED_PEER",
+    "next_state": "code_issued"
+   },
+   "id": "SIG-04-pin-confirm-invalid-signature",
+   "kind": "message",
+   "message": {
+    "confirmed_at": "2026-12-17T12:00:00Z",
+    "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "pin_confirm",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "joiner",
+    "state": "code_issued"
+   },
+   "note": "pin confirm not signed by the issuer key",
+   "now": 1797508800,
+   "sig": "invalid",
+   "threats": [
+    "mitm"
+   ]
+  },
+  {
+   "cases": [
+    "ipv6_loopback_accept"
+   ],
+   "expect": {
+    "accepted": true,
+    "canonical": "https://[::1]:8443",
+    "code": "ENDPOINT_OK"
+   },
+   "id": "N4-01-ipv6-loopback",
+   "input": "https://[::1]:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "ipv6_ula_accept"
+   ],
+   "expect": {
+    "accepted": true,
+    "canonical": "https://[fd00::1]:8443",
+    "code": "ENDPOINT_OK"
+   },
+   "id": "N4-02-ipv6-ula",
+   "input": "https://[fd00::1]:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "ipv6_ula_accept"
+   ],
+   "expect": {
+    "accepted": true,
+    "canonical": "https://[fd00::1]:8443",
+    "code": "ENDPOINT_OK"
+   },
+   "id": "N4-03-ipv6-ula-canonicalized",
+   "input": "https://[FD00:0:0:0::1]:8443",
+   "kind": "endpoint",
+   "note": "stored in RFC 5952 form",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "ipv4_literal_accept"
+   ],
+   "expect": {
+    "accepted": true,
+    "canonical": "https://{ipv4}:8443",
+    "code": "ENDPOINT_OK"
+   },
+   "id": "N4-04-ipv4-loopback",
+   "input": "https://{ipv4}:8443",
+   "ipv4": [
+    127,
+    0,
+    0,
+    1
+   ],
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "ipv4_literal_accept"
+   ],
+   "expect": {
+    "accepted": true,
+    "canonical": "https://{ipv4}:8443",
+    "code": "ENDPOINT_OK"
+   },
+   "id": "N4-05-ipv4-private",
+   "input": "https://{ipv4}:8443",
+   "ipv4": [
+    192,
+    168,
+    1,
+    10
+   ],
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "hostname_accept"
+   ],
+   "expect": {
+    "accepted": true,
+    "canonical": "https://node-b.example.com:8443",
+    "code": "ENDPOINT_OK"
+   },
+   "id": "N4-06-hostname",
+   "input": "https://node-b.example.com:8443",
+   "kind": "endpoint",
+   "note": "scope is checked on every resolved address at connect time (8c)",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "hostname_accept"
+   ],
+   "expect": {
+    "accepted": true,
+    "canonical": "https://xn--bcher-kva.example:8443",
+    "code": "ENDPOINT_OK"
+   },
+   "id": "N4-07-punycode-hostname",
+   "input": "https://xn--bcher-kva.example:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": true,
+    "canonical": "http://[::1]:8443",
+    "code": "ENDPOINT_OK"
+   },
+   "id": "N4-08-loopback-cleartext-when-tls-not-required",
+   "input": "http://[::1]:8443",
+   "kind": "endpoint",
+   "note": "8b ceremony on one host only",
+   "tls_required": false
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": true,
+    "canonical": "https://[::1]:65535",
+    "code": "ENDPOINT_OK"
+   },
+   "id": "N4-09-port-bounds",
+   "input": "https://[::1]:65535",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "ipv6_unbracketed_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_IPV6_UNBRACKETED"
+   },
+   "id": "N4-10-ipv6-unbracketed",
+   "input": "https://fd00::1:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "ipv6_unbracketed_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_IPV6_UNBRACKETED"
+   },
+   "id": "N4-11-ipv6-loopback-unbracketed",
+   "input": "https://::1:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "zone_id_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_ZONE_ID_REFUSED"
+   },
+   "id": "N4-12-zone-id",
+   "input": "https://[fe80::1%eth0]:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "zone_id_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_ZONE_ID_REFUSED"
+   },
+   "id": "N4-13-zone-id-percent-encoded",
+   "input": "https://[fe80::1%25eth0]:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "userinfo_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_USERINFO_REFUSED"
+   },
+   "id": "N4-14-userinfo",
+   "input": "https://owner@[::1]:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "userinfo_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_USERINFO_REFUSED"
+   },
+   "id": "N4-15-userinfo-with-password",
+   "input": "https://a:b@[fd00::1]:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "port_zero_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_PORT_REFUSED"
+   },
+   "id": "N4-16-port-zero",
+   "input": "https://[::1]:0",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "port_zero_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_PORT_REFUSED"
+   },
+   "id": "N4-17-port-double-zero",
+   "input": "https://[::1]:00",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_PORT_REFUSED"
+   },
+   "id": "N4-18-port-too-large",
+   "input": "https://[::1]:65536",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_PORT_REFUSED"
+   },
+   "id": "N4-19-port-missing",
+   "input": "https://[::1]",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_PORT_REFUSED"
+   },
+   "id": "N4-20-port-leading-zero",
+   "input": "https://[::1]:08443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "non_ascii_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_NOT_ASCII"
+   },
+   "id": "N4-21-non-ascii-hostname",
+   "input": "https://caf\u00e9.example:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "non_ascii_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_NOT_ASCII"
+   },
+   "id": "N4-22-non-ascii-dash-in-port",
+   "input": "https://[::1]:84\u201343",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "cleartext_refused_when_tls_required"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_CLEARTEXT_REFUSED"
+   },
+   "id": "N4-23-cleartext-loopback-tls-required",
+   "input": "http://[::1]:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "cleartext_refused_when_tls_required"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_CLEARTEXT_REFUSED"
+   },
+   "id": "N4-24-cleartext-ula-tls-required",
+   "input": "http://[fd00::1]:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_CLEARTEXT_REFUSED"
+   },
+   "id": "N4-25-cleartext-ula-never",
+   "input": "http://[fd00::1]:8443",
+   "kind": "endpoint",
+   "note": "cleartext is for a loopback literal only",
+   "tls_required": false
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_CLEARTEXT_REFUSED"
+   },
+   "id": "N4-26-cleartext-hostname-never",
+   "input": "http://localhost:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": false
+  },
+  {
+   "cases": [
+    "query_fragment_path_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_QUERY_OR_FRAGMENT_REFUSED"
+   },
+   "id": "N4-27-query",
+   "input": "https://[::1]:8443?a=1",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "query_fragment_path_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_QUERY_OR_FRAGMENT_REFUSED"
+   },
+   "id": "N4-28-fragment",
+   "input": "https://[::1]:8443#a",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "query_fragment_path_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_PATH_REFUSED"
+   },
+   "id": "N4-29-path",
+   "input": "https://[::1]:8443/join",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "query_fragment_path_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_PATH_REFUSED"
+   },
+   "id": "N4-30-trailing-slash",
+   "input": "https://[::1]:8443/",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_SCHEME_REFUSED"
+   },
+   "id": "N4-31-scheme-ftp",
+   "input": "ftp://[::1]:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_SCHEME_REFUSED"
+   },
+   "id": "N4-32-scheme-uppercase",
+   "input": "HTTPS://[::1]:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "scope_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_SCOPE_REFUSED"
+   },
+   "id": "N4-33-ipv6-unspecified",
+   "input": "https://[::]:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "scope_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_SCOPE_REFUSED"
+   },
+   "id": "N4-34-ipv6-public",
+   "input": "https://[2001:db8::1]:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "scope_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_SCOPE_REFUSED"
+   },
+   "id": "N4-35-ipv6-link-local-without-zone",
+   "input": "https://[fe80::1]:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "scope_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_SCOPE_REFUSED"
+   },
+   "id": "N4-36-ipv4-public",
+   "input": "https://{ipv4}:8443",
+   "ipv4": [
+    8,
+    8,
+    8,
+    8
+   ],
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "scope_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_SCOPE_REFUSED"
+   },
+   "id": "N4-37-ipv4-unspecified",
+   "input": "https://{ipv4}:8443",
+   "ipv4": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [
+    "scope_refused"
+   ],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_SCOPE_REFUSED"
+   },
+   "id": "N4-38-ipv4-link-local",
+   "input": "https://{ipv4}:8443",
+   "ipv4": [
+    169,
+    254,
+    1,
+    1
+   ],
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_HOST_REFUSED"
+   },
+   "id": "N4-39-ipv4-mapped-in-ipv6",
+   "input": "https://[::ffff:{ipv4}]:8443",
+   "ipv4": [
+    127,
+    0,
+    0,
+    1
+   ],
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_HOST_REFUSED"
+   },
+   "id": "N4-40-ipv4-leading-zero-octet",
+   "input": "https://0177.0.0.1:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_HOST_REFUSED"
+   },
+   "id": "N4-41-ipv4-shorthand",
+   "input": "https://127.1:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_HOST_REFUSED"
+   },
+   "id": "N4-42-hostname-uppercase",
+   "input": "https://Node-B.example.com:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_HOST_REFUSED"
+   },
+   "id": "N4-43-hostname-trailing-dot",
+   "input": "https://node-b.example.com.:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_HOST_REFUSED"
+   },
+   "id": "N4-44-hostname-underscore",
+   "input": "https://node_b.example:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_HOST_REFUSED"
+   },
+   "id": "N4-45-hostname-numeric-tld",
+   "input": "https://node.123:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_HOST_REFUSED"
+   },
+   "id": "N4-46-empty-host",
+   "input": "https://:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_SYNTAX_REFUSED"
+   },
+   "id": "N4-47-percent-encoded-host",
+   "input": "https://node%2Db.example:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_SYNTAX_REFUSED"
+   },
+   "id": "N4-48-whitespace",
+   "input": "https://[::1]:8443 ",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_SYNTAX_REFUSED"
+   },
+   "id": "N4-49-no-scheme",
+   "input": "[::1]:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  },
+  {
+   "cases": [],
+   "expect": {
+    "accepted": false,
+    "canonical": null,
+    "code": "ENDPOINT_SYNTAX_REFUSED"
+   },
+   "id": "N4-50-unclosed-bracket",
+   "input": "https://[::1:8443",
+   "kind": "endpoint",
+   "note": "",
+   "tls_required": true
+  }
+ ],
+ "version": 1,
+ "work": "293"
+}

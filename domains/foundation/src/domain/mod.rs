@@ -8,6 +8,7 @@ pub mod diagnosis;
 pub mod evidence;
 pub mod hold;
 pub mod notice;
+pub mod pairing;
 pub mod repair;
 
 pub use accept::{AUTO_ACCEPT, AUTO_OBSERVE, AcceptFacts, AcceptRefusal, authorise};

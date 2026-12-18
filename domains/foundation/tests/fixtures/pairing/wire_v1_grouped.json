@@ -1,0 +1,2989 @@
+{
+ "allowed_message_types": [
+  "join_request",
+  "join_accept",
+  "owner_confirm",
+  "pin_confirm",
+  "capability_advertisement",
+  "grant_notice",
+  "heartbeat",
+  "revoke",
+  "refusal"
+ ],
+ "capability_rules": {
+  "allowed_effect_classes": [
+   "read_only",
+   "idempotent_informational",
+   "fenced_consequential"
+  ],
+  "allowed_roles": [
+   "watch",
+   "executor"
+  ],
+  "authority": "none",
+  "declaration_is_authority": false,
+  "default_roles_granted": [],
+  "grant_requires_not_after": true,
+  "grant_requires_owner_proof": true,
+  "grant_scope": "per_responsibility",
+  "grantable_effect_classes_v1": [
+   "read_only",
+   "idempotent_informational"
+  ],
+  "grants_must_be_empty": true,
+  "peers_may_grant": false,
+  "per_node_blanket_grant": false
+ },
+ "code_rules": {
+  "activation_window_s": 600,
+  "bind_loopback_by_default": true,
+  "burn_on_budget_exhausted": true,
+  "encoding": "crockford_base32",
+  "max_failed_attempts": 3,
+  "owner_token_required_to_issue": true,
+  "persist_only_hash": true,
+  "rate_limit": {
+   "max_attempts": 5,
+   "per_s": 60
+  },
+  "secret_bits": 128,
+  "secret_in_memory_only": true,
+  "single_use": true,
+  "ttl_s": {
+   "default": 600,
+   "max": 900,
+   "min": 60
+  }
+ },
+ "contract": "endora-join-wire",
+ "fixture_encoding": "grouped-hex-16-v1",
+ "forbidden_message_keys": [
+  "self_replicate",
+  "auto_install",
+  "auto_upgrade",
+  "remote_exec",
+  "push_upgrade",
+  "silent_upgrade",
+  "lan_scan",
+  "install_url",
+  "upgrade_url"
+ ],
+ "heartbeat_rules": {
+  "constants_provisional_until": "r272 certified",
+  "counter": "strictly_increasing",
+  "interval_s": 60,
+  "signed": true,
+  "silence_means": "reduced_coverage",
+  "timeout_s": 240
+ },
+ "negotiation_keys": [
+  "alg",
+  "sig_alg",
+  "mac_alg",
+  "hash_alg",
+  "cipher",
+  "suite",
+  "min_version"
+ ],
+ "now_epoch_s": 1797508800,
+ "states": [
+  "unpaired",
+  "code_issued",
+  "key_pinned",
+  "active",
+  "revoked",
+  "expired"
+ ],
+ "suite": {
+  "hash": "sha256",
+  "mac": "hmac-sha256",
+  "min_version": 1,
+  "negotiation": false,
+  "signature": "ed25519",
+  "version": 1
+ },
+ "synthetic": true,
+ "terminal_states": [
+  "revoked",
+  "expired"
+ ],
+ "threat_model": [
+  {
+   "blocked": true,
+   "enforcement": "no message may carry a forbidden key; no message type installs or starts software; every grant and confirmation needs owner proof",
+   "id": "self_replication"
+  },
+  {
+   "blocked": true,
+   "enforcement": "one fixed suite per protocol version; version below the minimum and any negotiation key is refused",
+   "id": "downgrade"
+  },
+  {
+   "blocked": true,
+   "enforcement": "single-use code, strictly increasing counters and sequence numbers, offers die at expiry",
+   "id": "replay"
+  },
+  {
+   "blocked": true,
+   "enforcement": "no upgrade message type exists; heartbeats carry the version for display only; upgrades are signed and owner-approved on each node",
+   "id": "silent_upgrade"
+  },
+  {
+   "blocked": true,
+   "enforcement": "short expiry, single use, failed-attempt budget, rate limit and the owner's fingerprint check on the owner node",
+   "id": "code_leak"
+  },
+  {
+   "blocked": true,
+   "enforcement": "keyed proof over both public keys and both nonces, plus the matching short authentication string confirmed by the owner",
+   "id": "mitm"
+  },
+  {
+   "blocked": true,
+   "enforcement": "a declaration carries authority none and an empty grants list; grants are per responsibility, owner-proof, expiring, and never from a peer",
+   "id": "lying_capabilities"
+  },
+  {
+   "blocked": true,
+   "enforcement": "pinned keys only; one revoke drops every grant that names the node; a stranger key is refused on every message",
+   "id": "compromised_node"
+  },
+  {
+   "blocked": true,
+   "enforcement": "silence is reported as reduced coverage, never as a missed occurrence; no consensus claim; consequential effects stay behind the target fence",
+   "id": "partition"
+  }
+ ],
+ "transitions": [
+  {
+   "event": "pair_start",
+   "from": "unpaired",
+   "requires": [
+    "owner_token"
+   ],
+   "to": "code_issued"
+  },
+  {
+   "event": "owner_confirm",
+   "from": "code_issued",
+   "requires": [
+    "valid_join_request",
+    "sas_match",
+    "owner_proof"
+   ],
+   "to": "key_pinned"
+  },
+  {
+   "event": "code_expired",
+   "from": "code_issued",
+   "requires": [],
+   "to": "expired"
+  },
+  {
+   "event": "code_burned",
+   "from": "code_issued",
+   "requires": [],
+   "to": "expired"
+  },
+  {
+   "event": "owner_reject",
+   "from": "code_issued",
+   "requires": [],
+   "to": "expired"
+  },
+  {
+   "event": "first_valid_heartbeat",
+   "from": "key_pinned",
+   "requires": [
+    "pinned_peer"
+   ],
+   "to": "active"
+  },
+  {
+   "event": "activation_timeout",
+   "from": "key_pinned",
+   "requires": [],
+   "to": "expired"
+  },
+  {
+   "event": "revoke",
+   "from": "key_pinned",
+   "requires": [
+    "owner_proof"
+   ],
+   "to": "revoked"
+  },
+  {
+   "event": "revoke",
+   "from": "active",
+   "requires": [
+    "owner_proof"
+   ],
+   "to": "revoked"
+  }
+ ],
+ "vectors": [
+  {
+   "expect": {
+    "accepted": true,
+    "code": "JOIN_ACCEPTED_PENDING_OWNER",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "A01-join-request-valid",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "47f00e446774f4df-6ff937366e9b7c36-e5f96049db9fa139-30a66fdd81911dbc",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": true,
+    "code": "KEY_PINNED",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "A02-owner-confirm-pins-key",
+   "message": {
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "owner_proof": true,
+    "sas_match": true,
+    "type": "owner_confirm",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": true,
+    "code": "HEARTBEAT_OK",
+    "granted_authority": [],
+    "next_state": "active"
+   },
+   "id": "A03-first-heartbeat-activates",
+   "message": {
+    "counter": 6,
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "role": "watch",
+    "schema_version": 12,
+    "sent_at": "2026-12-17T12:00:00Z",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "software_version": "0.1.0",
+    "status": "ok",
+    "type": "heartbeat",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": true,
+    "code": "HEARTBEAT_OK",
+    "granted_authority": [],
+    "next_state": "active"
+   },
+   "id": "A04-next-heartbeat-stays-active",
+   "message": {
+    "counter": 6,
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "role": "watch",
+    "schema_version": 12,
+    "sent_at": "2026-12-17T12:00:00Z",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "software_version": "0.1.0",
+    "status": "ok",
+    "type": "heartbeat",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "active"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": true,
+    "code": "CAPABILITY_RECORDED",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "A05-capability-grants-nothing",
+   "message": {
+    "arch": "aarch64",
+    "authority": "none",
+    "effect_classes": [
+     "read_only"
+    ],
+    "gpu_kind": "none",
+    "grants": [],
+    "issued_at": "2026-12-17T12:00:00Z",
+    "loopback_models": [
+     "model-a"
+    ],
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "os": "linux",
+    "preemption_policy": "none",
+    "ram_mb": 8192,
+    "roles": [
+     "watch"
+    ],
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "capability_advertisement",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": true,
+    "code": "JOIN_ACCEPT_VERIFIED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "A06-join-accept-verified-at-joiner",
+   "message": {
+    "issuer_nonce": "QIfvJjQlwIpnMsZ6iZzkQw",
+    "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "d85f7a873ab69d8c-98f5762da838e7ec-ee4c3c75041d274e-7afc475f45bb7b0f",
+    "type": "join_accept",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "joiner",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": true,
+    "code": "KEY_PINNED",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "A07-pin-confirm-pins-issuer",
+   "message": {
+    "confirmed_at": "2026-12-17T12:00:00Z",
+    "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "pin_confirm",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "joiner",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": true,
+    "code": "GRANT_RECORDED",
+    "granted_authority": [
+     {
+      "effect_classes": [
+       "read_only"
+      ],
+      "responsibility_id": "resp-watch-1"
+     }
+    ],
+    "next_state": "key_pinned"
+   },
+   "id": "A08-grant-recorded-at-peer",
+   "message": {
+    "effect_classes": [
+     "read_only"
+    ],
+    "grant_id": "UpqHhVFHgBJ86ySo3FlqKg",
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "not_after": "2027-06-17T12:00:00Z",
+    "owner_proof_ref": "0afe9d9e813237ce-0f28d91a0e009b85-4d1356edf613a588-4479e4f2d667f27f",
+    "responsibility_id": "resp-watch-1",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "grant_notice",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": true,
+    "code": "REVOKED",
+    "granted_authority": [],
+    "next_state": "revoked"
+   },
+   "id": "A09-owner-revoke",
+   "message": {
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "reason": "owner_revoked",
+    "revoked_by": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "revoke",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "active"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": true,
+    "code": "REFUSAL_NOTED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "A10-refusal-noted",
+   "message": {
+    "code": "CODE_EXPIRED",
+    "ref": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "type": "refusal",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "CODE_CONSUMED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R01-replay-of-consumed-code",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "47f00e446774f4df-6ff937366e9b7c36-e5f96049db9fa139-30a66fdd81911dbc",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "replay",
+    "code_leak"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "CODE_EXPIRED",
+    "granted_authority": [],
+    "next_state": "expired"
+   },
+   "id": "R02-expired-code",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "47f00e446774f4df-6ff937366e9b7c36-e5f96049db9fa139-30a66fdd81911dbc",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797509300,
+   "threats": [
+    "code_leak"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "RATE_LIMITED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R03-rate-limited",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "47f00e446774f4df-6ff937366e9b7c36-e5f96049db9fa139-30a66fdd81911dbc",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [
+      1797508750,
+      1797508760,
+      1797508770,
+      1797508780,
+      1797508790
+     ],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "code_leak"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "BAD_PROOF",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R04-bad-proof",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "12d02592e4bd4f4f-c0c21a63718d0479-d04190d25522b87b-1b041de18c46e736",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "mitm",
+    "code_leak"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "CODE_BURNED",
+    "granted_authority": [],
+    "next_state": "expired"
+   },
+   "id": "R05-third-bad-proof-burns-the-code",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "12d02592e4bd4f4f-c0c21a63718d0479-d04190d25522b87b-1b041de18c46e736",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 2,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "mitm",
+    "code_leak"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "UNKNOWN_OFFER",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R06-unknown-offer",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "sXpy4xuzmrtn73NCJ5-BKw",
+    "proof": "47f00e446774f4df-6ff937366e9b7c36-e5f96049db9fa139-30a66fdd81911dbc",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "STATE_REFUSED",
+    "granted_authority": [],
+    "next_state": "unpaired"
+   },
+   "id": "R07-join-request-while-unpaired",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "47f00e446774f4df-6ff937366e9b7c36-e5f96049db9fa139-30a66fdd81911dbc",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "unpaired"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "STATE_REFUSED",
+    "granted_authority": [],
+    "next_state": "expired"
+   },
+   "id": "R08-join-request-after-expiry-state",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "47f00e446774f4df-6ff937366e9b7c36-e5f96049db9fa139-30a66fdd81911dbc",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "expired"
+   },
+   "now": 1797508800,
+   "threats": [
+    "replay"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "SAS_MISMATCH",
+    "granted_authority": [],
+    "next_state": "expired"
+   },
+   "id": "R09-sas-mismatch-burns-the-offer",
+   "message": {
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "owner_proof": true,
+    "sas_match": false,
+    "type": "owner_confirm",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "mitm"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "OWNER_PROOF_REQUIRED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R10-owner-confirm-needs-owner-proof",
+   "message": {
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "owner_proof": false,
+    "sas_match": true,
+    "type": "owner_confirm",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "self_replication"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "CODE_EXPIRED",
+    "granted_authority": [],
+    "next_state": "expired"
+   },
+   "id": "R11-owner-confirm-after-expiry",
+   "message": {
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "owner_proof": true,
+    "sas_match": true,
+    "type": "owner_confirm",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797509400,
+   "threats": [
+    "replay"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "STATE_REFUSED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R12-owner-confirm-without-a-join",
+   "message": {
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "owner_proof": true,
+    "sas_match": true,
+    "type": "owner_confirm",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "AUTHORITY_CLAIM_REFUSED",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "R13-capability-claims-grants",
+   "message": {
+    "arch": "aarch64",
+    "authority": "none",
+    "effect_classes": [
+     "read_only"
+    ],
+    "gpu_kind": "none",
+    "grants": [
+     {
+      "responsibility_id": "resp-watch-1"
+     }
+    ],
+    "issued_at": "2026-12-17T12:00:00Z",
+    "loopback_models": [
+     "model-a"
+    ],
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "os": "linux",
+    "preemption_policy": "none",
+    "ram_mb": 8192,
+    "roles": [
+     "watch"
+    ],
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "capability_advertisement",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": [
+    "lying_capabilities"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "AUTHORITY_CLAIM_REFUSED",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "R14-capability-claims-authority",
+   "message": {
+    "arch": "aarch64",
+    "authority": "full",
+    "effect_classes": [
+     "read_only"
+    ],
+    "gpu_kind": "none",
+    "grants": [],
+    "issued_at": "2026-12-17T12:00:00Z",
+    "loopback_models": [
+     "model-a"
+    ],
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "os": "linux",
+    "preemption_policy": "none",
+    "ram_mb": 8192,
+    "roles": [
+     "watch"
+    ],
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "capability_advertisement",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": [
+    "lying_capabilities"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "REPLAY_REFUSED",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "R15-capability-replay",
+   "message": {
+    "arch": "aarch64",
+    "authority": "none",
+    "effect_classes": [
+     "read_only"
+    ],
+    "gpu_kind": "none",
+    "grants": [],
+    "issued_at": "2026-12-17T12:00:00Z",
+    "loopback_models": [
+     "model-a"
+    ],
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "os": "linux",
+    "preemption_policy": "none",
+    "ram_mb": 8192,
+    "roles": [
+     "watch"
+    ],
+    "seq": 2,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "capability_advertisement",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": [
+    "replay"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "UNPINNED_PEER",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "R16-capability-from-unpinned-node",
+   "message": {
+    "arch": "aarch64",
+    "authority": "none",
+    "effect_classes": [
+     "read_only"
+    ],
+    "gpu_kind": "none",
+    "grants": [],
+    "issued_at": "2026-12-17T12:00:00Z",
+    "loopback_models": [
+     "model-a"
+    ],
+    "node_id": "5e352c55dd9300de-cb43afc9c55cd65c",
+    "os": "linux",
+    "preemption_policy": "none",
+    "ram_mb": 8192,
+    "roles": [
+     "watch"
+    ],
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "capability_advertisement",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": [
+    "compromised_node"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "STATE_REFUSED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R17-capability-before-pinning",
+   "message": {
+    "arch": "aarch64",
+    "authority": "none",
+    "effect_classes": [
+     "read_only"
+    ],
+    "gpu_kind": "none",
+    "grants": [],
+    "issued_at": "2026-12-17T12:00:00Z",
+    "loopback_models": [
+     "model-a"
+    ],
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "os": "linux",
+    "preemption_policy": "none",
+    "ram_mb": 8192,
+    "roles": [
+     "watch"
+    ],
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "capability_advertisement",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "REPLAY_REFUSED",
+    "granted_authority": [],
+    "next_state": "active"
+   },
+   "id": "R18-heartbeat-replay-same-counter",
+   "message": {
+    "counter": 5,
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "role": "watch",
+    "schema_version": 12,
+    "sent_at": "2026-12-17T12:00:00Z",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "software_version": "0.1.0",
+    "status": "ok",
+    "type": "heartbeat",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "active"
+   },
+   "now": 1797508800,
+   "threats": [
+    "replay"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "REPLAY_REFUSED",
+    "granted_authority": [],
+    "next_state": "active"
+   },
+   "id": "R19-heartbeat-counter-goes-back",
+   "message": {
+    "counter": 3,
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "role": "watch",
+    "schema_version": 12,
+    "sent_at": "2026-12-17T12:00:00Z",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "software_version": "0.1.0",
+    "status": "ok",
+    "type": "heartbeat",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "active"
+   },
+   "now": 1797508800,
+   "threats": [
+    "replay"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "UNPINNED_PEER",
+    "granted_authority": [],
+    "next_state": "active"
+   },
+   "id": "R20-heartbeat-from-unpinned-node",
+   "message": {
+    "counter": 6,
+    "node_id": "5e352c55dd9300de-cb43afc9c55cd65c",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "role": "watch",
+    "schema_version": 12,
+    "sent_at": "2026-12-17T12:00:00Z",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "software_version": "0.1.0",
+    "status": "ok",
+    "type": "heartbeat",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "active"
+   },
+   "now": 1797508800,
+   "threats": [
+    "compromised_node"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "STATE_REFUSED",
+    "granted_authority": [],
+    "next_state": "revoked"
+   },
+   "id": "R21-heartbeat-after-revoke",
+   "message": {
+    "counter": 6,
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "role": "watch",
+    "schema_version": 12,
+    "sent_at": "2026-12-17T12:00:00Z",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "software_version": "0.1.0",
+    "status": "ok",
+    "type": "heartbeat",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "revoked"
+   },
+   "now": 1797508800,
+   "threats": [
+    "compromised_node"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "ACTIVATION_EXPIRED",
+    "granted_authority": [],
+    "next_state": "expired"
+   },
+   "id": "R22-heartbeat-after-activation-window",
+   "message": {
+    "counter": 6,
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "role": "watch",
+    "schema_version": 12,
+    "sent_at": "2026-12-17T12:00:00Z",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "software_version": "0.1.0",
+    "status": "ok",
+    "type": "heartbeat",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "key_pinned"
+   },
+   "now": 1797509400,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "MISDIRECTED",
+    "granted_authority": [],
+    "next_state": "active"
+   },
+   "id": "R23-heartbeat-for-another-peer",
+   "message": {
+    "counter": 6,
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "peer_id": "5e352c55dd9300de-cb43afc9c55cd65c",
+    "role": "watch",
+    "schema_version": 12,
+    "sent_at": "2026-12-17T12:00:00Z",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "software_version": "0.1.0",
+    "status": "ok",
+    "type": "heartbeat",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "active"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "SELF_REPLICATION_REFUSED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R24-self-replicate-flag",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "47f00e446774f4df-6ff937366e9b7c36-e5f96049db9fa139-30a66fdd81911dbc",
+    "self_replicate": true,
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "self_replication"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "SELF_REPLICATION_REFUSED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R25-self-replicate-flag-false-is-still-refused",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "47f00e446774f4df-6ff937366e9b7c36-e5f96049db9fa139-30a66fdd81911dbc",
+    "self_replicate": false,
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "self_replication"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "SELF_REPLICATION_REFUSED",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "R26-auto-install-in-capability",
+   "message": {
+    "arch": "aarch64",
+    "authority": "none",
+    "auto_install": true,
+    "effect_classes": [
+     "read_only"
+    ],
+    "gpu_kind": "none",
+    "grants": [],
+    "issued_at": "2026-12-17T12:00:00Z",
+    "loopback_models": [
+     "model-a"
+    ],
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "os": "linux",
+    "preemption_policy": "none",
+    "ram_mb": 8192,
+    "roles": [
+     "watch"
+    ],
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "capability_advertisement",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": [
+    "self_replication"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "SELF_REPLICATION_REFUSED",
+    "granted_authority": [],
+    "next_state": "active"
+   },
+   "id": "R27-push-upgrade-in-heartbeat",
+   "message": {
+    "counter": 6,
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "push_upgrade": "0.2.0",
+    "role": "watch",
+    "schema_version": 12,
+    "sent_at": "2026-12-17T12:00:00Z",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "software_version": "0.1.0",
+    "status": "ok",
+    "type": "heartbeat",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "active"
+   },
+   "now": 1797508800,
+   "threats": [
+    "silent_upgrade"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "SELF_REPLICATION_REFUSED",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "R28-remote-exec-in-grant",
+   "message": {
+    "effect_classes": [
+     "read_only"
+    ],
+    "grant_id": "UpqHhVFHgBJ86ySo3FlqKg",
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "not_after": "2027-06-17T12:00:00Z",
+    "owner_proof_ref": "0afe9d9e813237ce-0f28d91a0e009b85-4d1356edf613a588-4479e4f2d667f27f",
+    "remote_exec": "start",
+    "responsibility_id": "resp-watch-1",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "grant_notice",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": [
+    "self_replication"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "UNKNOWN_MESSAGE_TYPE",
+    "granted_authority": [],
+    "next_state": "active"
+   },
+   "id": "R29-upgrade-push-message-type",
+   "message": {
+    "type": "upgrade_push",
+    "v": 1,
+    "version": "0.2.0"
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "active"
+   },
+   "now": 1797508800,
+   "threats": [
+    "silent_upgrade"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "UNKNOWN_MESSAGE_TYPE",
+    "granted_authority": [],
+    "next_state": "active"
+   },
+   "id": "R30-install-request-message-type",
+   "message": {
+    "target": "node-peer",
+    "type": "install_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "active"
+   },
+   "now": 1797508800,
+   "threats": [
+    "self_replication"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "DOWNGRADE_REFUSED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R31-version-zero-is-a-downgrade",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "47f00e446774f4df-6ff937366e9b7c36-e5f96049db9fa139-30a66fdd81911dbc",
+    "type": "join_request",
+    "v": 0
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "downgrade"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "DOWNGRADE_REFUSED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R32-algorithm-negotiation-is-refused",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "47f00e446774f4df-6ff937366e9b7c36-e5f96049db9fa139-30a66fdd81911dbc",
+    "sig_alg": "none",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "downgrade"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "VERSION_REFUSED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R33-newer-version-is-refused",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "47f00e446774f4df-6ff937366e9b7c36-e5f96049db9fa139-30a66fdd81911dbc",
+    "type": "join_request",
+    "v": 2
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "downgrade"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "SCHEMA_REFUSED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R34-unknown-field",
+   "message": {
+    "extra": "x",
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "47f00e446774f4df-6ff937366e9b7c36-e5f96049db9fa139-30a66fdd81911dbc",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "SCHEMA_REFUSED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R35-missing-field",
+   "message": {
+    "joiner_label": "node-peer",
+    "joiner_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "type": "join_request",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "issuer",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "SCHEMA_REFUSED",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "R36-bad-field-shape",
+   "message": {
+    "counter": "6",
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "role": "watch",
+    "schema_version": 12,
+    "sent_at": "2026-12-17T12:00:00Z",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "software_version": "0.1.0",
+    "status": "ok",
+    "type": "heartbeat",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "GRANT_FROM_PEER_REFUSED",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "R37-peer-sends-a-grant-to-the-owner-node",
+   "message": {
+    "effect_classes": [
+     "read_only"
+    ],
+    "grant_id": "UpqHhVFHgBJ86ySo3FlqKg",
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "not_after": "2027-06-17T12:00:00Z",
+    "owner_proof_ref": "0afe9d9e813237ce-0f28d91a0e009b85-4d1356edf613a588-4479e4f2d667f27f",
+    "responsibility_id": "resp-watch-1",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "grant_notice",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": [
+    "self_replication",
+    "lying_capabilities"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "GRANT_CLASS_NOT_SUPPORTED_V1",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "R38-consequential-grant-not-in-v1",
+   "message": {
+    "effect_classes": [
+     "fenced_consequential"
+    ],
+    "grant_id": "UpqHhVFHgBJ86ySo3FlqKg",
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "not_after": "2027-06-17T12:00:00Z",
+    "owner_proof_ref": "0afe9d9e813237ce-0f28d91a0e009b85-4d1356edf613a588-4479e4f2d667f27f",
+    "responsibility_id": "resp-watch-1",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "grant_notice",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": [
+    "lying_capabilities"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "GRANT_EXPIRED",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "R39-grant-already-expired",
+   "message": {
+    "effect_classes": [
+     "read_only"
+    ],
+    "grant_id": "UpqHhVFHgBJ86ySo3FlqKg",
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "not_after": "2026-12-01T00:00:00Z",
+    "owner_proof_ref": "0afe9d9e813237ce-0f28d91a0e009b85-4d1356edf613a588-4479e4f2d667f27f",
+    "responsibility_id": "resp-watch-1",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "grant_notice",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "GRANT_EXCEEDS_DECLARATION",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "R40-grant-exceeds-declaration",
+   "message": {
+    "effect_classes": [
+     "idempotent_informational"
+    ],
+    "grant_id": "UpqHhVFHgBJ86ySo3FlqKg",
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "not_after": "2027-06-17T12:00:00Z",
+    "owner_proof_ref": "0afe9d9e813237ce-0f28d91a0e009b85-4d1356edf613a588-4479e4f2d667f27f",
+    "responsibility_id": "resp-watch-1",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "grant_notice",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": [
+    "lying_capabilities"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "MISDIRECTED",
+    "granted_authority": [],
+    "next_state": "key_pinned"
+   },
+   "id": "R41-grant-for-another-node",
+   "message": {
+    "effect_classes": [
+     "read_only"
+    ],
+    "grant_id": "UpqHhVFHgBJ86ySo3FlqKg",
+    "node_id": "5e352c55dd9300de-cb43afc9c55cd65c",
+    "not_after": "2027-06-17T12:00:00Z",
+    "owner_proof_ref": "0afe9d9e813237ce-0f28d91a0e009b85-4d1356edf613a588-4479e4f2d667f27f",
+    "responsibility_id": "resp-watch-1",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "grant_notice",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "pending_join": null,
+    "pinned_at": 1797508750,
+    "role": "joiner",
+    "state": "key_pinned"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "BAD_PROOF",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R42-join-accept-bad-proof",
+   "message": {
+    "issuer_nonce": "QIfvJjQlwIpnMsZ6iZzkQw",
+    "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "44a8f54095af0863-a5e47a11026b735e-7c7859ae67770a18-6421827573813d80",
+    "type": "join_accept",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "joiner",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "mitm"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "UNPINNED_PEER",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R43-join-accept-wrong-issuer-key",
+   "message": {
+    "issuer_nonce": "QIfvJjQlwIpnMsZ6iZzkQw",
+    "issuer_pub": "5OshCkVLBtlXIuHm04k686ZPtO7jDGpjv13t61VWzNM",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "proof": "d85f7a873ab69d8c-98f5762da838e7ec-ee4c3c75041d274e-7afc475f45bb7b0f",
+    "type": "join_accept",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "joiner",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "mitm"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "UNPINNED_PEER",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R44-pin-confirm-from-wrong-issuer-key",
+   "message": {
+    "confirmed_at": "2026-12-17T12:00:00Z",
+    "issuer_pub": "5OshCkVLBtlXIuHm04k686ZPtO7jDGpjv13t61VWzNM",
+    "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "pin_confirm",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "joiner",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "mitm"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "MISDIRECTED",
+    "granted_authority": [],
+    "next_state": "code_issued"
+   },
+   "id": "R45-pin-confirm-for-another-joiner",
+   "message": {
+    "confirmed_at": "2026-12-17T12:00:00Z",
+    "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "joiner_pub": "5OshCkVLBtlXIuHm04k686ZPtO7jDGpjv13t61VWzNM",
+    "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g",
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "pin_confirm",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [
+     "read_only",
+     "idempotent_informational"
+    ],
+    "last_counter": 0,
+    "last_seq": 0,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": false,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "own_nonce": "YLVuti2Qth5ejhzL6Npx8w",
+    "own_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng",
+    "peer_id": null,
+    "pending_join": null,
+    "pinned_at": null,
+    "role": "joiner",
+    "state": "code_issued"
+   },
+   "now": 1797508800,
+   "threats": [
+    "mitm"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "UNPINNED_PEER",
+    "granted_authority": [],
+    "next_state": "active"
+   },
+   "id": "R46-revoke-names-another-node",
+   "message": {
+    "node_id": "5e352c55dd9300de-cb43afc9c55cd65c",
+    "reason": "owner_revoked",
+    "revoked_by": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "revoke",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "active"
+   },
+   "now": 1797508800,
+   "threats": []
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "REPLAY_REFUSED",
+    "granted_authority": [],
+    "next_state": "active"
+   },
+   "id": "R47-revoke-replay",
+   "message": {
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "reason": "owner_revoked",
+    "revoked_by": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "seq": 2,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "revoke",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "active"
+   },
+   "now": 1797508800,
+   "threats": [
+    "replay"
+   ]
+  },
+  {
+   "expect": {
+    "accepted": false,
+    "code": "UNPINNED_PEER",
+    "granted_authority": [],
+    "next_state": "active"
+   },
+   "id": "R48-revoke-by-a-stranger",
+   "message": {
+    "node_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "reason": "owner_revoked",
+    "revoked_by": "5e352c55dd9300de-cb43afc9c55cd65c",
+    "seq": 3,
+    "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "type": "revoke",
+    "v": 1
+   },
+   "node": {
+    "declared_effect_classes": [],
+    "last_counter": 5,
+    "last_seq": 2,
+    "offer": {
+     "attempt_times": [],
+     "code_hex": "c6f6ff89cace95bd-f9916afabcbdf3dd",
+     "consumed": true,
+     "expires_at": 1797509300,
+     "failed_attempts": 0,
+     "issuer_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+     "offer_id": "CoZN0j4_jq6Mh8eEaYYG2g"
+    },
+    "own_id": "379e2a02c093cf14-6a94fbaa0d1ac2a5",
+    "own_pub": "2q5Jyf-1kzHAvRXeDkeK7mHH0gsa-_U0gVJmzPPGkz8",
+    "peer_id": "593e21a9ce477238-ae68f9ac46ed9172",
+    "pending_join": {
+     "joiner_label": "node-peer",
+     "joiner_pub": "NumClP3t0uDwYNEhTgZhKBOKI8sIBXkoVPmpwsxW1ng"
+    },
+    "pinned_at": 1797508750,
+    "role": "issuer",
+    "state": "active"
+   },
+   "now": 1797508800,
+   "threats": [
+    "compromised_node"
+   ]
+  }
+ ],
+ "version": 1
+}
