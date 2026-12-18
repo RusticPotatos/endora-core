@@ -303,6 +303,7 @@ deploy/ansible/collection/roles/endora_watch/tests/refused.yml
 deploy/ansible/collection/roles/endora_watch/tests/render.yml
 deploy/ansible/collection/roles/endora_watch/tests/syntax.yml
 deploy/ansible/collection/roles/endora_watch/tests/test_watch.py
+deploy/ansible/collection/roles/endora_watch/tests/watch_host.sh
 deploy/ansible/collection/roles/mail_mirror/README.md
 deploy/ansible/collection/roles/mail_mirror/defaults/main.yml
 deploy/ansible/collection/roles/mail_mirror/files/gmail_consent.py
@@ -315,6 +316,7 @@ deploy/ansible/collections/ansible_collections/endora/homelab
 deploy/ansible/inventory.pi.example
 deploy/ansible/inventory.watch.example.yml
 deploy/ansible/pi.yml
+deploy/ansible/watch-host.yml
 deploy/ansible/watch.yml
 deploy/bench/managed-settings.json
 deploy/compose/README.md

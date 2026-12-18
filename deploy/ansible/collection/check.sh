@@ -21,11 +21,12 @@ python3 -I roles/endora_dev_node/tests/test_endora_dev_node.py
 python3 -I roles/endora_watch/tests/test_watch.py
 for playbook in roles/mail_mirror/tests/syntax.yml roles/endora/tests/syntax.yml \
     roles/endora_dev_node/tests/syntax.yml ../pi.yml \
-    roles/endora_watch/tests/syntax.yml ../watch.yml; do
+    roles/endora_watch/tests/syntax.yml ../watch.yml ../watch-host.yml; do
   ansible-playbook --syntax-check "$playbook"
 done
 ansible-playbook roles/endora/tests/render.yml
 sh roles/endora/tests/owner_values.sh
 ansible-playbook roles/endora_dev_node/tests/render.yml
 ansible-playbook roles/endora_watch/tests/render.yml
+sh roles/endora_watch/tests/watch_host.sh
 echo "endora.homelab: every check passed"

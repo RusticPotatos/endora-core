@@ -56,3 +56,23 @@ lacks.
   which is what matters for the house's names.
 - Not chosen: Gatus on the Pi (it ships container images and no binaries, so a Go build to keep up), Docker on a 1 GB
   32-bit Pi, and Uptime Kuma (Node.js, too heavy for the Pi 2).
+
+## Addendum, 2026-12-17: the watch is host-agnostic
+
+The watch is one standard-library script and a systemd timer, so it does not need the Pi it was
+first written for, and the Pi 2 named above is no longer its home. `deploy/ansible/watch-host.yml`
+is a sibling of `watch.yml` that runs only the role's watch tasks on any Linux host with systemd
+and Python 3, and none of the Pi-only steps (firewall, SD card care, unattended upgrades with an
+automatic reboot, the second Pi-hole): on a shared machine those would turn on a default-deny
+firewall, put `/tmp` in memory and reboot at 05:00. The role and `watch.yml` are unchanged, so the
+Pi path still works as above. Both tasks of the new playbook are guarded by
+`endora_watch_enabled | default(false) | bool`, so an omitted flag changes nothing and does not
+fail.
+
+Who watches the watch is no longer a nice to have on such a host: a shared machine fails
+together with the owner's other work, so an outside heartbeat is how to run it. The
+heartbeat address is checked with the rest of the settings (`https://`, a host, no spaces or
+control characters, no user name or password), a failed fetch of it (a timeout, a status other
+than 2xx, a connection error, a malformed address) is only printed as a status or a kind of
+failure, never as the address, and it never stops a run. The second Pi-hole is not provided there;
+it stays an option for a Pi.
