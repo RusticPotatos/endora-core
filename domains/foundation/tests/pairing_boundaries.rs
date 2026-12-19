@@ -181,3 +181,44 @@ fn no_source_file_of_the_crate_names_rustls() {
         assert!(hits(&text, &["rustls"]).is_empty(), "{}", p.display());
     }
 }
+
+/// Slice 8d (work #299 sections 2.3 and 8): the frame codec reaches no database, socket or TLS
+/// crate; `GrantEvent` is a struct of its own, never a `LocalEvent` variant, so `LocalEvent`
+/// keeps `Copy`; `apply_local_grant` takes no transport, store or clock type.
+#[test]
+fn the_peer_log_codec_reaches_no_database_socket_or_tls() {
+    let text = std::fs::read_to_string(root().join("src/application/peer_log.rs")).unwrap();
+    assert!(text.len() > 1000, "peer_log.rs is real code");
+    assert_eq!(hits(&text, &TRANSPORT_TOKENS), Vec::<String>::new());
+    assert!(hits(&text, &["rusqlite", "ring::"]).is_empty());
+    assert_eq!(
+        hits("use rusqlite::Connection;", &["rusqlite"]),
+        ["rusqlite"]
+    );
+}
+
+#[test]
+fn local_event_stays_copy_and_grant_event_is_its_own_struct() {
+    let text = std::fs::read_to_string(root().join("src/domain/pairing/mod.rs")).unwrap();
+    let local = text
+        .find("pub enum LocalEvent {")
+        .expect("LocalEvent is declared");
+    let derive_line = text[..local].lines().next_back().unwrap_or_default();
+    assert!(derive_line.contains("Copy"), "{derive_line}");
+    let body = &text[local..local + text[local..].find("\n}\n").unwrap()];
+    assert!(
+        !body.contains("Grant"),
+        "GrantEvent is not a LocalEvent variant"
+    );
+    assert!(text.contains("pub struct GrantEvent {"));
+    let machine = std::fs::read_to_string(root().join("src/domain/pairing/machine.rs")).unwrap();
+    let at = machine
+        .find("pub fn apply_local_grant(")
+        .expect("apply_local_grant is declared");
+    let signature = &machine[at..at + machine[at..].find('{').unwrap()];
+    for word in ["Transport", "Store", "Clock", "Connection", "Core"] {
+        assert!(!signature.contains(word), "{word} in {signature}");
+    }
+    // The amended rule keeps the wire's `match *event` on the Copy enum.
+    assert!(machine.contains("match *event"));
+}

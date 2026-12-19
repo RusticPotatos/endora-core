@@ -20,7 +20,7 @@ and recovery; a small capability can be one Rust module; a bounded context is no
 
 | Verb | Code |
 |---|---|
-| hold | `domain/hold.rs` (goals, items, `Fact`, `FactValue`); `Core::add_goal`, `add_item`, `add_routine`, `fire_due`; `domain/responsibility/mod.rs`, `Core::add_responsibility` and `revoke_responsibility` (a responsibility: a record, an occurrence log and a watchdog contract; ADR 0158, default off); `domain/pairing/` and `Core::pair_start`, `join_begin`, `pair_confirm`, `pair_revoke`, `bind_node_slot` (owner-authorized peer pairing; ADR 0159, default off); Core::pairing_tick and pairing_inbound (the pairing loop; ADR 0159 Slice 8c) |
+| hold | `domain/hold.rs` (goals, items, `Fact`, `FactValue`); `Core::add_goal`, `add_item`, `add_routine`, `fire_due`; `domain/responsibility/mod.rs`, `Core::add_responsibility` and `revoke_responsibility` (a responsibility: a record, an occurrence log and a watchdog contract; ADR 0158, default off); `domain/pairing/` and `Core::pair_start`, `join_begin`, `pair_confirm`, `pair_revoke`, `bind_node_slot` (owner-authorized peer pairing; ADR 0159, default off); Core::pairing_tick and pairing_inbound (the pairing loop; ADR 0159 Slice 8c); `Core::pair_grant`, `peer_log_inbound` and the peer log frame (`application/peer_log.rs`, `application/peer_log_sync.rs`, `infrastructure/store/peer_log.rs`: owner grants and replication of granted rows; ADR 0159 Slice 8d) |
 | decide | `domain/decide.rs` (`PolicyRow`, `CallSpec`, the decision table), `domain/contract.rs` (`Budget`, `BudgetMode`, `Field`); `Core::grant`, `stop`, `call` |
 | run | `application/ports.rs` (`Capability`, the one port); `Core::call` is the only path to a capability. The responsibility runtime (Slice 7b.3, ADR 0158) is `application/responsibility_runtime.rs` (`Core::tick_responsibilities`) over three more ports in `application/ports.rs` (`SourceFetcher`, `DeliverySink`, `SlotView`); its pure source URL rule is `domain/source_url.rs`, its local adapters `infrastructure/{raw_json,outbox,snapshot_source}.rs` and its store seam `infrastructure/store/responsibility_tick.rs` (no table); the network adapters are owner-reserved (`foundation-observe/src/source_http.rs`, `app/foundation/src/delivery_http.rs`) |
 | record | `domain/evidence.rs`, `infrastructure/chain.rs` (hash chain); an intent before the call, a result after; `infrastructure/pairing_crypto.rs` (Ed25519 and HMAC through `ring`; keys in files, never in the store) |
@@ -68,7 +68,7 @@ The dashed red edge points outward and contradicts "dependencies point inward": 
 `app/foundation` crate is the composition root: it parses the command line and the config file and
 wires the capabilities in (`app/foundation/src/main.rs`). It also holds the pairing transport
 (`app/foundation/src/pairing_http.rs`: TLS 1.3 with raw public keys, the only `rustls` user, ADR 0159
-Slice 8c) and the pairing commands that drive it (`pairing_commands.rs`).
+Slice 8c; the log route `POST /v1/pairing/log`, Slice 8d) and the pairing commands that drive it (`pairing_commands.rs`).
 
 ## What an integration must satisfy today
 

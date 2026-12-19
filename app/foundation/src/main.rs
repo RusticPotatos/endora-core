@@ -65,7 +65,10 @@ use endora_foundation::application::{
     TickState, WatchEnd,
 };
 use endora_foundation::domain::pairing::endpoint::{self, TlsRequirement};
-use endora_foundation::domain::pairing::{Label, PairingRules, PeerId};
+use endora_foundation::domain::pairing::{
+    EffectClass as GrantClass, GrantEvent, Label, PairingRules, PeerId,
+    ResponsibilityId as GrantResponsibility,
+};
 use endora_foundation::domain::responsibility::{NodeId, ResponsibilityId};
 use endora_foundation::domain::{
     AcceptancePolicy, Actor, Check, Criterion, DEFAULT_MAX_FAILURES, GoalId, ItemId, ItemState,
@@ -73,7 +76,7 @@ use endora_foundation::domain::{
 };
 use endora_foundation::infrastructure::{
     ConfiguredSlot, FileSink, OutboxSink, RingPairingCrypto, SnapshotFileSource, SystemClock,
-    write_snapshot_file,
+    pairing_wire, write_snapshot_file,
 };
 use endora_foundation_git::{
     AgentExecutor, ClaudeCode, ClaudeLimits, Config as GitConfig, Confinement, GitChange, Options,
@@ -552,6 +555,8 @@ struct Spec {
     plain: &'static [&'static str],
     /// The options that may be given more than once.
     repeat: &'static [&'static str],
+    /// Whether the last plain word may be given more than once (`CLASS...`).
+    variadic: bool,
 }
 
 const fn spec(
@@ -566,6 +571,7 @@ const fn spec(
         required,
         plain,
         repeat: &[],
+        variadic: false,
     }
 }
 
@@ -665,12 +671,21 @@ const SPECS: &[Spec] = &[
     ),
     spec("pair list", &[], &[], &[]),
     spec("pair revoke", &[], &[], &["PEER_ID"]),
+    Spec {
+        variadic: true,
+        ..spec(
+            "pair grant",
+            &[("--until", 1)],
+            &["--until"],
+            &["PEER_ID", "RESPONSIBILITY_ID", "CLASS"],
+        )
+    },
     spec("pair bind-slot", &[], &[], &["SLOT", "TARGET"]),
     spec("join", &[("--label", 1)], &[], &["ENDPOINT"]),
 ];
 
 /// The one-line usage an unknown command is answered with.
-const USAGE_LINE: &str = "usage: endora-foundation [--db F] [--config F] [--token-file F] goal add|routine add|routine pause|routine resume|routine retire|repair add|notices|notices ack|git-task|publish|run-due|serve|status|init|accept|decline|confirm-criterion|stop|resume|resume-goal|overall-cap|evidence|verify-evidence|backup|capabilities|responsibilities|responsibility show|responsibility tick|responsibility audit|pair start|pair list|pair revoke|pair bind-slot|join (amounts are micro-USD: 1 USD = 1,000,000; --cap and overall-cap take them; see --help)";
+const USAGE_LINE: &str = "usage: endora-foundation [--db F] [--config F] [--token-file F] goal add|routine add|routine pause|routine resume|routine retire|repair add|notices|notices ack|git-task|publish|run-due|serve|status|init|accept|decline|confirm-criterion|stop|resume|resume-goal|overall-cap|evidence|verify-evidence|backup|capabilities|responsibilities|responsibility show|responsibility tick|responsibility audit|pair start|pair list|pair revoke|pair grant|pair bind-slot|join (amounts are micro-USD: 1 USD = 1,000,000; --cap and overall-cap take them; see --help)";
 
 /// What `--help`, `-h` and `help` print (to stdout, exit 0, no database opened).
 const HELP: &str = "endora-foundation: the foundation's command line (plain text over one SQLite file)
@@ -736,6 +751,10 @@ commands (OWNER = needs the owner token file; without it, or with a wrong one: e
   join ENDPOINT [--label NAME]   OWNER: answer an offer from another machine (same config line)
   pair list           every pairing, its state, peer, slot and grants (read-only; never needs the line)
   pair revoke PEER_ID OWNER: end a pairing now, offline, on this machine (never needs the line)
+  pair grant PEER_ID RESPONSIBILITY_ID CLASS... --until UTC   OWNER: let the paired machine act
+                      on a responsibility in these effect classes (read_only,
+                      idempotent_informational) until UTC (YYYY-MM-DDTHH:MM:SSZ); durable, sent by
+                      `serve` (never needs the line; replication needs `pairing on` and a bound slot)
   pair start ... [--bind ADDR]   listen on ADDR (an IP on this network, optional :PORT; default:
                       the pairing-listen line, else loopback port 8443) for the pairing window
   join ENDPOINT [--label NAME]   reads the code from the keyboard or stdin, never from the command line
@@ -884,7 +903,7 @@ fn check_words(w: &[String]) -> Result<(), Fail> {
             i += 1 + n;
         } else {
             plain += 1;
-            if plain > spec.plain.len() {
+            if plain > spec.plain.len() && !spec.variadic {
                 if spec.name == "join" {
                     return Err(Fail::Error(
                         "join takes one ENDPOINT; the code is read from the keyboard or stdin, never from the command line".into(),
@@ -1521,8 +1540,10 @@ fn responsibility_runtime_tick(core: &Core, s: &Settings, verbose: bool) -> Resu
         sources: s.responsibility_sources.clone(),
         caps: TickCaps::default(),
     };
-    // An unbound machine does nothing, not even make the spool directory (R314 B3).
-    if s.responsibility_node.is_none() {
+    // An unbound machine does nothing, not even make the spool directory (R314 B3). Bound means
+    // the config line or this machine's own live slot binding (Slice 8d).
+    let slot = slot_of(core, s)?;
+    if slot.is_none() {
         if verbose {
             println!(
                 "responsibility tick: unbound (no `responsibility-node` line): nothing fetched, written or sent"
@@ -1539,13 +1560,7 @@ fn responsibility_runtime_tick(core: &Core, s: &Settings, verbose: bool) -> Resu
         .take()
         .unwrap_or_else(TickState::fresh);
     let report = core
-        .tick_responsibilities(
-            &params,
-            &mut state,
-            &fetcher,
-            &sink,
-            &ConfiguredSlot(s.responsibility_node),
-        )
+        .tick_responsibilities(&params, &mut state, &fetcher, &sink, &ConfiguredSlot(slot))
         .map_err(err)?;
     *s.tick_state.borrow_mut() = Some(state);
     let run = match report {
@@ -1564,6 +1579,24 @@ fn responsibility_runtime_tick(core: &Core, s: &Settings, verbose: bool) -> Resu
         print_tick(&run);
     }
     Ok(acted)
+}
+
+/// The slot this machine steps as: the `responsibility-node` line, else its own live binding
+/// in `node_slots` (`pair bind-slot SLOT this-machine`).
+fn slot_of(core: &Core, s: &Settings) -> Result<Option<NodeId>, Fail> {
+    match s.responsibility_node {
+        Some(node) => Ok(Some(node)),
+        None => core.bound_slot().map_err(err),
+    }
+}
+
+/// Whether the pairing round runs before this machine's responsibility step: on the watchdog
+/// slot it must hear the owner's rows first; the owner steps first (Slice 8d section 6,
+/// amendment 4).
+fn exchange_first(core: &Core, s: &Settings) -> bool {
+    s.responsibilities
+        && slot_of(core, s)
+            .is_ok_and(|n| n == Some(endora_foundation::domain::responsibility::Node::Watchdog))
 }
 
 /// The report of one tick: ids, words and counts only (no URL, token or receiver text).
@@ -1782,9 +1815,14 @@ fn publish_snapshot(core: &Core, s: &Settings) {
 
 /// `run-due` as a command: what `run_due` printed, or one line saying why it printed nothing.
 fn run_due_command(core: &Core, s: &Settings, db: &Path) -> Out {
+    let first = s.pairing && exchange_first(core, s);
+    if first {
+        // The watchdog hears the owner's rows before it steps (Slice 8d).
+        pairing_commands::run_due_tick(core, db);
+    }
     let ran = run_tick(core, s);
-    if s.pairing {
-        // One heartbeat round after the run (ADR 0159 Slice 8c): read-only keys, no listener.
+    if s.pairing && !first {
+        // One pairing round after the run (ADR 0159 Slice 8c): read-only keys, no listener.
         pairing_commands::run_due_tick(core, db);
     }
     if !ran? {
@@ -1847,7 +1885,16 @@ fn serve(core: &Core, s: &Settings, db: &Path, w: &[String]) -> Out {
     };
     let mut paused = false;
     while !stop.load(Ordering::Relaxed) {
-        match run_tick(core, s) {
+        // With responsibilities on, one pairing round per run, ordered by slot (Slice 8d).
+        let first = exchange_first(core, s);
+        if let Some(p) = pairing.as_mut().filter(|_| first) {
+            p.tick_now(core);
+        }
+        let ran = run_tick(core, s);
+        if let Some(p) = pairing.as_mut().filter(|_| s.responsibilities && !first) {
+            p.tick_now(core);
+        }
+        match ran {
             Ok(_) => paused = false,
             Err(Fail::Refused(why)) => {
                 if !paused {
@@ -2346,6 +2393,7 @@ fn dispatch(core: &Core, auth: &Auth, s: &Settings, db: &Path, w: &[String]) -> 
         (Some("pair"), Some("bind-slot")) => pairing_commands::bind_slot(core, auth, w),
         (Some("pair"), Some("list")) => pair_list(core, db),
         (Some("pair"), Some("revoke")) => pair_revoke(core, auth, s, db, w),
+        (Some("pair"), Some("grant")) => pair_grant(core, auth, db, w),
         _ => Err(Fail::Error(USAGE_LINE.into())),
     }
 }
@@ -2419,6 +2467,73 @@ fn pair_revoke(core: &Core, auth: &Auth, s: &Settings, db: &Path, w: &[String]) 
         // once now (ADR 0159 Slice 8c); the revoke stands either way.
         pairing_commands::after_revoke(core, db, done.pairing_id, done.notice.as_deref());
     }
+    Ok(())
+}
+
+/// `pair grant PEER_ID RESPONSIBILITY_ID CLASS... --until UTC`: issues one durable grant on
+/// this machine (owner; never gated, never sends: `serve` offers it). A word that does not parse
+/// is an error (exit 1) and is never echoed; a refusal by the rules is exit 2 with its code.
+fn pair_grant(core: &Core, auth: &Auth, db: &Path, w: &[String]) -> Out {
+    // `--until UTC` may stand anywhere after `pair grant`; every other word is positional, in
+    // order: PEER_ID, RESPONSIBILITY_ID, then the classes.
+    let (mut plain, mut until, mut i) = (Vec::new(), None, 2);
+    while i < w.len() {
+        if w[i] == "--until" {
+            until = w.get(i + 1);
+            i += 2;
+            continue;
+        }
+        plain.push(w[i].as_str());
+        i += 1;
+    }
+    let peer = plain
+        .first()
+        .and_then(|t| PeerId::from_hex(t))
+        .ok_or_else(|| Fail::Error("not a peer id (32 lowercase hex characters)".into()))?;
+    let responsibility_id = plain
+        .get(1)
+        .and_then(|t| GrantResponsibility::from_wire(t))
+        .ok_or_else(|| Fail::Error("not a responsibility id".into()))?;
+    let effect_classes = plain
+        .iter()
+        .skip(2)
+        .map(|t| GrantClass::from_wire(t))
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(|| {
+            Fail::Error(
+                "not an effect class (read_only, idempotent_informational, fenced_consequential)"
+                    .into(),
+            )
+        })?;
+    let not_after = until
+        .and_then(|t| pairing_wire::utc_seconds(t))
+        .ok_or_else(|| Fail::Error("--until is not a UTC time (YYYY-MM-DDTHH:MM:SSZ)".into()))?;
+    let proof = auth.prove(core)?;
+    let crypto = RingPairingCrypto::open_read_only(pairing_keys(db)).map_err(err)?;
+    let grant = GrantEvent {
+        owner_proof: true,
+        peer_id: peer,
+        responsibility_id,
+        effect_classes,
+        not_after,
+    };
+    let done = core
+        .pair_grant(&proof, &crypto, peer, grant)
+        .map_err(|e| match e {
+            AppError::NotFound { .. } => Fail::Error("no pairing with that peer".into()),
+            AppError::BadRequest { message } if message.starts_with("pairing refused: ") => {
+                Fail::Refused(format!(
+                    "refused: {}",
+                    &message["pairing refused: ".len()..]
+                ))
+            }
+            AppError::Conflict { code, message } => {
+                Fail::Refused(format!("refused: {code}: {message}"))
+            }
+            other => err(other),
+        })?;
+    let rid = plain.get(1).copied().unwrap_or("");
+    println!("pair grant: GRANT_ISSUED {rid} seq {}", done.seq);
     Ok(())
 }
 

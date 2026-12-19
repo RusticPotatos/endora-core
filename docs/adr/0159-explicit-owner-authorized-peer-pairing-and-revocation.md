@@ -122,8 +122,28 @@ D25: keys are never cached; every handshake signs through `PairingCrypto`, so a 
 handshake. The simulator of the specification (D21) ran 22 scenarios; the Rust tests cover the same ground on real
 rustls over loopback, including two real processes pairing, a heartbeat and a revoke heard after a restart.
 
+## Slice 8d
+
+Built in work #321 (specification of work #299, certified APPROVE_SLICE8D_SPEC). G1 and G2: `GrantEvent` and the
+pure `apply_local_grant` (LG1 to LG7, no new refusal code) leave `LocalEvent` untouched; `GRANT_ISSUED` is appended
+last and is never on the wire. G4 to G6 and G13: `pair grant` issues one grant in one `BEGIN IMMEDIATE` in its own
+process; the issued `pairing_grants` rows are the durable outbox, and `serve` rebuilds the signed notice from them
+byte for byte (Ed25519 is deterministic), checks its `owner_proof_ref` before signing (a mismatch is
+`GRANT_REF_MISMATCH`, evidence `core.grant_ref_mismatch` once, never offered), and offers the head of the outbox only,
+in `seq` order, one per ack round trip, again after `min(30 s * 2^(n-1), 900 s)`. The ack is the joiner's `last_seq`,
+learned only from an applied frame's signed `grant_ack`. A grant's `seq` and `pair revoke`'s notice take the floor
+`MAX(issued seq) + 1`. G7: schema step 15 adds `peer_log_cursors` with six guards. G8, G9 and G14: replication rides
+`POST /v1/pairing/log` on the 8c pinned channel; a frame carries only rows of responsibilities both sides hold a live
+grant for with the same definition digest, plus node-level rows when the receiver accepts any; the sender counts the
+exact encoded bytes against the 65,536-byte cap, and the receiver checks its own slot, then runs checks 4 to 13 and
+the write in one transaction (any refusal writes nothing). G10: D13(b) stays withdrawn, and D13(a), the per-tick
+liveness row of 8c, is removed: liveness comes from the runtime's replicated heartbeat rows. G11: the runtime
+amendments are recorded in ADR 0158. G12: no exactly-once claim; a partition gives at most the duplicate bound per
+key. The proofs are the Rust tests X01 to X16, eight of them over real TLS 1.3 on loopback in separate Cores; the
+crate adds no dependency line and the lock file is unchanged.
+
 ## Not built
 
-Key rotation for a live pairing, grants issued by the owner node (8d), grants for consequential effects, a run
+Key rotation for a live pairing, grants for consequential effects, a run
 between two real machines, reconcile wired into run-due, and any discovery. No message type installs, starts or
 upgrades software, and none will.

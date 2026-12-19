@@ -1126,7 +1126,13 @@ fn codes_and_constants_are_the_certified_ones() {
         .map(|v| s(&v["expect"]["code"]).to_owned())
         .collect();
     let mut variants: BTreeSet<String> = Refusal::ALL.iter().map(|r| r.code().to_owned()).collect();
-    variants.extend(Accepted::ALL.iter().map(|a| a.code().to_owned()));
+    // `GRANT_ISSUED` is the local `pair grant` outcome of Slice 8d: in no 8a vector.
+    variants.extend(
+        Accepted::ALL
+            .iter()
+            .filter(|a| **a != Accepted::GrantIssued)
+            .map(|a| a.code().to_owned()),
+    );
     variants.extend(EndpointRefusal::ALL.iter().map(|r| r.code().to_owned()));
     variants.insert("ENDPOINT_OK".to_owned());
     assert_eq!(variants, expected);
@@ -1136,7 +1142,7 @@ fn codes_and_constants_are_the_certified_ones() {
             Accepted::ALL.len(),
             EndpointRefusal::ALL.len()
         ),
-        (24, 9, 12)
+        (24, 10, 12)
     );
 }
 

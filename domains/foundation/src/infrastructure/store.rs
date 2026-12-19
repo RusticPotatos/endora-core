@@ -24,6 +24,13 @@ use crate::domain::{
 mod responsibility_tick;
 pub use responsibility_tick::{AnswerWrite, TickRows};
 
+// Owner grants and peer log replication (Slice 8d): the outbox rows, cursors and the receiver's
+// one-transaction apply.
+mod peer_log;
+pub use peer_log::{
+    AppliedFrame, CatchUpMarks, GrantIssue, IssuedGrant, PeerLogCursor, PeerLogRow,
+};
+
 type Res<T> = Result<T, RepositoryError>;
 
 const SCHEMA: &str = "
@@ -87,7 +94,7 @@ CREATE TRIGGER IF NOT EXISTS firings_no_replace BEFORE INSERT ON firings
 type Migration = fn(&Connection) -> Res<()>;
 
 /// The ordered history: step `n` takes a file from version `n-1` to `n`.
-const MIGRATIONS: [Migration; 14] = [
+const MIGRATIONS: [Migration; 15] = [
     migrate_to_slice4_shape,
     migrate_slice5a_watch_columns,
     migrate_actor_kind,
@@ -102,6 +109,7 @@ const MIGRATIONS: [Migration; 14] = [
     migrate_diagnoses,
     migrate_responsibilities,
     migrate_pairing,
+    migrate_peer_log,
 ];
 
 /// The first schema version that has the hash chain (see [`refuse_laundering`]).
@@ -311,6 +319,33 @@ fn migrate_pairing(c: &Connection) -> Res<()> {
 /// `tests/pairing_schema.rs`).
 const PAIRING_SCHEMA: &str = include_str!("pairing_schema.sql");
 
+/// Version 15: peer log replication (ADR 0159, Slice 8d). One new table, `peer_log_cursors`, and
+/// its six triggers, and nothing else: no table, column, index, trigger or row of steps 1 to 14 is
+/// touched. A cursor holds counters only. SQLite accepts the DDL on a file without the step-14
+/// tables (a `REFERENCES` clause is not checked at `CREATE` time), so this step refuses such a
+/// file first (CF13): step 15 runs only after step 14.
+fn migrate_peer_log(c: &Connection) -> Res<()> {
+    for table in ["pairings", "node_slots", "revoked_peer_keys"] {
+        let n: i64 = c
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+                [table],
+                |r| r.get(0),
+            )
+            .map_err(backend)?;
+        if n == 0 {
+            return Err(backend(format!(
+                "schema step 15 needs the step 14 table `{table}`, which this file lacks: refusing to migrate; nothing was changed"
+            )));
+        }
+    }
+    c.execute_batch(PEER_LOG_SCHEMA).map_err(backend)
+}
+
+/// The step 15 DDL: a byte copy of the certified research artifact (its SHA-256 is pinned by
+/// `tests/peer_log_schema.rs`).
+const PEER_LOG_SCHEMA: &str = include_str!("peer_log_schema.sql");
+
 /// The schema version this build writes.
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
 
@@ -371,7 +406,7 @@ fn refuse_laundering(c: &Connection, found: i64) -> Res<()> {
 }
 
 /// The tables, in the order the canonical dump reads them.
-const DUMPED: [&str; 17] = [
+const DUMPED: [&str; 18] = [
     "goals",
     "goal_scope",
     "routines",
@@ -389,6 +424,7 @@ const DUMPED: [&str; 17] = [
     "pairing_grants",
     "revoked_peer_keys",
     "node_slots",
+    "peer_log_cursors",
 ];
 
 /// One criterion of an item as stored, with how it was met.
@@ -2899,7 +2935,10 @@ impl Store {
     /// Revokes a pinned or active pairing at `ended_ms` (raised to the record's own times, D18)
     /// in ONE immediate transaction: the key goes into `revoked_peer_keys`, the record becomes
     /// `revoked` (the trigger drops its grants and unbinds its slots) and the evidence row built
-    /// from the counts is appended. Nothing is written for a missing, unpinned or ended record.
+    /// from the counts is appended. `make_note` also receives the highest issued grant `seq`, read
+    /// inside the same transaction before the grants are dropped, so a revoke notice signed by the
+    /// callback can never tie a grant committed by another process. Nothing is written for a
+    /// missing, unpinned or ended record.
     ///
     /// # Errors
     /// [`RepositoryError`] (any failure rolls everything back).
@@ -2908,7 +2947,7 @@ impl Store {
         id: i64,
         ended_ms: i64,
         origin: RevokeOrigin,
-        make_note: impl FnOnce(RevokeCounts) -> Evidence,
+        make_note: impl FnOnce(RevokeCounts, i64) -> Evidence,
     ) -> Res<RevokeStoreOutcome> {
         let c = self.db.lock()?;
         c.execute_batch("BEGIN IMMEDIATE").map_err(backend)?;
@@ -2944,13 +2983,14 @@ impl Store {
                 grants_dropped: u32_of(grants),
                 slots_unbound: u32_of(slots),
             };
+            let issued_floor = peer_log::max_issued_in(&c, id)?;
             insert_revoked_key(&c, id, peer, at, origin)?;
             c.execute(
                 "UPDATE pairings SET state = 'revoked', ended_ms = ?1, revoked_ms = ?1, revoke_origin = ?2 WHERE id = ?3 AND state IN ('key_pinned','active')",
                 params![at, origin.as_str(), id],
             )
             .map_err(backend)?;
-            append_in(&c, &make_note(counts))?;
+            append_in(&c, &make_note(counts, issued_floor))?;
             Ok((true, RevokeStoreOutcome::Revoked(counts)))
         })();
         match done {
@@ -3121,54 +3161,6 @@ impl Store {
         let c = self.db.lock()?;
         c.query_row("SELECT COUNT(*) FROM pairings", [], |r| r.get(0))
             .map_err(backend)
-    }
-}
-
-/// Slice 8c (ADR 0159, section 6.3): node-level liveness rows for the pairing loop.
-impl Store {
-    /// Appends a node-level `heartbeat` row for `node` at `at_ms` unless one exists after
-    /// `at_ms - min_gap_ms`, in one `BEGIN IMMEDIATE`. `Ok(true)` when a row was written.
-    ///
-    /// # Errors
-    /// [`RepositoryError::Backend`].
-    pub(crate) fn append_node_heartbeat(
-        &self,
-        node: Node,
-        at_ms: i64,
-        min_gap_ms: i64,
-    ) -> Res<bool> {
-        let c = self.db.lock()?;
-        c.execute_batch("BEGIN IMMEDIATE").map_err(backend)?;
-        let done = (|| -> Res<bool> {
-            let recent: i64 = c
-                .query_row(
-                    "SELECT COUNT(*) FROM responsibility_log WHERE responsibility_id IS NULL AND scheduled_ms IS NULL AND kind = 'heartbeat' AND node = ?1 AND at_ms > ?2",
-                    params![node.name(), at_ms.saturating_sub(min_gap_ms)],
-                    |r| r.get(0),
-                )
-                .map_err(backend)?;
-            if recent > 0 {
-                return Ok(false);
-            }
-            insert_log_row(
-                &c,
-                &NewLogRow {
-                    node,
-                    responsibility: None,
-                    occurrence_id: None,
-                    scheduled_ms: None,
-                    kind: RecordKind::Heartbeat,
-                    state: None,
-                    reason: None,
-                    dedupe_key: None,
-                    fence_token: None,
-                    detail: "{}".to_owned(),
-                    at_ms,
-                },
-            )?;
-            Ok(true)
-        })();
-        commit_or_rollback(&c, done)
     }
 }
 

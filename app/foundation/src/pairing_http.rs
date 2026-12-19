@@ -57,6 +57,7 @@ const PATH_HELLO: &str = "/v1/pairing/hello";
 const PATH_MESSAGE: &str = "/v1/pairing/message";
 const PATH_PIN: &str = "/v1/pairing/pin";
 const PATH_NOTICE: &str = "/v1/pairing/notice";
+const PATH_LOG: &str = "/v1/pairing/log";
 const JSON: &str = "application/json";
 
 const MAX_HEADER_BYTES: usize = 8_192;
@@ -540,6 +541,32 @@ fn read_response(stream: &mut impl Read) -> Result<(u16, Vec<u8>), TransportErro
     Ok((status, rest))
 }
 
+impl HttpPairingClient {
+    /// One `POST` of `body` to `path` on the channel `route` pins.
+    fn post_on(
+        &self,
+        endpoint: &PeerEndpoint,
+        route: &Route,
+        path: &str,
+        body: &[u8],
+    ) -> Result<Reply, TransportError> {
+        if body.len() > MAX_BODY_BYTES {
+            return Err(TransportError::BodyTooLarge);
+        }
+        let (sni, key) = match route {
+            Route::Offer { issuer } => (OFFER_NAME.to_owned(), issuer),
+            Route::Pinned { peer, key } => (pairing_name(peer), key),
+        };
+        let expect = raw_key(key).ok_or(TransportError::PinMismatch)?;
+        let request = request_bytes("POST", path, Some(body));
+        let a = self.exchange(endpoint, &sni, Some(expect), &request)?;
+        Ok(Reply {
+            status: a.status,
+            body: a.body,
+        })
+    }
+}
+
 impl PairingTransport for HttpPairingClient {
     fn hello(&self, endpoint: &PeerEndpoint) -> Result<OfferHello, TransportError> {
         let a = self.exchange(
@@ -569,20 +596,16 @@ impl PairingTransport for HttpPairingClient {
         route: &Route,
         body: &[u8],
     ) -> Result<Reply, TransportError> {
-        if body.len() > MAX_BODY_BYTES {
-            return Err(TransportError::BodyTooLarge);
-        }
-        let (sni, key) = match route {
-            Route::Offer { issuer } => (OFFER_NAME.to_owned(), issuer),
-            Route::Pinned { peer, key } => (pairing_name(peer), key),
-        };
-        let expect = raw_key(key).ok_or(TransportError::PinMismatch)?;
-        let request = request_bytes("POST", PATH_MESSAGE, Some(body));
-        let a = self.exchange(endpoint, &sni, Some(expect), &request)?;
-        Ok(Reply {
-            status: a.status,
-            body: a.body,
-        })
+        self.post_on(endpoint, route, PATH_MESSAGE, body)
+    }
+
+    fn send_log(
+        &self,
+        endpoint: &PeerEndpoint,
+        route: &Route,
+        body: &[u8],
+    ) -> Result<Reply, TransportError> {
+        self.post_on(endpoint, route, PATH_LOG, body)
     }
 
     fn poll_pin(
@@ -774,6 +797,8 @@ pub enum InboundPath {
     Message,
     /// `GET /v1/pairing/notice` on a notice channel.
     Notice,
+    /// `POST /v1/pairing/log` on a pairing channel (Slice 8d).
+    Log,
 }
 
 /// One checked request for the loop thread, and where to put its answer.
@@ -1107,6 +1132,7 @@ fn read_request(stream: &mut ServerStream, shared: &Shared, sni: &str) -> Result
         ("POST", PATH_MESSAGE, Channel::Notice(id)) => {
             (InboundRoute::Notice(id), InboundPath::Message)
         }
+        ("POST", PATH_LOG, Channel::Pairing(id)) => (InboundRoute::Pairing(id), InboundPath::Log),
         _ => return Err(Early(404, "route")),
     };
     if method == "POST" {
@@ -1240,7 +1266,7 @@ fn drain(stream: &mut ServerStream) {
 
 /// The loop thread's half: answers one inbound request with the node's Core and hands the answer
 /// back to the listener. Hello reads the open offer of `ceremony`; message and notice go through
-/// [`Core::pairing_inbound`].
+/// [`Core::pairing_inbound`]; the log route goes through [`Core::peer_log_inbound`].
 pub fn serve_one(
     core: &Core,
     crypto: &dyn PairingCrypto,
@@ -1258,6 +1284,15 @@ pub fn serve_one(
                 &inbound.body
             };
             match core.pairing_inbound(crypto, notices, ceremony, state, inbound.route, body) {
+                Ok(outcome) => Outbound {
+                    status: outcome.status(),
+                    body: outcome.body().to_vec(),
+                },
+                Err(_) => busy(),
+            }
+        }
+        InboundPath::Log => {
+            match core.peer_log_inbound(crypto, state, inbound.route, &inbound.body) {
                 Ok(outcome) => Outbound {
                     status: outcome.status(),
                     body: outcome.body().to_vec(),

@@ -94,8 +94,8 @@ It supersedes two items of "Not built" above: the tick in `run-due` and `serve`,
 - **Anchored clock.** Each responsibility's anchor is its first unsettled slot, so slots missed while the machine was
   down are driven and closed later, never dropped; ranges wider than the compiled limits are stepped in catch-up
   batches apart from the live ones.
-- **Slot-gated.** A machine acts only as the node its slot binding names (`SlotView`); unbound, it does nothing. Until
-  the slot table lands, the binding is the config line `responsibility-node`.
+- **Slot-gated.** A machine acts only as the node its slot binding names (`SlotView`); unbound, it does nothing. The
+  binding is the config line `responsibility-node`, else (Slice 8d) this machine's own `node_slots` binding.
 - **Refused before the step.** A fenced responsibility (`fenced_unsupported`), a window below the tick
   (`window_below_tick`) and a responsibility whose source is not configured (`source_unconfigured`) are skipped with
   their word and write nothing.
@@ -104,3 +104,13 @@ It supersedes two items of "Not built" above: the tick in `run-due` and `serve`,
   resolver, no proxy) and the webhook sink (`HttpDeliverySink`) are owner-reserved under ADR 0152; the sink's one
   dependency line (`ureq = "3.4"` in `app/foundation/Cargo.toml`, one lock edge, no new crate) was owner-approved on
   2026-12-18.
+- **Amended by Slice 8d (ADR 0159, work #299).** (1) Grant filter: a responsibility this machine does not own is acted
+  on only under a live grant of its effect class on an active pairing (issued grants on an issuer pairing, received
+  ones on a joiner pairing); otherwise it is skipped as `ungranted` and writes no row. (2) Anchor floor: a non-owner's
+  anchor starts at the first slot at or after `max(first_epoch, created, grant)` (`anchor_floor`). (3) Catch-up gate:
+  a restarted process with an active pairing whose own last row is at least the heartbeat timeout old skips its step
+  as `catch_up` until one frame is applied or `max(240 s, 3 ticks)` has passed. A stored frame lifts the gate in advance
+  only when it arrived in the takeover window (at or after the own last row plus the timeout) and is itself younger
+  than the timeout, so a normal exchange between two owner ticks never opens it. (4)
+  Order: on the watchdog slot the pairing round runs before the step, on the owner's after it. Peer rows arrive only by
+  replication; the read set is unchanged.

@@ -31,8 +31,9 @@ pub use snapshot_file::write_snapshot_file;
 pub use snapshot_source::{ConfiguredSlot, SOURCE_BODY_CAP, Sha256Versioner, SnapshotFileSource};
 pub(crate) use store::responsibility_params_json;
 pub use store::{
-    AnswerWrite, ApplyDecisionOutcome, GrantDirection, ItemCriterion, LogEntry, NewGrant,
-    NewLogRow, NewPairing, PairingWrite, PinnedPeer, RevokeCounts, RevokeOrigin,
-    RevokeStoreOutcome, SCHEMA_VERSION, SlotBinding, Store, StoredGrant, StoredPairing,
-    StoredResponsibility, TickRows, hex,
+    AnswerWrite, AppliedFrame, ApplyDecisionOutcome, CatchUpMarks, GrantDirection, GrantIssue,
+    IssuedGrant, ItemCriterion, LogEntry, NewGrant, NewLogRow, NewPairing, PairingWrite,
+    PeerLogCursor, PeerLogRow, PinnedPeer, RevokeCounts, RevokeOrigin, RevokeStoreOutcome,
+    SCHEMA_VERSION, SlotBinding, Store, StoredGrant, StoredPairing, StoredResponsibility, TickRows,
+    hex,
 };

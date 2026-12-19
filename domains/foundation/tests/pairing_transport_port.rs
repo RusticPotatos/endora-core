@@ -1,11 +1,12 @@
 //! The pairing transport port and the heartbeat loop (ADR 0159, Slice 8c, sections 2, 4.3 and 6),
 //! between two Cores on two temporary stores over a deterministic in-memory transport (no socket,
-//! no thread): the ceremony of 4.3 over the port, heartbeats both ways with rising counters, the
-//! own-slot liveness row and its 120 s throttle, no row under the peer's slot (8c D13(b) is
-//! withdrawn by #299 and #306 CF1), the issuer and joiner revoke paths, `PinMismatch` then the
-//! notice, an unpinned 410 that carries anything but a `revoke` writes nothing and never stops the
-//! other pairings, the joiner's notice retries and the 7-day rule on `ended_ms`, `pairing_inbound`
-//! for every row of 2.2, the SAS mismatch lifecycle, a restart, and nothing at all with no pairing.
+//! no thread): the ceremony of 4.3 over the port, heartbeats both ways with rising counters, no
+//! liveness row from the pairing tick on either slot (8c D13(a) is subsumed by the runtime's own
+//! heartbeat and D13(b) withdrawn: work #299 section 6, #306 CF1), the issuer and joiner revoke
+//! paths, `PinMismatch` then the notice, an unpinned 410 that carries anything but a `revoke`
+//! writes nothing and never stops the other pairings, the joiner's notice retries and the 7-day
+//! rule on `ended_ms`, `pairing_inbound` for every row of 2.2, the SAS mismatch lifecycle, a
+//! restart, and nothing at all with no pairing.
 
 #![cfg(unix)]
 
@@ -486,7 +487,10 @@ fn the_ceremony_runs_over_the_port_and_heartbeats_flow_both_ways_with_rising_cou
 }
 
 #[test]
-fn the_own_slot_gets_one_liveness_row_per_120_s_and_the_peer_slot_none() {
+fn the_pairing_tick_writes_no_liveness_row_on_either_slot() {
+    // 8c D13(a), the machine's own node-level heartbeat row, is subsumed by the runtime's own
+    // heartbeat (work #299 section 6 and N1); D13(b), a row under the peer's slot, stays
+    // withdrawn (#299 directive, #306 CF1). The pairing tick itself writes no log row.
     let a = Side::new("live-a");
     let b = Side::new("live-b");
     let wire = Wire::new(&a);
@@ -508,44 +512,25 @@ fn the_own_slot_gets_one_liveness_row_per_120_s_and_the_peer_slot_none() {
     b.core
         .bind_node_slot(&b.proof(), Node::Primary, SlotTarget::Peer(a_peer))
         .unwrap();
-    advance(&[&a, &b], 1_000);
-    tick(&b, &wire, &mut lp);
-    assert_eq!(
-        b.heartbeat_rows("node-watchdog"),
-        1,
-        "the joiner's own slot"
-    );
-    // 8c D13(b) is withdrawn (#299 directive, #306 CF1): a verified heartbeat from the peer never
-    // writes a row under the peer's slot, on either side.
-    assert_eq!(b.heartbeat_rows("node-primary"), 0);
-    assert_eq!(a.heartbeat_rows("node-watchdog"), 0);
-    // The issuer's own row comes from its own tick (serve), not from the joiner's heartbeat.
-    assert_eq!(a.heartbeat_rows("node-primary"), 0);
     let wire_b = Wire::new(&b);
     let mut la = PairingLoop::new();
-    assert!(
-        tick(&a, &wire_b, &mut la).is_empty(),
-        "the issuer pushes nothing"
-    );
-    assert_eq!(a.heartbeat_rows("node-primary"), 1);
+    for _ in 0..3 {
+        advance(&[&a, &b], 121_000);
+        tick(&b, &wire, &mut lp);
+        assert!(
+            tick(&a, &wire_b, &mut la).is_empty(),
+            "the issuer pushes nothing"
+        );
+    }
     assert_eq!(wire_b.calls.get(), 0, "an issuer opens no connection");
-    // Throttled: none within 120 s, one after.
-    advance(&[&a, &b], 119_000);
-    tick(&b, &wire, &mut lp);
-    tick(&a, &wire_b, &mut la);
-    assert_eq!(b.heartbeat_rows("node-watchdog"), 1);
-    assert_eq!(a.heartbeat_rows("node-primary"), 1);
-    advance(&[&a, &b], 1_000);
-    tick(&b, &wire, &mut lp);
-    tick(&a, &wire_b, &mut la);
-    assert_eq!(b.heartbeat_rows("node-watchdog"), 2);
-    assert_eq!(a.heartbeat_rows("node-primary"), 2);
-    assert_eq!(b.heartbeat_rows("node-primary"), 0);
-    assert_eq!(a.heartbeat_rows("node-watchdog"), 0);
-    // The rows are node-level heartbeats, the shape #292 reconcile reads.
+    for node in ["node-primary", "node-watchdog"] {
+        assert_eq!(a.heartbeat_rows(node), 0, "issuer {node}");
+        assert_eq!(b.heartbeat_rows(node), 0, "joiner {node}");
+    }
     assert_eq!(
-        b.count("SELECT COUNT(*) FROM responsibility_log WHERE kind = 'heartbeat' AND scheduled_ms IS NULL AND occurrence_id IS NULL AND detail = '{}'"),
-        2
+        a.count("SELECT COUNT(*) FROM responsibility_log")
+            + b.count("SELECT COUNT(*) FROM responsibility_log"),
+        0
     );
 }
 

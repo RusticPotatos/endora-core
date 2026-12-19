@@ -1,4 +1,4 @@
-Status: LEGACY · describes the earlier HQ/node product, not the foundation; its "one crate per bounded context" rule is HQ's, for the foundation see [architecture.md](architecture.md#where-does-my-code-go) · [legacy index](legacy/README.md)
+Status: LEGACY · describes the earlier HQ/node product, not the foundation; its "one crate per bounded context" rule is HQ's, for the foundation see [architecture.md](architecture.md#where-does-my-code-go) (owner grants and peer log replication, ADR 0159 Slice 8d: `domains/foundation/src/application/peer_log.rs`, the frame codec, and `peer_log_sync.rs`, the exchange) · [legacy index](legacy/README.md)
 
 # Where things go
 
