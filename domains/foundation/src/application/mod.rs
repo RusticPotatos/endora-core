@@ -4,8 +4,9 @@ pub mod core;
 pub mod owner;
 mod pairing;
 mod pairing_transport;
-mod ports;
+pub mod ports;
 mod responsibility;
+mod responsibility_runtime;
 mod snapshot;
 
 pub use core::{
@@ -29,5 +30,10 @@ pub use responsibility::{
     OWNER_HEARTBEAT_TIMEOUT_MS, OccurrenceEvent, OccurrenceStatus, RECONCILE_BATCH,
     REPORT_MAX_OCCURRENCES, RESPONSIBILITY_EXISTS, RESPONSIBILITY_REVOKED, ReconcileSummary,
     ResponsibilityReport,
+};
+pub use responsibility_runtime::{
+    MAX_DELIVERIES_PER_TICK, MAX_EVERY_S, MAX_RESPONSIBILITIES_PER_TICK,
+    MAX_SOURCE_FETCHES_PER_TICK, ResponsibilityAudit, SourceConfig, TickCaps, TickParams,
+    TickReport, TickRun, TickState, retry_horizon_s,
 };
 pub use snapshot::{SNAPSHOT_SCHEMA, SnapshotLimits, snapshot_json};

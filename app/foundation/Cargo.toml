@@ -29,6 +29,10 @@ sha2 = "0.10"
 # endora-foundation-observe's ureq: an edge, not a new crate. The ring provider is passed
 # explicitly (`builder_with_provider`); TLS 1.3 only is enforced in code.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+# The owner-reserved webhook sink of the responsibility runtime (`delivery_http.rs`, ADR 0152;
+# Slice 7b.3). Already in the lock file at 3.4.2 through endora-foundation-observe: one new lock
+# edge, no new crate. Owner-approved 2026-12-18.
+ureq = "3.4"
 
 [dev-dependencies]
 # The scratch end-to-end test (work #233) serves the real Core binary's snapshot through the Desk.

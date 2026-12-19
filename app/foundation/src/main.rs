@@ -8,6 +8,9 @@
 
 mod actions;
 mod adapters;
+// Owner-reserved (ADR 0152): compiled in, wired by no command until the owner authorises a host.
+#[allow(dead_code)]
+mod delivery_http;
 mod diagnosis;
 mod pairing_http;
 mod probes;
@@ -44,6 +47,8 @@ macro_rules! eprintln {
 
 mod pairing_commands;
 
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::exit;
 use std::sync::Arc;
@@ -53,19 +58,22 @@ use std::time::{Duration, Instant};
 use signal_hook::consts::{SIGINT, SIGTERM};
 
 use endora_foundation::application::core::ITEM_TAKEN;
+use endora_foundation::application::ports::DeliveryOutcome;
 use endora_foundation::application::{
-    Acceptance, Core, ItemListing, NewGoal, NewItem, Outcome, OwnerProof, PAIRING_NOT_LIVE,
-    WatchEnd,
+    Acceptance, Core, ItemListing, MAX_EVERY_S, NewGoal, NewItem, Outcome, OwnerProof,
+    PAIRING_NOT_LIVE, ResponsibilityAudit, SourceConfig, TickCaps, TickParams, TickReport, TickRun,
+    TickState, WatchEnd,
 };
 use endora_foundation::domain::pairing::endpoint::{self, TlsRequirement};
 use endora_foundation::domain::pairing::{Label, PairingRules, PeerId};
-use endora_foundation::domain::responsibility::ResponsibilityId;
+use endora_foundation::domain::responsibility::{NodeId, ResponsibilityId};
 use endora_foundation::domain::{
     AcceptancePolicy, Actor, Check, Criterion, DEFAULT_MAX_FAILURES, GoalId, ItemId, ItemState,
     PolicyRow, RoutineId,
 };
 use endora_foundation::infrastructure::{
-    FileSink, RingPairingCrypto, SystemClock, write_snapshot_file,
+    ConfiguredSlot, FileSink, OutboxSink, RingPairingCrypto, SnapshotFileSource, SystemClock,
+    write_snapshot_file,
 };
 use endora_foundation_git::{
     AgentExecutor, ClaudeCode, ClaudeLimits, Config as GitConfig, Confinement, GitChange, Options,
@@ -145,14 +153,33 @@ struct Settings {
     /// failed watches (ADR 0153). Absent by default, and then nothing is ever asked; the host must
     /// be a loopback address. Not a capability: its reply is checked and kept as advice only.
     diagnosis_model: Option<diagnosis::Ollama>,
-    /// `responsibilities on`: enables the two read-only responsibility commands (ADR 0158). Absent: off.
+    /// `responsibilities on`: enables the responsibility commands and the runtime tick of `run-due`
+    /// and `serve` (ADR 0158). Absent: off, and nothing responsibility-related is read or run.
     responsibilities: bool,
     /// `pairing on`: enables `pair start` and `join` (ADR 0159). Absent: off.
     pairing: bool,
     /// `pairing-listen ADDR`: with `pairing on`, `serve` listens there for paired machines (an
     /// in-scope IP literal, optional `:PORT`, default 8443; ADR 0159 Slice 8c). Absent: no listener.
     pairing_listen: Option<std::net::SocketAddr>,
+    /// `responsibility-node node-primary|node-watchdog`: the slot this machine acts as. Absent:
+    /// unbound, and the runtime fetches, writes and sends nothing.
+    responsibility_node: Option<NodeId>,
+    /// `responsibility-source NAME SCHEMA MAX_AGE_SECONDS` (repeatable, at most 8): a source the
+    /// runtime may read, from the local file `DB.sources/NAME.json` (never the network).
+    responsibility_sources: BTreeMap<String, SourceConfig>,
+    /// The database path (set after the config is read): the runtime's spool and sources sit
+    /// beside it.
+    db_path: String,
+    /// The runtime state a `serve` loop keeps between ticks (`None`: a fresh process).
+    tick_state: RefCell<Option<TickState>>,
+    /// The tick period: `serve --every`, or 60 s for a one-shot `run-due`.
+    tick_every: Cell<i64>,
 }
+
+/// The most `responsibility-source` lines (the per-tick fetch cap).
+const MOST_SOURCES: usize = 8;
+/// The tick period of a one-shot `run-due` or `responsibility tick --once`.
+const ONE_SHOT_EVERY_S: i64 = 60;
 
 /// Reads the line-based config: `probe <name> <tcp|http|command> <target...> <interval-seconds>`
 /// `probe-env <NAME>...` (variables a command probe may inherit),
@@ -352,6 +379,47 @@ fn read_config(path: &Path) -> Result<Settings, String> {
                         pairing_commands::LISTEN_WORDS
                     ))
                 })?);
+            }
+            Some("responsibility-node") if t.len() == 2 => {
+                if s.responsibility_node.is_some() {
+                    return Err(at("responsibility-node is given twice"));
+                }
+                s.responsibility_node = Some(NodeId::from_name(t[1]).ok_or_else(|| {
+                    at("responsibility-node takes node-primary or node-watchdog")
+                })?);
+            }
+            Some("responsibility-source") if t.len() == 4 => {
+                let name_ok = t[1].len() <= 40
+                    && t[1].bytes().next().is_some_and(|b| b.is_ascii_lowercase())
+                    && t[1]
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+                if !name_ok {
+                    return Err(at(
+                        "a source name is a lowercase letter, then lowercase letters, digits or -, at most 40",
+                    ));
+                }
+                if t[2].len() > 64 || !t[2].bytes().all(|b| b.is_ascii_graphic()) {
+                    return Err(at("a source schema is 1 to 64 printable characters"));
+                }
+                let max_age_s = t[3]
+                    .parse::<i64>()
+                    .ok()
+                    .filter(|n| (1..=MOST_SECONDS).contains(n))
+                    .ok_or_else(|| at("a source's max age is 1 to 31622400 seconds"))?;
+                if s.responsibility_sources.contains_key(t[1]) {
+                    return Err(at("this responsibility-source is given twice"));
+                }
+                if s.responsibility_sources.len() >= MOST_SOURCES {
+                    return Err(at("at most 8 responsibility-source lines"));
+                }
+                s.responsibility_sources.insert(
+                    t[1].to_owned(),
+                    SourceConfig {
+                        schema: t[2].to_owned(),
+                        max_age_s,
+                    },
+                );
             }
             Some(other) => return Err(at(&format!("cannot read `{other}`"))),
         }
@@ -582,6 +650,13 @@ const SPECS: &[Spec] = &[
     spec("capabilities", &[], &[], &[]),
     spec("responsibilities", &[], &[], &[]),
     spec("responsibility show", &[], &[], &["ID"]),
+    spec("responsibility tick", &[("--once", 0)], &["--once"], &[]),
+    spec(
+        "responsibility audit",
+        &[("--reconcile-plan", 0)],
+        &[],
+        &["ID"],
+    ),
     spec(
         "pair start",
         &[("--role", 1), ("--ttl", 1), ("--label", 1), ("--bind", 1)],
@@ -595,7 +670,7 @@ const SPECS: &[Spec] = &[
 ];
 
 /// The one-line usage an unknown command is answered with.
-const USAGE_LINE: &str = "usage: endora-foundation [--db F] [--config F] [--token-file F] goal add|routine add|routine pause|routine resume|routine retire|repair add|notices|notices ack|git-task|publish|run-due|serve|status|init|accept|decline|confirm-criterion|stop|resume|resume-goal|overall-cap|evidence|verify-evidence|backup|capabilities|responsibilities|responsibility show|pair start|pair list|pair revoke|pair bind-slot|join (amounts are micro-USD: 1 USD = 1,000,000; --cap and overall-cap take them; see --help)";
+const USAGE_LINE: &str = "usage: endora-foundation [--db F] [--config F] [--token-file F] goal add|routine add|routine pause|routine resume|routine retire|repair add|notices|notices ack|git-task|publish|run-due|serve|status|init|accept|decline|confirm-criterion|stop|resume|resume-goal|overall-cap|evidence|verify-evidence|backup|capabilities|responsibilities|responsibility show|responsibility tick|responsibility audit|pair start|pair list|pair revoke|pair bind-slot|join (amounts are micro-USD: 1 USD = 1,000,000; --cap and overall-cap take them; see --help)";
 
 /// What `--help`, `-h` and `help` print (to stdout, exit 0, no database opened).
 const HELP: &str = "endora-foundation: the foundation's command line (plain text over one SQLite file)
@@ -652,6 +727,10 @@ commands (OWNER = needs the owner token file; without it, or with a wrong one: e
                       `responsibilities on`; without it: exit 2 and nothing is opened)
   responsibility show ID   one responsibility: its record, SLO report and newest occurrences
                       (same config line)
+  responsibility tick --once   one runtime tick, and what it did (same config line)
+  responsibility audit ID [--reconcile-plan]   persisted evidence of one responsibility
+                      (counts by kind and closure state; what no store can know is named
+                      not_observable); --reconcile-plan prints the watchdog's plan, writing nothing
   pair start --role watch [--ttl SECONDS] [--label NAME]   OWNER: open a pairing offer (needs the
                       config line `pairing on`; without it: exit 2 and nothing is opened)
   join ENDPOINT [--label NAME]   OWNER: answer an offer from another machine (same config line)
@@ -685,9 +764,14 @@ snapshot: a config line `snapshot-file PATH` makes run-due and serve replace PAT
 holds the owner token or a secret. Without the line nothing is written. A file that cannot be written is
 said and retried next run; it never fails the run.
 
-responsibilities: a config line `responsibilities on` enables the two read-only commands above (ADR 0158,
-EXPERIMENTAL). Any other value refuses the config before the database opens. Nothing here runs a
-responsibility: no command adds, revokes or reconciles one yet, and run-due and serve do not look at them.
+responsibilities: a config line `responsibilities on` enables the responsibility commands above (ADR 0158,
+EXPERIMENTAL). Any other value refuses the config before the database opens. With it, run-due and serve
+also tick the runtime, but only for the slot a `responsibility-node node-primary|node-watchdog` line
+binds (without it the machine is unbound and nothing is fetched, written or sent), and serve takes an
+--every of at most 80. A `responsibility-source NAME SCHEMA MAX_AGE_SECONDS` line names a source read
+from the local file DB.sources/NAME.json; effects go to the local spool DB.outbox/ (one 0600 file per
+effect key). Nothing is sent over a network: network sources and sinks are the owner's to authorise.
+No command adds or revokes a responsibility yet.
 
 pairing: a config line `pairing on` enables `pair start` and `join` (ADR 0159, EXPERIMENTAL). Any
 other value refuses the config before the database opens. The two machines talk over TLS 1.3 with
@@ -1420,9 +1504,159 @@ fn run_due(core: &Core, s: &Settings) -> Result<bool, Fail> {
             }
         }
     }
+    if s.responsibilities {
+        acted |= responsibility_runtime_tick(core, s, false)?;
+    }
     acted |= tell_owner(core, s)?;
     acted |= diagnose_tick(core, s)?;
     Ok(acted)
+}
+
+/// One runtime tick with the default, local adapters: the snapshot files under `DB.sources/`,
+/// the spool `DB.outbox/` and the slot the config line names. `Ok(true)` when it stepped or
+/// delivered anything. `verbose` prints the report even when nothing happened.
+fn responsibility_runtime_tick(core: &Core, s: &Settings, verbose: bool) -> Result<bool, Fail> {
+    let params = TickParams {
+        every_s: s.tick_every.get().max(1),
+        sources: s.responsibility_sources.clone(),
+        caps: TickCaps::default(),
+    };
+    // An unbound machine does nothing, not even make the spool directory (R314 B3).
+    if s.responsibility_node.is_none() {
+        if verbose {
+            println!(
+                "responsibility tick: unbound (no `responsibility-node` line): nothing fetched, written or sent"
+            );
+        }
+        return Ok(false);
+    }
+    let sink = OutboxSink::beside(&s.db_path)
+        .map_err(|e| Fail::Error(format!("the outbox spool cannot be made: {}", e.kind())))?;
+    let fetcher = SnapshotFileSource::beside(&s.db_path);
+    let mut state = s
+        .tick_state
+        .borrow_mut()
+        .take()
+        .unwrap_or_else(TickState::fresh);
+    let report = core
+        .tick_responsibilities(
+            &params,
+            &mut state,
+            &fetcher,
+            &sink,
+            &ConfiguredSlot(s.responsibility_node),
+        )
+        .map_err(err)?;
+    *s.tick_state.borrow_mut() = Some(state);
+    let run = match report {
+        TickReport::Unbound => {
+            if verbose {
+                println!(
+                    "responsibility tick: unbound (no `responsibility-node` line): nothing fetched, written or sent"
+                );
+            }
+            return Ok(false);
+        }
+        TickReport::Ran(run) => run,
+    };
+    let acted = run.rows > 0 || !run.deliveries.is_empty();
+    if verbose || acted {
+        print_tick(&run);
+    }
+    Ok(acted)
+}
+
+/// The report of one tick: ids, words and counts only (no URL, token or receiver text).
+fn print_tick(run: &TickRun) {
+    println!("responsibility tick: slot {}", run.node.name());
+    if !run.stepped.is_empty() {
+        println!("  stepped {}", run.stepped.join(", "));
+    }
+    for (id, word) in &run.skipped {
+        println!("  skipped {id} ({word})");
+    }
+    for (id, code) in &run.refused {
+        println!("  refused {id} ({code})");
+    }
+    for (name, fault) in &run.fetches {
+        println!("  fetched {name}: {}", fault.map_or("ok", |f| f.code()));
+    }
+    let count = |w: &str| run.deliveries.iter().filter(|(_, o)| o.word() == w).count();
+    println!(
+        "  delivered {}, duplicate {}, refused {}, uncertain {}, deferred {}, kind unknown {}",
+        count(DeliveryOutcome::Delivered.word()),
+        count(DeliveryOutcome::Duplicate.word()),
+        count("refused"),
+        count("uncertain"),
+        run.deferred,
+        run.kind_unknown
+    );
+    println!(
+        "  rows {}; written back: confirmed {}, failed {}, refused {}{}",
+        run.rows,
+        run.confirmed_rows,
+        run.failed_rows,
+        run.writeback_refused,
+        if run.writeback_failed {
+            " (WRITEBACK_FAILED: the domain retries under the same key)"
+        } else {
+            ""
+        }
+    );
+    if run.catch_up {
+        println!("  catch-up batch: the next ticks finish the range");
+    }
+}
+
+/// `responsibility tick --once`: one runtime tick, printed.
+fn responsibility_tick(core: &Core, s: &Settings) -> Out {
+    responsibility_runtime_tick(core, s, true).map(|_| ())
+}
+
+/// `responsibility audit ID [--reconcile-plan]`: persisted evidence only.
+fn responsibility_audit(core: &Core, w: &[String]) -> Out {
+    let id = ResponsibilityId::from_text(w.get(2).map_or("", String::as_str)).map_err(|_| {
+        Fail::Error(
+            "not a responsibility id (a lowercase letter, then lowercase letters, digits or -, at most 40)"
+                .into(),
+        )
+    })?;
+    let missing = |e: AppError| match e {
+        AppError::NotFound { .. } => Fail::Error(format!("no responsibility {}", id.as_str())),
+        other => err(other),
+    };
+    let audit = core.responsibility_audit(id.as_str()).map_err(missing)?;
+    println!(
+        "responsibility {} audit (persisted evidence only)",
+        id.as_str()
+    );
+    for (kind, n) in &audit.kinds {
+        println!("  {kind} {n}");
+    }
+    for (state, n) in &audit.closures {
+        println!("  closed {state} {n}");
+    }
+    println!("  downtime_gap {}", audit.downtime_gaps);
+    println!("oracle_only:");
+    for name in ResponsibilityAudit::ORACLE_ONLY {
+        println!("  {name} not_observable");
+    }
+    if w.iter().any(|x| x == "--reconcile-plan") {
+        let plan = core
+            .responsibility_reconcile_plan(id.as_str())
+            .map_err(missing)?;
+        println!("reconcile plan ({} records, none written):", plan.len());
+        for row in plan {
+            println!(
+                "  {} {} {} {}",
+                row.kind.name(),
+                row.occurrence_id.as_deref().unwrap_or("-"),
+                row.state.map_or("-", |x| x.name()),
+                row.reason.map_or("-", |x| x.name())
+            );
+        }
+    }
+    Ok(())
 }
 
 /// The most failed watches diagnosed in one tick: a model call is slow, and advice can wait.
@@ -1593,6 +1827,12 @@ fn run_due_command(core: &Core, s: &Settings, db: &Path) -> Out {
 /// cleanly between two runs (exit 0). A failed run is reported and the loop goes on.
 fn serve(core: &Core, s: &Settings, db: &Path, w: &[String]) -> Out {
     let every = seconds(need(w, "--every")?, "--every")?;
+    if s.responsibilities && every > MAX_EVERY_S {
+        return Err(Fail::Refused(format!(
+            "refused: serve --every is at most {MAX_EVERY_S} seconds while responsibilities are on (three missed ticks stay under the 240 s heartbeat timeout)"
+        )));
+    }
+    s.tick_every.set(every);
     let stop = Arc::new(AtomicBool::new(false));
     for sig in [SIGTERM, SIGINT] {
         signal_hook::flag::register(sig, Arc::clone(&stop)).map_err(err)?;
@@ -2099,6 +2339,8 @@ fn dispatch(core: &Core, auth: &Auth, s: &Settings, db: &Path, w: &[String]) -> 
         }
         (Some("responsibilities"), _) => responsibilities_list(core),
         (Some("responsibility"), Some("show")) => responsibility_show(core, w),
+        (Some("responsibility"), Some("tick")) => responsibility_tick(core, s),
+        (Some("responsibility"), Some("audit")) => responsibility_audit(core, w),
         (Some("pair"), Some("start")) => pairing_commands::pair_start(core, auth, s, db, w),
         (Some("join"), _) => pairing_commands::join(core, auth, db, w),
         (Some("pair"), Some("bind-slot")) => pairing_commands::bind_slot(core, auth, w),
@@ -2421,13 +2663,15 @@ fn run() -> Out {
             .ok_or_else(|| {
                 Fail::Error("no database: pass --db <path> or set ENDORA_FOUNDATION_DB".into())
             })?;
-    let settings = match a
+    let mut settings = match a
         .config
         .or_else(|| std::env::var_os("ENDORA_FOUNDATION_CONFIG").map(PathBuf::from))
     {
         Some(p) => read_config(&p).map_err(Fail::Error)?,
         None => Settings::default(),
     };
+    settings.db_path = db.to_string_lossy().into_owned();
+    settings.tick_every.set(ONE_SHOT_EVERY_S);
     if matches!(
         a.words.first().map(String::as_str),
         Some("responsibilities" | "responsibility")

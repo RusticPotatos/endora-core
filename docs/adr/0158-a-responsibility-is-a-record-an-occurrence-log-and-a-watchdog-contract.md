@@ -76,3 +76,31 @@ API and read-only views; 7c, after the owner decides a live use, adds owner writ
 Owner write commands (add, revoke), the reconcile tick in `run-due` and `serve`, any effect execution or notification
 delivery, a fence-token issuer, heartbeats from a real node, node pairing and replication between machines, a hash
 chain over the log, and a Home chip on the Desk. These wait for 7c and an owner decision about a live use.
+
+## Runtime (Slice 7b.3)
+
+Work #314 builds the runtime certified by #298 (rev 3) on schema 13, with no new table, trigger or migration.
+It supersedes two items of "Not built" above: the tick in `run-due` and `serve`, and notification delivery.
+
+- **Probe, then one transaction per tick.** `Core::tick_responsibilities` first runs the pure `node_step` once with
+  every source unanswered to learn which sources are due, fetches each due source once with no lock held, then runs the
+  one authoritative `node_step` inside `BEGIN IMMEDIATE` over freshly read rows (every row of the batch's
+  responsibilities plus every node-level row, never truncated) and inserts what it appended in that transaction. A
+  revoke made during the fetch is therefore seen. One step writes one heartbeat.
+- **Write before send, idempotent keys.** Sends are delivered only after the commit, through the `DeliverySink` port,
+  under the domain's effect key, and the answers are written back (`effect_confirmed` for delivered or duplicate,
+  `effect_failed` for refused, nothing for uncertain) in one more transaction. A crash before or after the delivery
+  leaves an attempt with no answer; the domain retries it under the same key and the receiver answers duplicate.
+- **Anchored clock.** Each responsibility's anchor is its first unsettled slot, so slots missed while the machine was
+  down are driven and closed later, never dropped; ranges wider than the compiled limits are stepped in catch-up
+  batches apart from the live ones.
+- **Slot-gated.** A machine acts only as the node its slot binding names (`SlotView`); unbound, it does nothing. Until
+  the slot table lands, the binding is the config line `responsibility-node`.
+- **Refused before the step.** A fenced responsibility (`fenced_unsupported`), a window below the tick
+  (`window_below_tick`) and a responsibility whose source is not configured (`source_unconfigured`) are skipped with
+  their word and write nothing.
+- **Local by default.** The default adapters are `SnapshotFileSource` (`DB.sources/NAME.json`, strict decoder) and
+  `OutboxSink` (`DB.outbox/`, hard-link spool). The HTTP source (`HttpJsonSource`, no redirect, body cap, public-scope
+  resolver, no proxy) and the webhook sink (`HttpDeliverySink`) are owner-reserved under ADR 0152; the sink's one
+  dependency line (`ureq = "3.4"` in `app/foundation/Cargo.toml`, one lock edge, no new crate) was owner-approved on
+  2026-12-18.

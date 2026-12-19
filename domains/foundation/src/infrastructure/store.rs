@@ -20,6 +20,10 @@ use crate::domain::{
     RoutineId, WorkItem, hold::may_move, notice_key,
 };
 
+// The responsibility runtime's tick transaction and answer write-back (Slice 7b.3): no table.
+mod responsibility_tick;
+pub use responsibility_tick::{AnswerWrite, TickRows};
+
 type Res<T> = Result<T, RepositoryError>;
 
 const SCHEMA: &str = "

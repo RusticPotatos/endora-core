@@ -103,6 +103,9 @@ capabilities                every registered call with its band, tier and maximu
                             capitalised, `tier=Internal`; the `--tier` flag takes lower case, `internal`)
 responsibilities            the recorded responsibilities, one line each; responsibility show ID: one in
                             full (both read-only; need the config line `responsibilities on`, else exit 2)
+responsibility tick --once  one runtime tick and what it did (slot, stepped, skipped, fetches, deliveries)
+responsibility audit ID     persisted evidence of one responsibility; `oracle_only` names what no store
+                            can know (`not_observable`); --reconcile-plan prints the plan, writing nothing
 pair start --role watch [--ttl SECONDS] [--label NAME]
                             OWNER: open a pairing offer (needs the config line `pairing on`; without
                             it: exit 2 and nothing is opened)
@@ -116,6 +119,13 @@ join ENDPOINT [--label NAME]   reads the code from the keyboard or stdin, never 
 pair bind-slot SLOT this-machine|PEER_ID   OWNER: say which machine is node-primary or
                             node-watchdog (needs the line `pairing on`; works offline)
 ```
+
+With `responsibilities on`, `run-due` and `serve` also tick the responsibility runtime (Slice 7b.3), but only
+for the slot a `responsibility-node node-primary|node-watchdog` line binds (without it: unbound, nothing is
+fetched, written or sent), and `serve` refuses an `--every` above 80. `responsibility-source NAME SCHEMA
+MAX_AGE_SECONDS` names a source read from the local file `DB.sources/NAME.json`; effects go to the local
+spool `DB.outbox/` (mode 0700, one 0600 file per effect key, a repeat key is a duplicate). Network stays off
+by default: the HTTP source and the webhook sink are compiled in but owner-reserved (ADR 0152).
 
 `endora-foundation --help` (or `-h`, or `help`; also `<command> --help`) prints this command block, the
 environment variables and the exit codes to stdout, and `endora-foundation --version` prints
