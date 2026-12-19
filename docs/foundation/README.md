@@ -113,6 +113,11 @@ join ENDPOINT [--label NAME]
                             OWNER: answer an offer from another machine (same config line)
 pair list                   every pairing, its state, peer, slot and grants (read-only; never needs the line)
 pair revoke PEER_ID         OWNER: end a pairing now, offline, on this machine (never needs the line)
+pair grant PEER_ID RESPONSIBILITY_ID CLASS... --until UTC
+                            OWNER: let the paired machine act on a responsibility in these effect
+                            classes (read_only, idempotent_informational) until UTC
+                            (YYYY-MM-DDTHH:MM:SSZ); durable, offered by `serve` (never needs the line;
+                            replication needs `pairing on` and a bound slot)
 pair start ... [--bind ADDR]   listen on ADDR (an IP on this network, optional :PORT; default:
                             the pairing-listen line, else loopback port 8443) for the pairing window
 join ENDPOINT [--label NAME]   reads the code from the keyboard or stdin, never from the command line

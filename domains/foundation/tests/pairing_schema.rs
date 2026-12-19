@@ -4,8 +4,8 @@
 //! here); it adds exactly four tables, three indexes and 25 triggers; it is safe to run again on
 //! a populated file; a failing step 14 rolls the whole upgrade back to 13.
 //!
-//! This file holds the ONE literal pin of the schema version (work #306, simplification S6):
-//! every other test compares with `SCHEMA_VERSION`, so the next step bumps one line here.
+//! The ONE literal pin of the schema version (work #306, simplification S6) moved to
+//! `tests/peer_log_schema.rs` with step 15 (work #299): this file compares with `SCHEMA_VERSION`.
 
 mod pairing_support;
 
@@ -82,12 +82,6 @@ fn schema_13_file(dir: &Path) -> PathBuf {
 }
 
 #[test]
-fn the_schema_version_is_fourteen() {
-    // The one literal pin (S6).
-    assert_eq!(SCHEMA_VERSION, 14);
-}
-
-#[test]
 fn the_step_14_ddl_is_the_certified_artifact_byte_for_byte() {
     assert_eq!(
         format!("sha256:{}", sha256_hex(STEP14.as_bytes())),
@@ -151,10 +145,13 @@ fn a_schema_13_file_gains_the_four_tables_empty_and_keeps_its_state() {
             "# pairing_grants",
             "# revoked_peer_keys",
             "# node_slots",
+            "# peer_log_cursors",
         ],
-        "17 tables in DUMPED order"
+        "18 tables in DUMPED order (step 15 adds the last)"
     );
-    assert!(dump.ends_with("# pairings\n# pairing_grants\n# revoked_peer_keys\n# node_slots\n"));
+    assert!(dump.ends_with(
+        "# pairings\n# pairing_grants\n# revoked_peer_keys\n# node_slots\n# peer_log_cursors\n"
+    ));
     drop(core);
 
     let c = Connection::open(&p).unwrap();

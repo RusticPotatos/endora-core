@@ -18,16 +18,17 @@ use super::core::{Core, inputs_hash};
 use super::owner::OwnerProof;
 use crate::domain::pairing::endpoint::PeerEndpoint;
 use crate::domain::pairing::{
-    Accepted, Decision, EffectClass, EpochSeconds, Label, LocalEvent, MAX_COUNTER, Mac, Message,
-    NodeSnapshot, Nonce, OfferId, OfferView, PairingRules, PairingState, PeerId, PeerNotice,
-    ProofFacts, ProofVerdict, PublicKey, Refusal, RevokeReason, Role, SigVerdict, Signature,
-    apply_local, decide, parse,
+    Accepted, Decision, EffectClass, EpochSeconds, GrantEvent, Label, LocalEvent, MAX_COUNTER, Mac,
+    Message, NodeSnapshot, Nonce, OfferId, OfferView, PairingRules, PairingState, PeerId,
+    PeerNotice, ProofFacts, ProofVerdict, PublicKey, Refusal, RevokeReason, Role, SigVerdict,
+    Signature, apply_local, apply_local_grant, decide, parse,
 };
 use crate::domain::responsibility::Node;
 use crate::domain::{Actor, Evidence, Kind};
 use crate::infrastructure::{
-    ApplyDecisionOutcome, GrantDirection, NewGrant, NewPairing, PairingWrite, PinnedPeer,
-    RevokeOrigin, RevokeStoreOutcome, SlotBinding, StoredPairing, pairing_wire,
+    ApplyDecisionOutcome, GrantDirection, GrantIssue, NewGrant, NewPairing, PairingWrite,
+    PinnedPeer, RevokeOrigin, RevokeStoreOutcome, SlotBinding, StoredPairing, pairing_wire,
+    sha256_hex,
 };
 
 type Res<T> = Result<T, AppError>;
@@ -383,6 +384,20 @@ pub struct Revoked {
     pub notice: Option<Vec<u8>>,
 }
 
+/// What `pair grant` issued (Slice 8d): the grant's id, its `seq`, its owner proof reference
+/// (lowercase hex) and the signed notice bytes the issuer will offer the joiner.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GrantReceipt {
+    /// The grant's id.
+    pub grant_id: String,
+    /// Its sequence number.
+    pub seq: i64,
+    /// The digest of the notice without `sig` and `owner_proof_ref`, lowercase hex.
+    pub owner_proof_ref: String,
+    /// The canonical signed `grant_notice`.
+    pub notice: Vec<u8>,
+}
+
 /// Where a node slot is bound.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SlotTarget {
@@ -440,12 +455,12 @@ pub(super) fn not_found() -> AppError {
     AppError::NotFound { entity: "pairing" }
 }
 
-fn peer_actor() -> Res<Actor> {
+pub(super) fn peer_actor() -> Res<Actor> {
     Actor::capability(PEER_ACTOR).map_err(|_| corrupt("the pairing peer actor"))
 }
 
 /// The evidence row of one pairing decision, written in the store transaction of its change.
-fn note(call: &str, actor: &Actor, output: String, now: i64) -> Evidence {
+pub(super) fn note(call: &str, actor: &Actor, output: String, now: i64) -> Evidence {
     Evidence {
         id: 0,
         item: None,
@@ -518,17 +533,40 @@ fn with_sig(message: Message, sig: Signature) -> Message {
             status,
             sig,
         },
+        Message::GrantNotice {
+            grant_id,
+            node_id,
+            responsibility_id,
+            effect_classes,
+            not_after,
+            seq,
+            owner_proof_ref,
+            ..
+        } => Message::GrantNotice {
+            grant_id,
+            node_id,
+            responsibility_id,
+            effect_classes,
+            not_after,
+            seq,
+            owner_proof_ref,
+            sig,
+        },
         other => other,
     }
 }
 
 /// The signed `revoke` of a live pinned pairing, made while its own key exists (`None` once the
-/// key is gone). `seq` is the time in seconds, within the wire range.
+/// key is gone). `seq` is `max(now_ms, issued_floor + 1)` within the wire range (Slice 8d, B4):
+/// grants and the revoke share the joiner's one `last_seq` floor, so the revoke of a fresh
+/// process, or of a clock that stepped back, never falls below an issued grant. The caller
+/// reads `issued_floor` (the highest issued `seq`) before the revoke drops the grant rows.
 pub(super) fn live_notice(
     crypto: &dyn PairingCrypto,
     stored: &StoredPairing,
     peer: PeerId,
     now_ms: i64,
+    issued_floor: i64,
 ) -> Option<Vec<u8>> {
     if !crypto.has_key(&stored.own_id) {
         return None;
@@ -537,7 +575,9 @@ pub(super) fn live_notice(
         node_id: peer,
         revoked_by: stored.own_id,
         reason: RevokeReason::OwnerRevoked,
-        seq: now_ms.div_euclid(1000).clamp(1, MAX_COUNTER),
+        seq: now_ms
+            .max(issued_floor.saturating_add(1))
+            .clamp(1, MAX_COUNTER),
         sig: placeholder_sig().ok()?,
     };
     sign_message(crypto, &stored.own_id, unsigned).ok()
@@ -1291,6 +1331,134 @@ impl Core {
         Ok((decision, stored))
     }
 
+    /// The owner's `pair grant` (Slice 8d, section 3): one grant for one responsibility to the
+    /// peer this node pinned as issuer, in ONE store transaction that re-reads the pairing. The
+    /// rule (LG1 to LG7) decides on the stored record; then `seq = max(now_ms, MAX(issued seq) +
+    /// 1)`, a fresh grant id, the signed canonical notice (its `owner_proof_ref` the SHA-256 of
+    /// the notice without `sig` and `owner_proof_ref`), one `issued` row per class in
+    /// [`EffectClass::ALL`] order and the evidence row `core.pair_grant`. It never sends: the
+    /// issuer's loop offers the notice head of line.
+    ///
+    /// ```compile_fail
+    /// // An actor of any kind is not an OwnerProof: this does not compile.
+    /// use endora_foundation::{application::{Core, PairingCrypto}, domain::{Actor, pairing::{GrantEvent, PeerId}}};
+    /// fn spoof(core: &Core, crypto: &dyn PairingCrypto, e: GrantEvent) {
+    ///     let me = Actor::capability("agent").unwrap();
+    ///     let _ = core.pair_grant(&me, crypto, PeerId([0; 16]), e);
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    /// `BadRequest` `pairing refused: CODE` for a refusal of the rule; `Conflict`
+    /// `PAIRING_GRANT_UNKNOWN_RESPONSIBILITY` for a responsibility not held or revoked;
+    /// `NotFound` for an unknown peer; a crypto or store failure. Every one writes nothing.
+    pub fn pair_grant(
+        &self,
+        proof: &OwnerProof,
+        crypto: &dyn PairingCrypto,
+        peer: PeerId,
+        grant: GrantEvent,
+    ) -> Res<GrantReceipt> {
+        self.sweep_pairings(Some(crypto))?;
+        let (now, now_s) = self.pairing_now();
+        let actor = proof.actor();
+        let event = GrantEvent {
+            owner_proof: true,
+            ..grant
+        };
+        let outcome = self
+            .store()
+            .issue_grant(&peer, |stored, revoked, max_seq| {
+                let node = snapshot(stored, revoked, &BTreeSet::new(), &Half::None);
+                let decision = apply_local_grant(&node, &event, now_s, &PairingRules::V1);
+                match decision.outcome {
+                    Ok(Accepted::GrantIssued) => {}
+                    Err(r) => return Err(refused(r)),
+                    Ok(_) => return Err(corrupt("a grant that did not issue")),
+                }
+                let granted = decision
+                    .granted_authority
+                    .first()
+                    .ok_or_else(|| corrupt("an issued grant without its grant"))?;
+                let classes: Vec<EffectClass> = EffectClass::ALL
+                    .iter()
+                    .copied()
+                    .filter(|c| granted.effect_classes.contains(c))
+                    .collect();
+                let seq = now.max(max_seq.saturating_add(1)).clamp(1, MAX_COUNTER);
+                let nonce = crypto.fresh_nonce().map_err(crypto_failed)?;
+                let grant_id = OfferId::from_wire(nonce.as_str())
+                    .ok_or_else(|| corrupt("a fresh grant id"))?;
+                let mut unsigned = Message::GrantNotice {
+                    grant_id: grant_id.clone(),
+                    node_id: peer,
+                    responsibility_id: granted.responsibility_id.clone(),
+                    effect_classes: classes.clone(),
+                    not_after: event.not_after,
+                    seq,
+                    owner_proof_ref: Mac([0; 32]),
+                    sig: placeholder_sig()?,
+                };
+                let digest = sha256_hex(&pairing_wire::grant_ref_bytes(&unsigned));
+                let reference =
+                    Mac::from_hex(&digest).ok_or_else(|| corrupt("a grant reference"))?;
+                if let Message::GrantNotice {
+                    owner_proof_ref, ..
+                } = &mut unsigned
+                {
+                    *owner_proof_ref = reference;
+                }
+                let notice = sign_message(crypto, &stored.own_id, unsigned)?;
+                let rid = granted.responsibility_id.as_str().to_owned();
+                let rows = classes
+                    .iter()
+                    .map(|class| NewGrant {
+                        direction: GrantDirection::Issued,
+                        grant_id: grant_id.clone(),
+                        responsibility_id: rid.clone(),
+                        effect_class: *class,
+                        not_after_ms: event.not_after.0.saturating_mul(1000),
+                        seq,
+                        owner_proof_ref: digest.clone(),
+                        created_ms: now,
+                    })
+                    .collect();
+                let words: Vec<&str> = classes.iter().map(|c| c.as_str()).collect();
+                let evidence = note(
+                    "core.pair_grant",
+                    &actor,
+                    format!(
+                        "pairing {} granted {rid} to {peer} ({}) until {} seq {seq}",
+                        stored.id,
+                        words.join(","),
+                        event.not_after.0
+                    ),
+                    now,
+                );
+                Ok((
+                    GrantReceipt {
+                        grant_id: grant_id.as_str().to_owned(),
+                        seq,
+                        owner_proof_ref: digest.clone(),
+                        notice,
+                    },
+                    rows,
+                    evidence,
+                ))
+            })?;
+        match outcome {
+            GrantIssue::Issued(receipt) => Ok(receipt),
+            GrantIssue::NotFound => Err(not_found()),
+            GrantIssue::Refused(e) => Err(e),
+            GrantIssue::UnknownResponsibility => Err(AppError::Conflict {
+                code: PAIRING_GRANT_UNKNOWN_RESPONSIBILITY,
+                message:
+                    "the grant names a responsibility this node does not hold; nothing was written"
+                        .to_owned(),
+            }),
+        }
+    }
+
     /// Every pairing with its live slot, key presence and live grant count. Read-only: it sweeps
     /// due records but never unlinks a key or makes the key directory.
     ///
@@ -1380,13 +1548,16 @@ impl Core {
             Err(r) => return Err(refused(r)),
             Ok(_) => return Err(corrupt("an owner revoke that did not revoke")),
         }
-        // The notice is signed before the write; the key is unlinked only after COMMIT (D12).
-        let notice = live_notice(crypto, &stored, peer, now);
+        // The notice is signed before the write, from the issued-grant floor the store reads inside
+        // its own transaction (a grant committed by another process cannot slip in between); the
+        // key is unlinked only after COMMIT (D12).
+        let mut notice = None;
         let actor = proof.actor();
         let id = stored.id;
         let outcome = self
             .store()
-            .revoke_pairing(id, now, RevokeOrigin::LocalOwner, |counts| {
+            .revoke_pairing(id, now, RevokeOrigin::LocalOwner, |counts, floor| {
+                notice = live_notice(crypto, &stored, peer, now, floor);
                 note(
                     "core.pair_revoke",
                     &actor,

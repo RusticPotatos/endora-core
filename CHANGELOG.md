@@ -7,6 +7,27 @@ tagged release.
 
 ## [Unreleased]
 
+### Added (core: owner grants and peer log replication, work #299, Slice 8d, EXPERIMENTAL, default off)
+
+- `pair grant PEER_ID RESPONSIBILITY_ID CLASS... --until UTC` and `Core::pair_grant`: an owner grant issued in one
+  `BEGIN IMMEDIATE` in its own process (the pure check `apply_local_grant`, LG1 to LG7; `GRANT_ISSUED` appended to
+  `Accepted`). The issued `pairing_grants` rows are the durable outbox: `serve` rebuilds the signed notice byte for byte
+  and offers it head-of-line by `seq`, one per ack round trip, again after a cooldown of 30 s doubling to 900 s. A
+  stored grant whose reference does not match its rebuilt notice is never signed or offered (`GRANT_REF_MISMATCH`,
+  evidence `core.grant_ref_mismatch` once).
+- Schema step 15: the table `peer_log_cursors` with six guards (migrations 15, dumped tables 18).
+- Peer log replication on the 8c listener, `POST /v1/pairing/log` on the pinned channel: signed frames of granted rows
+  only (node-level rows when the receiver accepts any responsibility), exact 65,536-byte framing, 18 refusal codes, the
+  receiver's checks 4 to 13 and the write in one transaction (any refusal writes nothing), its own slot checked before
+  any write. The joiner's round sends a heartbeat only while `key_pinned`, after a failed exchange, or while a grant is
+  owed. The 8c per-tick liveness row (D13(a)) is removed: liveness comes from replicated runtime heartbeat rows.
+- The responsibility runtime: a responsibility this machine does not own is acted on only under a live grant of its
+  class on an active pairing (`ungranted` otherwise), its anchor starts at the first slot at or after the grant
+  (`anchor_floor`), and after a downtime longer than the heartbeat timeout a restarted process waits for one applied
+  frame or the timeout before it steps (`catch_up`). Without a `responsibility-node` line the slot is this machine's
+  own `node_slots` binding. `pair revoke`'s notice takes the issued-grant `seq` floor.
+- 0 new crates, 0 dependency lines; `endora-foundation` names no `rustls`, `ureq`, `hyper` or `tokio`.
+
 ### Added (core: pairing transport and heartbeat loop, work #297, Slice 8c, EXPERIMENTAL, default off)
 
 - The port `PairingTransport` and the notice store `PairingNoticeStore` (`application/pairing_transport.rs`,

@@ -3,7 +3,7 @@
 //! groups, by the same names. Every check passes on the migrated store; each of the 25 triggers,
 //! removed alone from the step-14 DDL, makes its named check fail; each of the 10 layered second
 //! walls is masked alone and caught together with its twin. Then the revoke transaction and its
-//! rollback, and the page-copy restore proof of the 17-table dump.
+//! rollback, and the page-copy restore proof of the full dump (18 tables since step 15).
 
 mod pairing_support;
 
@@ -1451,7 +1451,7 @@ fn sequences(c: &Connection) -> Vec<(String, i64)> {
 }
 
 #[test]
-fn restore_copy_and_vacuum_into_keep_the_17_table_dump() {
+fn restore_copy_and_vacuum_into_keep_the_full_table_dump() {
     let lab = Lab::new("restore");
     populated(&lab);
     let core = Core::open(lab.db.to_str().unwrap(), Arc::new(ManualClock::new(T0))).unwrap();
@@ -1464,9 +1464,9 @@ fn restore_copy_and_vacuum_into_keep_the_17_table_dump() {
         .filter(|l| l.starts_with("# "))
         .map(str::to_owned)
         .collect();
-    assert_eq!(headers.len(), 17);
+    assert_eq!(headers.len(), 18, "step 15 adds peer_log_cursors last");
     assert_eq!(
-        &headers[13..],
+        &headers[13..17],
         [
             "# pairings",
             "# pairing_grants",

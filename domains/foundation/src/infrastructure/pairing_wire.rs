@@ -469,6 +469,61 @@ pub fn signing_bytes(message: &Message) -> Vec<u8> {
     out
 }
 
+/// The bytes a grant notice's `owner_proof_ref` digests (Slice 8d, section 3): the canonical
+/// JSON of the message without its `sig` and `owner_proof_ref` keys. For any other message it is
+/// the same as [`signing_bytes`].
+#[must_use]
+pub fn grant_ref_bytes(message: &Message) -> Vec<u8> {
+    let mut t = tree(message, false);
+    if let Json::Object(m) = &mut t {
+        m.remove("owner_proof_ref");
+    }
+    let mut out = Vec::new();
+    write(&t, &mut out);
+    out
+}
+
+/// The canonical bytes of a checked wire value (Slice 8d, the peer log frame): object keys sorted
+/// by bytes, no whitespace, integers in decimal, the same string escaping as [`encode`]. A
+/// [`WireValue::NonInteger`] (which no checked frame carries) is written as `null`.
+#[must_use]
+pub fn encode_value(value: &WireValue) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_value(value, &mut out);
+    out
+}
+
+fn write_value(value: &WireValue, out: &mut Vec<u8>) {
+    match value {
+        WireValue::Null | WireValue::NonInteger => out.extend_from_slice(b"null"),
+        WireValue::Bool(b) => out.extend_from_slice(if *b { b"true" } else { b"false" }),
+        WireValue::Int(n) => out.extend_from_slice(n.to_string().as_bytes()),
+        WireValue::Str(text) => write_str(text, out),
+        WireValue::List(items) => {
+            out.push(b'[');
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push(b',');
+                }
+                write_value(item, out);
+            }
+            out.push(b']');
+        }
+        WireValue::Object(map) => {
+            out.push(b'{');
+            for (i, (key, item)) in map.iter().enumerate() {
+                if i > 0 {
+                    out.push(b',');
+                }
+                write_str(key, out);
+                out.push(b':');
+                write_value(item, out);
+            }
+            out.push(b'}');
+        }
+    }
+}
+
 /// The body of `GET /v1/pairing/hello` (Slice 8c, 2.2), canonical:
 /// `{"expires_at","issuer_pub","offer_id","v"}`.
 #[must_use]
@@ -485,6 +540,13 @@ pub fn encode_hello(
     let mut out = Vec::new();
     write(&Json::Object(m), &mut out);
     out
+}
+
+/// `YYYY-MM-DDTHH:MM:SSZ` exactly (a real calendar time) as seconds since the epoch; `None`
+/// for anything else. The `pair grant --until` parser (Slice 8d).
+#[must_use]
+pub fn utc_seconds(text: &str) -> Option<EpochSeconds> {
+    epoch_seconds(text)
 }
 
 /// A hello body read back: exactly the four keys, version 1, a 16-byte offer id, a canonical

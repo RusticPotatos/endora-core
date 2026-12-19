@@ -877,3 +877,179 @@ fn two_processes_pair_heartbeat_and_hear_a_revoke() {
     // No notice key or notice.id is left behind by a clean stop.
     assert!(!keys_of(&a_db).join("notice.id").exists());
 }
+
+/// `pair grant` (Slice 8d, work #299): one durable grant per class from its own process with
+/// the owner token, the receipt line, refusals with exit 2 and the code only, bad input exit 1
+/// without echo, and no `pairing on` needed (like `pair revoke`).
+#[test]
+fn pair_grant_issues_a_durable_grant_and_refuses_without_echo() {
+    use endora_foundation::domain::responsibility::{Raw, Responsibility};
+    let lab = Lab::new("grant");
+    let (db, token, secret) = lab.enrolled("core");
+    let t = token.to_str().unwrap();
+    let peer = {
+        let core = Core::open(
+            db.to_str().unwrap(),
+            Arc::new(ManualClock::new(1_797_508_800_000)),
+        )
+        .unwrap();
+        let proof = core.authenticate_owner(&secret).unwrap();
+        let record = Responsibility::validate(&Raw::map(vec![
+            ("responsibility_id", Raw::text("match-alerts")),
+            ("owner_node", Raw::text("node-primary")),
+            ("watchdog_node", Raw::text("node-watchdog")),
+            ("first_epoch_utc", Raw::Int(1_799_539_200)),
+            ("cadence_s", Raw::Int(3600)),
+            ("window_s", Raw::Int(600)),
+            ("effect_class", Raw::text("idempotent_informational")),
+            ("max_fault_duplicate_bound", Raw::Int(1)),
+            ("takeover_allowed", Raw::Bool(true)),
+            ("revoked", Raw::Bool(false)),
+            (
+                "slo_target",
+                Raw::map(vec![
+                    ("coverage_permille", Raw::Int(1000)),
+                    ("freshness_max_s", Raw::Int(7200)),
+                    ("missed_run_budget", Raw::Int(0)),
+                ]),
+            ),
+            (
+                "params",
+                Raw::map(vec![
+                    ("source", Raw::text("feed")),
+                    ("channel", Raw::text("chat")),
+                ]),
+            ),
+        ]))
+        .unwrap();
+        core.add_responsibility(&proof, record).unwrap();
+        drop(core);
+        let crypto = RingPairingCrypto::open(keys_of(&db)).unwrap();
+        let me = endora_foundation::application::PairingCrypto::generate_identity(&crypto).unwrap();
+        let peer =
+            endora_foundation::application::PairingCrypto::generate_identity(&crypto).unwrap();
+        let c = rusqlite::Connection::open(&db).unwrap();
+        let now = 1_797_508_800_000_i64;
+        c.execute(
+            "INSERT INTO pairings (role, state, own_id, own_pub, offer_id, issuer_pub, code_sha256, expires_ms, created_ms) VALUES ('issuer', 'code_issued', ?1, ?2, ?3, ?2, ?4, ?5, ?6)",
+            rusqlite::params![
+                me.peer_id.to_string(),
+                me.public.as_str(),
+                "AAAAAAAAAAAAAAAAAAAAAA",
+                "0".repeat(64),
+                now + 600_000,
+                now
+            ],
+        )
+        .unwrap();
+        c.execute(
+            "UPDATE pairings SET state = 'key_pinned', consumed = 1, peer_id = ?1, peer_pub = ?2, peer_label = 'box-b', pinned_ms = ?3",
+            rusqlite::params![peer.peer_id.to_string(), peer.public.as_str(), now + 1000],
+        )
+        .unwrap();
+        c.execute(
+            "UPDATE pairings SET state = 'active', activated_ms = ?1, last_counter = 1",
+            [now + 2000],
+        )
+        .unwrap();
+        endora_foundation::application::PairingCrypto::forget(&crypto, &peer.peer_id).unwrap();
+        peer.peer_id.to_string()
+    };
+    let grants = || -> i64 {
+        rusqlite::Connection::open(&db)
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM pairing_grants", [], |r| r.get(0))
+            .unwrap()
+    };
+    let until = "2099-01-01T00:00:00Z";
+    let grant = |extra: &[&str]| {
+        let mut args = vec!["--token-file", t, "pair", "grant"];
+        args.extend_from_slice(extra);
+        lab.run(&db, None, &args)
+    };
+    // Issued: one row per class, the receipt line, exit 0.
+    let o = grant(&[
+        &peer,
+        "match-alerts",
+        "idempotent_informational",
+        "read_only",
+        "--until",
+        until,
+    ]);
+    assert_eq!(code(&o), 0, "{}", text(&o));
+    assert!(
+        stdout(&o).starts_with("pair grant: GRANT_ISSUED match-alerts seq "),
+        "{}",
+        text(&o)
+    );
+    assert_eq!(grants(), 2);
+    // Refused by the rules: exit 2, the code on stderr, nothing written.
+    for (class, until, want) in [
+        (
+            "fenced_consequential",
+            until,
+            "GRANT_CLASS_NOT_SUPPORTED_V1",
+        ),
+        ("read_only", "2001-01-01T00:00:00Z", "GRANT_EXPIRED"),
+    ] {
+        let o = grant(&[&peer, "match-alerts", class, "--until", until]);
+        assert_eq!(code(&o), 2, "{}", text(&o));
+        assert!(stderr(&o).contains(want), "{}", text(&o));
+        assert_eq!(grants(), 2, "{want}: 0 writes");
+    }
+    // Bad input: exit 1, never echoed.
+    for bad in [
+        vec!["NOT-A-PEER", "match-alerts", "read_only", "--until", until],
+        vec![&peer, "match-alerts", "BOGUS-CLASS", "--until", until],
+        vec![&peer, "match-alerts", "read_only", "--until", "BAD-TIME"],
+        vec![&peer, "match-alerts", "read_only"],
+    ] {
+        let o = grant(&bad);
+        assert_eq!(code(&o), 1, "{bad:?}: {}", text(&o));
+        for word in ["NOT-A-PEER", "BOGUS-CLASS", "BAD-TIME"] {
+            assert!(!text(&o).contains(word), "{word} echoed");
+        }
+        assert_eq!(grants(), 2);
+    }
+    // N3: `--until` may come before or between the positional words, in any position.
+    for form in [
+        vec!["--until", until, &peer, "match-alerts", "read_only"],
+        vec![&peer, "--until", until, "match-alerts", "read_only"],
+        vec![&peer, "match-alerts", "--until", until, "read_only"],
+    ] {
+        let before = grants();
+        let o = grant(&form);
+        assert_eq!(code(&o), 0, "{form:?}: {}", text(&o));
+        assert!(
+            stdout(&o).starts_with("pair grant: GRANT_ISSUED match-alerts seq "),
+            "{form:?}: {}",
+            text(&o)
+        );
+        assert_eq!(grants(), before + 1, "{form:?}");
+    }
+    assert_eq!(grants(), 5);
+    // Without the token: refused by authority, exit 2.
+    let o = lab.run(
+        &db,
+        None,
+        &[
+            "pair",
+            "grant",
+            &peer,
+            "match-alerts",
+            "read_only",
+            "--until",
+            until,
+        ],
+    );
+    assert_eq!(code(&o), 2, "{}", text(&o));
+    assert_eq!(grants(), 5);
+    assert!(!text(&o).contains(&secret));
+    // The help lists it.
+    let o = lab.run(&lab.dir.join("x.db"), None, &["--help"]);
+    assert!(
+        stdout(&o).contains("pair grant PEER_ID RESPONSIBILITY_ID CLASS... --until UTC"),
+        "{}",
+        text(&o)
+    );
+}

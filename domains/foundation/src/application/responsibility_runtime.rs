@@ -105,6 +105,12 @@ pub struct TickState {
     pub cursor: Option<String>,
     /// Each responsibility's anchor, a cache (whole seconds).
     pub anchors: BTreeMap<String, i64>,
+    /// When the catch-up gate closed (milliseconds; `None` while it is not closed).
+    pub catch_up_since: Option<i64>,
+    /// Frames applied over every cursor when the gate closed.
+    pub catch_up_frames: i64,
+    /// Whether this process is past the catch-up gate.
+    pub caught_up: bool,
 }
 
 impl TickState {
@@ -369,10 +375,25 @@ fn slot_at_or_after(first: i64, cadence: i64, t: i64) -> i64 {
     first.saturating_add(k.saturating_mul(cadence))
 }
 
+/// The first slot a machine may report for a responsibility: the first at or after
+/// `max(first_epoch, created, grant_received)` (whole seconds; Slice 8d section 6, amendment 2).
+/// The owner passes `i64::MIN` for the grant.
+#[must_use]
+pub fn anchor_floor(
+    first_epoch_s: i64,
+    cadence_s: i64,
+    created_s: i64,
+    grant_received_s: i64,
+) -> i64 {
+    let lower = first_epoch_s.max(created_s).max(grant_received_s);
+    slot_at_or_after(first_epoch_s, cadence_s.max(1), lower)
+}
+
 /// A responsibility's anchor: its first slot at or after creation that is not settled (at most
 /// `MAX_OCCURRENCES` slots scanned per call, from the cached anchor).
 fn anchor_of(
     stored: &StoredResponsibility,
+    grant_s: Option<i64>,
     rows: &[LogEntry],
     cached: Option<i64>,
     now: i64,
@@ -380,8 +401,12 @@ fn anchor_of(
 ) -> i64 {
     let r = &stored.record;
     let cadence = r.cadence_s.max(1);
-    let lower = r.first_epoch_utc.max(ceil_s(stored.created_ms));
-    let first = slot_at_or_after(r.first_epoch_utc, cadence, lower);
+    let first = anchor_floor(
+        r.first_epoch_utc,
+        r.cadence_s,
+        ceil_s(stored.created_ms),
+        grant_s.unwrap_or(i64::MIN),
+    );
     let mut slot = cached.map_or(first, |c| c.max(first));
     let mut final_closed: BTreeSet<i64> = BTreeSet::new();
     let mut pending: BTreeSet<i64> = BTreeSet::new();
@@ -525,7 +550,15 @@ impl Core {
             pending: Vec::new(),
             run: TickRun::new(node),
         };
-        let eligible = self.prefetch(params, state, now, &mut tick.run)?;
+        let eligible = self.prefetch(params, state, node, now, &mut tick.run)?;
+        if !eligible.is_empty() && self.catch_up_gated(params, state, node)? {
+            for (s, _) in &eligible {
+                tick.run
+                    .skipped
+                    .push((s.record.id.as_str().to_owned(), "catch_up"));
+            }
+            return Ok(TickReport::Ran(tick.run));
+        }
         let start = state.cursor.as_ref().map_or(0, |c| {
             eligible
                 .iter()
@@ -571,17 +604,67 @@ impl Core {
         Ok(TickReport::Ran(tick.run))
     }
 
-    /// Reads, filters and anchors every responsibility (no lock held), in id order.
+    /// The catch-up gate (Slice 8d section 6, amendment 3): on the first ticks of a process
+    /// whose own log is non-empty, with an active pairing, and whose last own row is at least the
+    /// heartbeat timeout old (a downtime the peer could have taken over in), the step waits until
+    /// one frame is applied (`frames_in` rises) or the heartbeat timeout, `max(240 s, 3 ticks)`,
+    /// has passed. A stored frame proves the owner already caught up only when it arrived in the
+    /// takeover window (at or after the own last row plus the timeout) and is itself younger than
+    /// the timeout: a normal exchange between two owner ticks, or a stale one, never opens the
+    /// gate (work #321 review B1). A closed gate steps nothing and writes nothing.
+    fn catch_up_gated(
+        &self,
+        params: &TickParams,
+        state: &mut TickState,
+        node: NodeId,
+    ) -> Res<bool> {
+        if state.caught_up {
+            return Ok(false);
+        }
+        let now_ms = self.now_ms();
+        let timeout_ms = OWNER_HEARTBEAT_TIMEOUT_MS.max(params.every_s.saturating_mul(3_000));
+        let marks = self.store().catch_up_marks(node)?;
+        if let Some(since) = state.catch_up_since {
+            if marks.frames_in > state.catch_up_frames || now_ms.saturating_sub(since) >= timeout_ms
+            {
+                state.catch_up_since = None;
+                state.caught_up = true;
+                return Ok(false);
+            }
+            return Ok(true);
+        }
+        let down = marks.last_own_ms.is_some_and(|own| {
+            now_ms.saturating_sub(own) >= timeout_ms
+                && marks.last_frame_ms.is_none_or(|frame| {
+                    frame < own.saturating_add(timeout_ms)
+                        || now_ms.saturating_sub(frame) >= timeout_ms
+                })
+        });
+        if !state.restart || !marks.active_pairing || !down {
+            state.caught_up = true;
+            return Ok(false);
+        }
+        state.catch_up_since = Some(now_ms);
+        state.catch_up_frames = marks.frames_in;
+        Ok(true)
+    }
+
+    /// Reads, filters and anchors every responsibility (no lock held), in id order. A
+    /// responsibility this machine does not own is acted on only under a live grant of its
+    /// class on an active pairing (`ungranted` otherwise), and its anchor starts at the first
+    /// slot at or after that grant (Slice 8d section 6, amendments 1 and 2).
     fn prefetch(
         &self,
         params: &TickParams,
         state: &mut TickState,
+        node: NodeId,
         now: i64,
         run: &mut TickRun,
     ) -> Res<Vec<(StoredResponsibility, i64)>> {
         let mut all = self.store().responsibilities()?;
         all.sort_by(|a, b| a.record.id.as_str().cmp(b.record.id.as_str()));
         let horizon = retry_horizon_s(&Settings::DEFAULT);
+        let granted = self.store().granted_responsibilities(self.now_ms())?;
         let mut eligible = Vec::new();
         for stored in all {
             let r = &stored.record;
@@ -598,6 +681,8 @@ impl Core {
                 Some("window_below_tick")
             } else if !wired {
                 Some("source_unconfigured")
+            } else if r.owner != node && !granted.contains_key(&id) {
+                Some("ungranted")
             } else {
                 None
             };
@@ -606,8 +691,14 @@ impl Core {
                 continue;
             }
             let rows = self.store().responsibility_log(&id)?;
+            let grant_s = if r.owner == node {
+                None
+            } else {
+                granted.get(&id).map(|ms| ceil_s(*ms))
+            };
             let anchor = anchor_of(
                 &stored,
+                grant_s,
                 &rows,
                 state.anchors.get(&id).copied(),
                 now,

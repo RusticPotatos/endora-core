@@ -18,13 +18,17 @@ pub mod endpoint;
 mod machine;
 mod wire;
 
-pub use machine::{apply_local, decide};
+pub use machine::{apply_local, apply_local_grant, decide};
 pub(crate) use wire::epoch_seconds;
 pub use wire::{
     Arch, Capability, GpuKind, HeartbeatRole, HeartbeatStatus, Message, NodeRole, Os, Preemption,
     WireValue, parse,
 };
 
+/// Most effect classes one `pair grant` may name (Slice 8d, LG5).
+pub const MAX_GRANT_CLASSES: usize = 8;
+/// Latest grant end `pair grant` accepts, in seconds (10^11, about the year 5138; LG5).
+pub const NOT_AFTER_MAX_S: i64 = 100_000_000_000;
 /// The one wire version this module speaks. Anything older is a downgrade, anything newer is
 /// refused; there is no negotiation.
 pub const WIRE_VERSION: i64 = 1;
@@ -174,6 +178,8 @@ wire_enum! {
         RefusalNoted = "REFUSAL_NOTED",
         /// The local `pair start` opened an offer (never on the wire).
         OfferIssued = "OFFER_ISSUED",
+        /// The local `pair grant` issued one grant (never on the wire; Slice 8d).
+        GrantIssued = "GRANT_ISSUED",
     }
 }
 
@@ -606,4 +612,20 @@ pub enum LocalEvent {
         /// The peer the owner named.
         peer_id: PeerId,
     },
+}
+
+/// The owner's `pair grant` on the issuer node (Slice 8d): one grant for one responsibility to
+/// the pinned peer. Its own event, not a [`LocalEvent`] variant, so that event stays `Copy`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GrantEvent {
+    /// Whether the application holds an authenticated owner proof for this call.
+    pub owner_proof: bool,
+    /// The peer the owner named.
+    pub peer_id: PeerId,
+    /// The responsibility the grant is for.
+    pub responsibility_id: ResponsibilityId,
+    /// The effect classes granted, in the owner's order.
+    pub effect_classes: Vec<EffectClass>,
+    /// When the grant ends.
+    pub not_after: EpochSeconds,
 }

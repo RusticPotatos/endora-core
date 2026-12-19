@@ -8,9 +8,10 @@
 //! it processes only what verifies under the pinned key, through the 8b service. One pairing's
 //! failure is one line for that pairing and never stops the others. A message from the unpinned
 //! notice route counts only when it is a `revoke`; everything else from there is ignored with zero
-//! writes (D18). Liveness: each tick appends the machine's OWN node-level heartbeat row (8c
-//! D13(a)); a row under the peer's slot (8c D13(b)) is withdrawn by #299 and #306 CF1 and is never
-//! written.
+//! writes (D18). Slice 8d (work #299): an active joiner pairing runs the peer log exchange of
+//! `peer_log_sync` first and heartbeats only while `key_pinned`, after a failed exchange, while its
+//! slots are unbound, or to fetch an owed grant. The tick writes no liveness row of its own: 8c
+//! D13(a) is subsumed by the runtime's own heartbeat rows, and D13(b) stays withdrawn.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -36,9 +37,6 @@ type Res<T> = Result<T, AppError>;
 pub const MAX_BODY_BYTES: usize = 65_536;
 /// How often `serve` runs [`Core::pairing_tick`] (the #287 heartbeat interval).
 pub const HEARTBEAT_EVERY_MS: i64 = 60_000;
-/// At most one own-slot liveness row per this many milliseconds (half of
-/// `OWNER_HEARTBEAT_TIMEOUT_MS`).
-pub const LIVENESS_ROW_EVERY_MS: i64 = 120_000;
 /// A kept revoke notice lives this long after the pairing's `ended_ms`, on both sides (D18).
 pub const NOTICE_LIFETIME_MS: i64 = 7 * 86_400_000;
 /// At most this many message exchanges per pairing per tick.
@@ -212,6 +210,20 @@ pub trait PairingTransport {
         endpoint: &PeerEndpoint,
         peer: &PeerId,
     ) -> Result<Option<Vec<u8>>, TransportError>;
+    /// `POST /v1/pairing/log` on a channel pinned per `route` (Slice 8d): the joiner's frame
+    /// out, the issuer's frame or a refusal back. A transport without the log route refuses.
+    ///
+    /// # Errors
+    /// The step that failed.
+    fn send_log(
+        &self,
+        endpoint: &PeerEndpoint,
+        route: &Route,
+        body: &[u8],
+    ) -> Result<Reply, TransportError> {
+        let _ = (endpoint, route, body);
+        Err(TransportError::StatusRefused)
+    }
 }
 
 /// One name a listener answers: the record, its own identity, and, for a revoked pairing, when
@@ -257,6 +269,14 @@ pub enum InboundOutcome {
     NotFound,
     /// 409: a store conflict.
     Conflict,
+    /// The log route's answer (Slice 8d): 200 with the issuer's frame, or a refusal status with
+    /// the unsigned refusal body.
+    Log {
+        /// The status of the code.
+        status: u16,
+        /// The frame or the refusal body.
+        body: Vec<u8>,
+    },
 }
 
 impl InboundOutcome {
@@ -271,6 +291,7 @@ impl InboundOutcome {
             Self::NotFound => 404,
             Self::Conflict => 409,
             Self::RevokedNotice(_) => 410,
+            Self::Log { status, .. } => *status,
         }
     }
 
@@ -282,7 +303,8 @@ impl InboundOutcome {
             | Self::ParseRefused(b)
             | Self::Refused(b)
             | Self::RevokedNotice(b)
-            | Self::OwnerConfirmRefused(b) => b,
+            | Self::OwnerConfirmRefused(b)
+            | Self::Log { body: b, .. } => b,
             Self::Accepted | Self::NotFound | Self::Conflict => &[],
         }
     }
@@ -308,12 +330,47 @@ impl fmt::Display for TickLine {
     }
 }
 
-/// The loop's memory in one process: the last heartbeat counter sent per pairing (D12) and the
-/// last line printed per pairing. Lost on restart, which is safe: counters follow the clock.
+/// The loop's memory in one process: the last counter sent per pairing (D12, shared by
+/// heartbeats and log frames), the last line printed per pairing, and (Slice 8d) what this side
+/// learned of each link and, as issuer, the joiner's grant ack and the head grant's offers. Lost
+/// on restart, which is safe: counters follow the clock, links start with a probe, and an
+/// unacked grant is offered again from the store.
 #[derive(Debug, Default)]
 pub struct PairingLoop {
     sent: BTreeMap<i64, i64>,
     last_line: BTreeMap<i64, String>,
+    pub(super) learned_ack: BTreeMap<i64, i64>,
+    pub(super) offer: BTreeMap<i64, OfferState>,
+    pub(super) links: BTreeMap<i64, Link>,
+    pub(super) offers: u64,
+}
+
+/// The issuer's memory of the head grant of one pairing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum OfferState {
+    /// Offered `n` times, the last at `last_ms`.
+    Offered {
+        /// The grant's id.
+        grant_id: String,
+        /// Offers so far.
+        n: u32,
+        /// When it was last offered.
+        last_ms: i64,
+    },
+    /// Its stored reference does not match its notice: never signed or offered.
+    Fault {
+        /// The grant's id.
+        grant_id: String,
+    },
+}
+
+/// What a sender learned from the last frame of the peer it applied.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Link {
+    /// The peer's cursor for this side's rows.
+    pub(super) after: Option<i64>,
+    /// The peer's accept set.
+    pub(super) accept: Option<Vec<(String, String)>>,
 }
 
 impl PairingLoop {
@@ -323,8 +380,20 @@ impl PairingLoop {
         Self::default()
     }
 
+    /// Head grant notices offered by this process (issuer side).
+    #[must_use]
+    pub const fn offers(&self) -> u64 {
+        self.offers
+    }
+
+    /// The joiner's grant ack this process learned from an applied frame, if any.
+    #[must_use]
+    pub fn learned_ack(&self, pairing_id: i64) -> Option<i64> {
+        self.learned_ack.get(&pairing_id).copied()
+    }
+
     /// `max(now_ms, last_sent + 1)`, within the wire's counter range (D12).
-    fn next_counter(&mut self, pairing_id: i64, now_ms: i64) -> i64 {
+    pub(super) fn next_counter(&mut self, pairing_id: i64, now_ms: i64) -> i64 {
         let last = self.sent.get(&pairing_id).copied().unwrap_or(0);
         let next = now_ms.max(last.saturating_add(1)).clamp(1, MAX_COUNTER);
         self.sent.insert(pairing_id, next);
@@ -357,11 +426,11 @@ fn refusal_code(body: &[u8]) -> Option<String> {
     }
 }
 
-fn unreachable_line(e: TransportError) -> String {
+pub(super) fn unreachable_line(e: TransportError) -> String {
     format!("peer unreachable ({})", e.code())
 }
 
-fn error_line(e: &AppError) -> String {
+pub(super) fn error_line(e: &AppError) -> String {
     let code = match e {
         AppError::Conflict { code, .. } => code,
         AppError::NotFound { .. } => "not-found",
@@ -437,16 +506,18 @@ impl Core {
         }))
     }
 
-    /// One heartbeat round (no owner: it sends only signed heartbeats, pushes only signed
-    /// notices and processes only what verifies). (1) The 8b sweep; (2) this machine's own-slot
-    /// liveness row; then per pairing, in id order, each in its own error scope: (3) a joiner
-    /// pairing that is `key_pinned` or `active` sends a heartbeat on its pinned route and
-    /// processes the reply, or, on `PinMismatch`, fetches the notice and counts it only as a
-    /// verified `revoke`; (4) a revoked pairing's kept notice is pushed (joiner) or dropped
-    /// 7 days after `ended_ms` (either side). Returns the lines whose text changed.
+    /// One round (no owner: it sends only signed heartbeats and frames, pushes only signed
+    /// notices and processes only what verifies). (1) The 8b sweep; then per pairing, in id
+    /// order, each in its own error scope: (2) a joiner pairing that is `key_pinned` sends a
+    /// heartbeat on its pinned route and processes the reply, or, on `PinMismatch`, fetches the
+    /// notice and counts it only as a verified `revoke`; (3) an `active` joiner pairing runs up to
+    /// [`super::MAX_LOG_EXCHANGES`] peer log exchanges (Slice 8d), heartbeating only when its
+    /// slots are unbound, after a failed exchange (which also hears a revoke), or to fetch an
+    /// owed grant; (4) a revoked pairing's kept notice is pushed (joiner) or dropped 7 days after
+    /// `ended_ms` (either side). Returns the lines whose text changed.
     ///
     /// # Errors
-    /// Only a failure of steps (1) and (2); a pairing's own failure is a line.
+    /// Only a failure of step (1); a pairing's own failure is a line.
     pub fn pairing_tick(
         &self,
         crypto: &dyn PairingCrypto,
@@ -456,20 +527,13 @@ impl Core {
         declared: &BTreeSet<EffectClass>,
     ) -> Res<Vec<TickLine>> {
         self.sweep_pairings(Some(crypto))?;
-        let now = self.now_ms();
-        for binding in self.store().node_slots()? {
-            if binding.unbound_ms.is_none() && binding.pairing_id.is_none() {
-                self.store()
-                    .append_node_heartbeat(binding.slot, now, LIVENESS_ROW_EVERY_MS)?;
-            }
-        }
         let mut lines = Vec::new();
         for p in self.store().pairings()? {
             let text = match (p.role, p.state) {
                 (Role::Joiner, PairingState::KeyPinned | PairingState::Active)
                     if p.endpoint.is_some() =>
                 {
-                    Some(self.heartbeat_exchange(crypto, transport, state, declared, &p))
+                    Some(self.joiner_round(crypto, transport, state, declared, &p))
                 }
                 (_, PairingState::Revoked) => self.notice_step(transport, notices, &p),
                 _ => None,
@@ -482,61 +546,76 @@ impl Core {
     }
 
     /// Up to [`MAX_EXCHANGES`] heartbeats on the pinned route; a reply that carries a grant is
-    /// processed and the loop sends again. The line says how it ended.
-    fn heartbeat_exchange(
+    /// processed and the loop sends again, unless `stop_after_grant` (the log loop then runs its
+    /// next exchange, which carries the new grant ack). The line says how it ended; the flag is
+    /// whether a grant was recorded.
+    pub(super) fn heartbeat_exchange(
         &self,
         crypto: &dyn PairingCrypto,
         transport: &dyn PairingTransport,
         state: &mut PairingLoop,
         declared: &BTreeSet<EffectClass>,
         p: &StoredPairing,
-    ) -> String {
+        stop_after_grant: bool,
+    ) -> (String, bool) {
         let Some(peer) = p.peer.as_ref() else {
-            return "not pinned".to_owned();
+            return ("not pinned".to_owned(), false);
         };
         let Some(ep) = p
             .endpoint
             .as_deref()
             .and_then(|t| endpoint::parse(t, TlsRequirement::Required).ok())
         else {
-            return unreachable_line(TransportError::BadResponse);
+            return (unreachable_line(TransportError::BadResponse), false);
         };
         let route = Route::Pinned {
             peer: peer.peer_id,
             key: peer.peer_pub.clone(),
         };
+        let mut recorded = false;
         for _ in 0..MAX_EXCHANGES {
             let bytes = match self.signed_heartbeat(crypto, state, p, peer.peer_id) {
                 Ok(b) => b,
-                Err(e) => return error_line(&e),
+                Err(e) => return (error_line(&e), recorded),
             };
             let reply = match transport.send(&ep, &route, &bytes) {
                 Ok(reply) => reply,
                 Err(TransportError::PinMismatch) => {
-                    return match transport.fetch_notice(&ep, &peer.peer_id) {
+                    let line = match transport.fetch_notice(&ep, &peer.peer_id) {
                         Ok(Some(body)) => self.counted_revoke(crypto, declared, p.id, &body),
                         Ok(None) | Err(_) => IGNORED.to_owned(),
                     };
+                    return (line, recorded);
                 }
-                Err(e) => return unreachable_line(e),
+                Err(e) => return (unreachable_line(e), recorded),
             };
             match reply.status {
                 200 => {
                     match self.process_pairing_message(crypto, None, p.id, declared, &reply.body) {
-                        Ok(done) if done.decision.outcome == Ok(Accepted::GrantRecorded) => {}
-                        Ok(done) => return format!("{} (200)", done.decision.code()),
-                        Err(e) => return error_line(&e),
+                        Ok(done) if done.decision.outcome == Ok(Accepted::GrantRecorded) => {
+                            recorded = true;
+                            if stop_after_grant {
+                                return (format!("{} (200)", done.decision.code()), true);
+                            }
+                        }
+                        Ok(done) => return (format!("{} (200)", done.decision.code()), recorded),
+                        Err(e) => return (error_line(&e), recorded),
                     }
                 }
-                204 => return "accepted (204)".to_owned(),
-                410 => return self.counted_revoke(crypto, declared, p.id, &reply.body),
+                204 => return ("accepted (204)".to_owned(), recorded),
+                410 => {
+                    return (
+                        self.counted_revoke(crypto, declared, p.id, &reply.body),
+                        recorded,
+                    );
+                }
                 status => {
                     let code = refusal_code(&reply.body).unwrap_or_else(|| "refused".to_owned());
-                    return format!("{code} ({status})");
+                    return (format!("{code} ({status})"), recorded);
                 }
             }
         }
-        "the exchange limit was reached".to_owned()
+        ("the exchange limit was reached".to_owned(), recorded)
     }
 
     /// A 410 body, counted only as a `revoke` that verifies under the pinned key; anything else
@@ -620,7 +699,7 @@ impl Core {
     }
 
     /// This machine's signed heartbeat for one pinned pairing (D12 counter).
-    fn signed_heartbeat(
+    pub(super) fn signed_heartbeat(
         &self,
         crypto: &dyn PairingCrypto,
         state: &mut PairingLoop,
@@ -728,6 +807,11 @@ impl Core {
                     .as_ref()
                     .map(|x| x.peer_id)
                     .ok_or_else(not_found)?;
+                // Slice 8d: an issuer answers with the head grant notice when it is owed and
+                // offerable (once per cooldown), instead of its heartbeat.
+                if let Some(notice) = self.offer_head(crypto, state, &stored)? {
+                    return Ok(InboundOutcome::Reply(notice));
+                }
                 InboundOutcome::Reply(self.signed_heartbeat(crypto, state, &stored, peer)?)
             }
             Ok(_) => done
@@ -780,6 +864,7 @@ impl Core {
         if stored.peer.is_none() {
             return Err(not_live("that pairing is not pinned".to_owned()));
         }
-        Ok(live_notice(crypto, &stored, peer, self.now_ms()))
+        let floor = self.store().max_issued_seq(stored.id)?;
+        Ok(live_notice(crypto, &stored, peer, self.now_ms(), floor))
     }
 }

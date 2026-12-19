@@ -2,9 +2,10 @@
 //! order) and per local owner event (LE1 to LE4). Pure; the first failing check decides.
 
 use super::{
-    Accepted, Capability, Decision, EffectClass, EpochSeconds, Grant, LocalEvent, Message,
-    NodeSnapshot, OfferId, PairingRules, PairingState, PeerId, PeerNotice, ProofFacts,
-    ProofVerdict, PublicKey, Refusal, ResponsibilityId, Role, SigVerdict,
+    Accepted, Capability, Decision, EffectClass, EpochSeconds, Grant, GrantEvent, LocalEvent,
+    MAX_GRANT_CLASSES, Message, NOT_AFTER_MAX_S, NodeSnapshot, OfferId, PairingRules, PairingState,
+    PeerId, PeerNotice, ProofFacts, ProofVerdict, PublicKey, Refusal, ResponsibilityId, Role,
+    SigVerdict,
 };
 
 /// The state machine for one received, parsed message (steps RF to RV3 of the contract, in
@@ -423,5 +424,58 @@ pub fn apply_local(
                 ..Decision::unchanged(node, Ok(Accepted::Revoked))
             }
         }
+    }
+}
+
+/// The owner's `pair grant` on this node (Slice 8d, steps LG1 to LG7 in check order): owner
+/// proof, issuer role, a pinned or active pairing, the pinned peer, one to eight distinct classes
+/// with an end at most 10^11, only the classes wire version 1 can grant, an end in the future.
+/// Accepted, it carries one grant and changes nothing else. Pure; the first failing check decides.
+#[must_use]
+pub fn apply_local_grant(
+    node: &NodeSnapshot,
+    event: &GrantEvent,
+    now: EpochSeconds,
+    rules: &PairingRules,
+) -> Decision {
+    if !event.owner_proof {
+        return Decision::refused(node, Refusal::OwnerProofRequired);
+    }
+    if node.role != Role::Issuer {
+        return Decision::refused(node, Refusal::GrantFromPeerRefused);
+    }
+    if !matches!(node.state, PairingState::KeyPinned | PairingState::Active) {
+        return Decision::refused(node, Refusal::StateRefused);
+    }
+    if Some(event.peer_id) != node.peer_id {
+        return Decision::refused(node, Refusal::UnpinnedPeer);
+    }
+    let classes = &event.effect_classes;
+    let distinct = classes
+        .iter()
+        .enumerate()
+        .all(|(i, c)| !classes[..i].contains(c));
+    if classes.is_empty()
+        || classes.len() > MAX_GRANT_CLASSES
+        || !distinct
+        || event.not_after.0 > NOT_AFTER_MAX_S
+    {
+        return Decision::refused(node, Refusal::SchemaRefused);
+    }
+    if classes
+        .iter()
+        .any(|c| !rules.grantable_effect_classes_v1.contains(c))
+    {
+        return Decision::refused(node, Refusal::GrantClassNotSupportedV1);
+    }
+    if event.not_after <= now {
+        return Decision::refused(node, Refusal::GrantExpired);
+    }
+    Decision {
+        granted_authority: vec![Grant {
+            responsibility_id: event.responsibility_id.clone(),
+            effect_classes: classes.clone(),
+        }],
+        ..Decision::unchanged(node, Ok(Accepted::GrantIssued))
     }
 }

@@ -22,7 +22,7 @@ use endora_foundation::application::{
 };
 use endora_foundation::domain::pairing::endpoint::{self, PeerEndpoint, TlsRequirement};
 use endora_foundation::domain::pairing::{
-    Label, PairingRules, PairingState, PeerId, Refusal, Role,
+    EffectClass, Label, PairingRules, PairingState, PeerId, Refusal, Role,
 };
 use endora_foundation::domain::responsibility::Node;
 use endora_foundation::infrastructure::{FsPairingNoticeStore, RingPairingCrypto, SystemClock};
@@ -194,14 +194,17 @@ impl Runtime {
         }
     }
 
-    /// One heartbeat round; the lines whose text changed.
+    /// One pairing round (heartbeats and log exchanges); the lines whose text changed. The
+    /// joiner declares the two classes v1 can grant, so a grant notice can be recorded.
     fn tick(&mut self, core: &Core) -> Vec<String> {
+        let declared: BTreeSet<EffectClass> =
+            [EffectClass::ReadOnly, EffectClass::IdempotentInformational].into();
         let lines = match core.pairing_tick(
             &*self.crypto,
             &self.client,
             &self.notices,
             &mut self.state,
-            &BTreeSet::new(),
+            &declared,
         ) {
             Ok(lines) => lines.iter().map(TickLine::to_string).collect(),
             Err(e) => vec![format!("pairing: tick failed ({e})")],
@@ -220,6 +223,17 @@ impl Runtime {
             self.next_tick = Instant::now()
                 + Duration::from_millis(u64::try_from(HEARTBEAT_EVERY_MS).unwrap_or(60_000));
         }
+    }
+
+    /// `serve` with responsibilities on: the inbox and one pairing round now, in the order the
+    /// runtime needs (Slice 8d section 6, amendment 4); the 60 s clock starts again.
+    pub(super) fn tick_now(&mut self, core: &Core) {
+        self.drain(core, None, None);
+        for line in self.tick(core) {
+            println!("{line}");
+        }
+        self.next_tick = Instant::now()
+            + Duration::from_millis(u64::try_from(HEARTBEAT_EVERY_MS).unwrap_or(60_000));
     }
 
     /// Stops the listener (waits for open connections, forgets the notice key).
