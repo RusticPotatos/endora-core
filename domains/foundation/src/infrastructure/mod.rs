@@ -7,6 +7,8 @@ mod digest;
 mod holders;
 mod legacy_evidence;
 mod notice_file;
+mod pairing_crypto;
+pub mod pairing_wire;
 mod random;
 mod snapshot_file;
 mod store;
@@ -16,9 +18,12 @@ pub use chain::{Broken, ChainReport, GENESIS};
 pub use clock::{ManualClock, SystemClock};
 pub use digest::sha256_hex;
 pub use notice_file::FileSink;
+pub use pairing_crypto::{RingPairingCrypto, base64url_decode, base64url_encode};
 pub use random::os_random;
 pub use snapshot_file::write_snapshot_file;
 pub(crate) use store::responsibility_params_json;
 pub use store::{
-    ItemCriterion, LogEntry, NewLogRow, SCHEMA_VERSION, Store, StoredResponsibility, hex,
+    ApplyDecisionOutcome, GrantDirection, ItemCriterion, LogEntry, NewGrant, NewLogRow, NewPairing,
+    PairingWrite, PinnedPeer, RevokeCounts, RevokeOrigin, RevokeStoreOutcome, SCHEMA_VERSION,
+    SlotBinding, Store, StoredGrant, StoredPairing, StoredResponsibility, hex,
 };

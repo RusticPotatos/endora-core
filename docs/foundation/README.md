@@ -103,6 +103,13 @@ capabilities                every registered call with its band, tier and maximu
                             capitalised, `tier=Internal`; the `--tier` flag takes lower case, `internal`)
 responsibilities            the recorded responsibilities, one line each; responsibility show ID: one in
                             full (both read-only; need the config line `responsibilities on`, else exit 2)
+pair start --role watch [--ttl SECONDS] [--label NAME]
+                            OWNER: open a pairing offer (needs the config line `pairing on`; without
+                            it: exit 2 and nothing is opened)
+join ENDPOINT [--label NAME]
+                            OWNER: answer an offer from another machine (same config line)
+pair list                   every pairing, its state, peer, slot and grants (read-only; never needs the line)
+pair revoke PEER_ID         OWNER: end a pairing now, offline, on this machine (never needs the line)
 ```
 
 `endora-foundation --help` (or `-h`, or `help`; also `<command> --help`) prints this command block, the
@@ -134,6 +141,7 @@ action restart-web reversible touch /var/lib/endora/restart-web   # name, `rever
 registry-host hub.docker.com                       # enables the read-only registry.tags call; only an allow-listed host loads
 adapter ss_listen web-ports <tree-sha256> observe fact=listen_count:int:0..131072 fact=ssh_listening:bool   # family probe pin band facts; an int carries its range, int:lo..hi
 adapter-image python:3.12-slim                     # the local image Docker runs adapters in where bwrap cannot
+pairing on                                         # (ADR 0159): enables `pair start` and `join`; absent by default
 ```
 
 Real-executor lines (see "Real executors"):

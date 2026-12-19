@@ -3,8 +3,8 @@
 //! of the certified research artifact (its SHA-256 is pinned here), it adds exactly two tables,
 //! one index and eight triggers, and it is safe to run again on a populated file.
 //!
-//! This file holds the ONE literal pin of the schema version (work #306, simplification S6):
-//! every other test compares with `SCHEMA_VERSION`, so the next step bumps one line here.
+//! The ONE literal pin of the schema version lives in `pairing_schema.rs` since step 14 (work
+//! #306, simplification S6); this file only checks that step 13 is part of the history.
 
 mod responsibility_support;
 use std::sync::Arc;
@@ -31,9 +31,9 @@ fn version(p: &std::path::Path) -> i64 {
 }
 
 #[test]
-fn the_schema_version_is_thirteen() {
-    // The one literal pin (S6).
-    assert_eq!(SCHEMA_VERSION, 13);
+fn the_schema_history_includes_step_13() {
+    // Not a literal pin (S6: that is `pairing_schema.rs`); step 13 must stay in the history.
+    assert!(std::hint::black_box(SCHEMA_VERSION) >= 13);
 }
 
 #[test]
@@ -95,7 +95,7 @@ fn a_schema_12_file_gains_both_tables_empty_and_keeps_its_state() {
     let dump = core.store().canonical_dump().unwrap();
     let headers: Vec<&str> = dump.lines().filter(|l| l.starts_with("# ")).collect();
     assert_eq!(
-        headers,
+        headers[..13],
         [
             "# goals",
             "# goal_scope",
@@ -111,9 +111,9 @@ fn a_schema_12_file_gains_both_tables_empty_and_keeps_its_state() {
             "# responsibilities",
             "# responsibility_log",
         ],
-        "13 tables in DUMPED order"
+        "the first 13 tables in DUMPED order"
     );
-    assert!(dump.ends_with("# responsibilities\n# responsibility_log\n"));
+    assert!(dump.contains("\n# responsibilities\n# responsibility_log\n"));
     drop(core);
 
     let c = Connection::open(&p).unwrap();
