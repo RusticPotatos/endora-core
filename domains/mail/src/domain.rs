@@ -6,9 +6,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+pub mod availability;
 mod bills;
 pub mod calendar;
 mod caution;
+pub mod outreach_scrub;
+pub mod quarantine;
 mod sorting;
 mod text;
 
