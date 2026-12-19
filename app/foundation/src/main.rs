@@ -9,6 +9,7 @@
 mod actions;
 mod adapters;
 mod diagnosis;
+mod pairing_http;
 mod probes;
 
 /// Set when a write to stdout failed (a closed pipe, a full disk): the exit code then says so.
@@ -40,6 +41,8 @@ macro_rules! eprintln {
         let _ = writeln!(std::io::stderr(), $($a)*);
     }};
 }
+
+mod pairing_commands;
 
 use std::path::{Path, PathBuf};
 use std::process::exit;
@@ -146,6 +149,9 @@ struct Settings {
     responsibilities: bool,
     /// `pairing on`: enables `pair start` and `join` (ADR 0159). Absent: off.
     pairing: bool,
+    /// `pairing-listen ADDR`: with `pairing on`, `serve` listens there for paired machines (an
+    /// in-scope IP literal, optional `:PORT`, default 8443; ADR 0159 Slice 8c). Absent: no listener.
+    pairing_listen: Option<std::net::SocketAddr>,
 }
 
 /// Reads the line-based config: `probe <name> <tcp|http|command> <target...> <interval-seconds>`
@@ -333,8 +339,25 @@ fn read_config(path: &Path) -> Result<Settings, String> {
                 }
                 s.pairing = true;
             }
+            Some("pairing-listen") => {
+                if t.len() != 2 {
+                    return Err(at("pairing-listen takes one ADDR"));
+                }
+                if s.pairing_listen.is_some() {
+                    return Err(at("pairing-listen is given twice"));
+                }
+                s.pairing_listen = Some(pairing_commands::parse_listen(t[1]).ok_or_else(|| {
+                    at(&format!(
+                        "pairing-listen {}",
+                        pairing_commands::LISTEN_WORDS
+                    ))
+                })?);
+            }
             Some(other) => return Err(at(&format!("cannot read `{other}`"))),
         }
+    }
+    if s.pairing_listen.is_some() && !s.pairing {
+        return Err("pairing-listen needs pairing on".into());
     }
     // The pages source is checked once, here, so a bad directory or bound refuses the config
     // before any database is opened (it is made again when the capability is registered).
@@ -561,17 +584,18 @@ const SPECS: &[Spec] = &[
     spec("responsibility show", &[], &[], &["ID"]),
     spec(
         "pair start",
-        &[("--role", 1), ("--ttl", 1), ("--label", 1)],
+        &[("--role", 1), ("--ttl", 1), ("--label", 1), ("--bind", 1)],
         &["--role"],
         &[],
     ),
     spec("pair list", &[], &[], &[]),
     spec("pair revoke", &[], &[], &["PEER_ID"]),
+    spec("pair bind-slot", &[], &[], &["SLOT", "TARGET"]),
     spec("join", &[("--label", 1)], &[], &["ENDPOINT"]),
 ];
 
 /// The one-line usage an unknown command is answered with.
-const USAGE_LINE: &str = "usage: endora-foundation [--db F] [--config F] [--token-file F] goal add|routine add|routine pause|routine resume|routine retire|repair add|notices|notices ack|git-task|publish|run-due|serve|status|init|accept|decline|confirm-criterion|stop|resume|resume-goal|overall-cap|evidence|verify-evidence|backup|capabilities|responsibilities|responsibility show|pair start|pair list|pair revoke|join (amounts are micro-USD: 1 USD = 1,000,000; --cap and overall-cap take them; see --help)";
+const USAGE_LINE: &str = "usage: endora-foundation [--db F] [--config F] [--token-file F] goal add|routine add|routine pause|routine resume|routine retire|repair add|notices|notices ack|git-task|publish|run-due|serve|status|init|accept|decline|confirm-criterion|stop|resume|resume-goal|overall-cap|evidence|verify-evidence|backup|capabilities|responsibilities|responsibility show|pair start|pair list|pair revoke|pair bind-slot|join (amounts are micro-USD: 1 USD = 1,000,000; --cap and overall-cap take them; see --help)";
 
 /// What `--help`, `-h` and `help` print (to stdout, exit 0, no database opened).
 const HELP: &str = "endora-foundation: the foundation's command line (plain text over one SQLite file)
@@ -633,6 +657,11 @@ commands (OWNER = needs the owner token file; without it, or with a wrong one: e
   join ENDPOINT [--label NAME]   OWNER: answer an offer from another machine (same config line)
   pair list           every pairing, its state, peer, slot and grants (read-only; never needs the line)
   pair revoke PEER_ID OWNER: end a pairing now, offline, on this machine (never needs the line)
+  pair start ... [--bind ADDR]   listen on ADDR (an IP on this network, optional :PORT; default:
+                      the pairing-listen line, else loopback port 8443) for the pairing window
+  join ENDPOINT [--label NAME]   reads the code from the keyboard or stdin, never from the command line
+  pair bind-slot SLOT this-machine|PEER_ID   OWNER: say which machine is node-primary or
+                      node-watchdog (needs the line `pairing on`; works offline)
 
 amounts are micro-USD: 1 USD = 1,000,000.
 
@@ -661,10 +690,13 @@ EXPERIMENTAL). Any other value refuses the config before the database opens. Not
 responsibility: no command adds, revokes or reconciles one yet, and run-due and serve do not look at them.
 
 pairing: a config line `pairing on` enables `pair start` and `join` (ADR 0159, EXPERIMENTAL). Any
-other value refuses the config before the database opens. This build has no pairing transport: both
-commands check everything, then exit 2 and write nothing. `pair list` and `pair revoke` always work,
-because revoking only removes trust. Pairing keys live beside the database in DB.pairing-keys/ and
-are not included by `backup`.
+other value refuses the config before the database opens. The two machines talk over TLS 1.3 with
+their pairing keys pinned (no certificate authority) after the owner compares six digits on both
+screens; with the line, `serve` and `run-due` also send heartbeats to paired machines. `pair list` and
+`pair revoke` always work, because revoking only removes trust. Pairing keys live beside the
+database in DB.pairing-keys/ and are not included by `backup`.
+pairing-listen ADDR: with pairing on, serve listens on ADDR for paired machines
+(TLS 1.3, the pairing keys pinned). Absent: serve opens no listener.
 
 exit codes: 0 ok, 1 error (a mistake in the command line, an unknown id, a failed run),
             2 refused by authority (the reason is printed).
@@ -769,6 +801,11 @@ fn check_words(w: &[String]) -> Result<(), Fail> {
         } else {
             plain += 1;
             if plain > spec.plain.len() {
+                if spec.name == "join" {
+                    return Err(Fail::Error(
+                        "join takes one ENDPOINT; the code is read from the keyboard or stdin, never from the command line".into(),
+                    ));
+                }
                 return Err(Fail::Error(format!(
                     "unexpected argument `{x}` for {} (see --help)",
                     spec.name
@@ -1510,8 +1547,13 @@ fn publish_snapshot(core: &Core, s: &Settings) {
 }
 
 /// `run-due` as a command: what `run_due` printed, or one line saying why it printed nothing.
-fn run_due_command(core: &Core, s: &Settings) -> Out {
-    if !run_tick(core, s)? {
+fn run_due_command(core: &Core, s: &Settings, db: &Path) -> Out {
+    let ran = run_tick(core, s);
+    if s.pairing {
+        // One heartbeat round after the run (ADR 0159 Slice 8c): read-only keys, no listener.
+        pairing_commands::run_due_tick(core, db);
+    }
+    if !ran? {
         let n = core.store().routines().map_err(err)?.len();
         if n == 0 {
             println!("no routines: a goal needs a routine to make items");
@@ -1549,13 +1591,20 @@ fn run_due_command(core: &Core, s: &Settings) -> Out {
 /// `serve --every <seconds>`: `run-due` in a loop, for a container or a service manager. The owner's
 /// stop switch pauses it (said once per pause) instead of ending it; SIGTERM or SIGINT ends it
 /// cleanly between two runs (exit 0). A failed run is reported and the loop goes on.
-fn serve(core: &Core, s: &Settings, w: &[String]) -> Out {
+fn serve(core: &Core, s: &Settings, db: &Path, w: &[String]) -> Out {
     let every = seconds(need(w, "--every")?, "--every")?;
     let stop = Arc::new(AtomicBool::new(false));
     for sig in [SIGTERM, SIGINT] {
         signal_hook::flag::register(sig, Arc::clone(&stop)).map_err(err)?;
     }
     println!("serving: run-due every {every} s (SIGTERM stops)");
+    // With `pairing on`: the listener (when `pairing-listen` is set) and a heartbeat round every
+    // 60 s on its own clock; the inbox is answered every 50 ms step (ADR 0159 Slice 8c).
+    let mut pairing = if s.pairing {
+        Some(pairing_commands::serve_runtime(core, s, db)?)
+    } else {
+        None
+    };
     let mut paused = false;
     while !stop.load(Ordering::Relaxed) {
         match run_tick(core, s) {
@@ -1572,8 +1621,14 @@ fn serve(core: &Core, s: &Settings, w: &[String]) -> Out {
             .checked_add(Duration::from_secs(u64::try_from(every).unwrap_or(1)))
             .ok_or_else(|| Fail::Error("--every is too long for this clock".into()))?;
         while Instant::now() < until && !stop.load(Ordering::Relaxed) {
+            if let Some(p) = pairing.as_mut() {
+                p.step(core);
+            }
             std::thread::sleep(Duration::from_millis(50));
         }
+    }
+    if let Some(p) = pairing {
+        p.stop();
     }
     println!("stopping on signal");
     Ok(())
@@ -1865,8 +1920,8 @@ fn dispatch(core: &Core, auth: &Auth, s: &Settings, db: &Path, w: &[String]) -> 
                 ))),
             }
         }
-        (Some("run-due"), _) => run_due_command(core, s),
-        (Some("serve"), _) => serve(core, s, w),
+        (Some("run-due"), _) => run_due_command(core, s, db),
+        (Some("serve"), _) => serve(core, s, db, w),
         (Some("notices"), Some("ack")) => notices_ack(core, auth, w),
         (Some("notices"), _) => notices_list(core, w),
         (Some("diagnoses"), _) => diagnoses_list(core),
@@ -2044,14 +2099,11 @@ fn dispatch(core: &Core, auth: &Auth, s: &Settings, db: &Path, w: &[String]) -> 
         }
         (Some("responsibilities"), _) => responsibilities_list(core),
         (Some("responsibility"), Some("show")) => responsibility_show(core, w),
-        (Some("pair"), Some("start")) | (Some("join"), _) => {
-            // Every local check passed before the database opened; the owner is proved; there
-            // is no transport to carry the ceremony (8c), so nothing is made or written.
-            auth.prove(core)?;
-            Err(Fail::Refused(PAIRING_TRANSPORT_ABSENT.into()))
-        }
+        (Some("pair"), Some("start")) => pairing_commands::pair_start(core, auth, s, db, w),
+        (Some("join"), _) => pairing_commands::join(core, auth, db, w),
+        (Some("pair"), Some("bind-slot")) => pairing_commands::bind_slot(core, auth, w),
         (Some("pair"), Some("list")) => pair_list(core, db),
-        (Some("pair"), Some("revoke")) => pair_revoke(core, auth, db, w),
+        (Some("pair"), Some("revoke")) => pair_revoke(core, auth, s, db, w),
         _ => Err(Fail::Error(USAGE_LINE.into())),
     }
 }
@@ -2097,7 +2149,7 @@ fn pair_list(core: &Core, db: &Path) -> Out {
 }
 
 /// `pair revoke PEER_ID`: ends the pairing now, offline, on this machine (owner; never gated).
-fn pair_revoke(core: &Core, auth: &Auth, db: &Path, w: &[String]) -> Out {
+fn pair_revoke(core: &Core, auth: &Auth, s: &Settings, db: &Path, w: &[String]) -> Out {
     let proof = auth.prove(core)?;
     let peer = w
         .get(2)
@@ -2120,20 +2172,38 @@ fn pair_revoke(core: &Core, auth: &Auth, db: &Path, w: &[String]) -> Out {
     if !done.key_forgotten {
         eprintln!("warning: the pairing's key file could not be removed; remove it by hand");
     }
+    if s.pairing {
+        // The signed notice (made before the key was forgotten) is kept, and a joiner pushes it
+        // once now (ADR 0159 Slice 8c); the revoke stands either way.
+        pairing_commands::after_revoke(core, db, done.pairing_id, done.notice.as_deref());
+    }
     Ok(())
 }
 
-/// Checks `pair start` and `join` before anything is opened: the config line, then every value,
-/// refused (exit 1) without echoing it.
+/// Checks `pair start`, `join` and `pair bind-slot` before anything is opened: the config line,
+/// then every value, refused (exit 1) without echoing it.
 fn check_pairing_words(settings: &Settings, w: &[String]) -> Out {
     let starts = w.first().map(String::as_str) == Some("pair")
         && w.get(1).map(String::as_str) == Some("start");
     let joins = w.first().map(String::as_str) == Some("join");
-    if !(starts || joins) {
+    let binds = w.first().map(String::as_str) == Some("pair")
+        && w.get(1).map(String::as_str) == Some("bind-slot");
+    if !(starts || joins || binds) {
         return Ok(());
     }
     if !settings.pairing {
         return Err(Fail::Refused(PAIRING_OFF.into()));
+    }
+    if binds {
+        let slot = w.get(2).map_or("", String::as_str);
+        if endora_foundation::domain::responsibility::Node::from_name(slot).is_none() {
+            return Err(Fail::Error(pairing_commands::SLOT_WORDS.into()));
+        }
+        let target = w.get(3).map_or("", String::as_str);
+        if target != "this-machine" && PeerId::from_hex(target).is_none() {
+            return Err(Fail::Error(pairing_commands::TARGET_WORDS.into()));
+        }
+        return Ok(());
     }
     if let Some(label) = flag(w, "--label") {
         if Label::from_wire(label).is_none() {
@@ -2159,6 +2229,12 @@ fn check_pairing_words(settings: &Settings, w: &[String]) -> Out {
                     rules.ttl_min_s, rules.ttl_max_s
                 )));
             }
+        }
+        if flag(w, "--bind").is_some_and(|b| pairing_commands::parse_listen(b).is_none()) {
+            return Err(Fail::Error(format!(
+                "--bind {}",
+                pairing_commands::LISTEN_WORDS
+            )));
         }
         return Ok(());
     }
@@ -2306,12 +2382,9 @@ fn responsibility_show(core: &Core, w: &[String]) -> Out {
     Ok(())
 }
 
-/// What `pair start` and `join` answer when the config has no `pairing on` line.
+/// What `pair start`, `join` and `pair bind-slot` answer when the config has no `pairing on` line.
 const PAIRING_OFF: &str =
     "refused: pairing is off (no `pairing on` line in the config); nothing was opened";
-/// What `pair start` and `join` answer once every check passed: this build cannot carry them.
-const PAIRING_TRANSPORT_ABSENT: &str =
-    "refused: the pairing transport is not in this build (Slice 8c); nothing was written";
 
 /// What the responsibility commands answer when the config has no `responsibilities on` line.
 const RESPONSIBILITIES_OFF: &str = "refused: responsibilities are off (no `responsibilities on` line in the config); nothing was opened";

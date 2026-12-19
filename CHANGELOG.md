@@ -7,6 +7,26 @@ tagged release.
 
 ## [Unreleased]
 
+### Added (core: pairing transport and heartbeat loop, work #297, Slice 8c, EXPERIMENTAL, default off)
+
+- The port `PairingTransport` and the notice store `PairingNoticeStore` (`application/pairing_transport.rs`,
+  `infrastructure/pairing_notices.rs`), with `Core::pairing_tick` (heartbeats every 60 s on the pinned route, one
+  line per pairing whose outcome changed, one pairing's failure never stops another), `pairing_inbound` and
+  `pair_revoke_notice`. No schema change, no new table.
+- The HTTPS adapter `app/foundation/src/pairing_http.rs`: TLS 1.3 only with RFC 7250 raw public keys (no
+  certificate, no certificate authority), the pin decided inside the handshake, SNI key selection, a hand-written
+  HTTP/1.1 codec with fixed caps and timeouts, no redirects. `rustls` 0.23.43 becomes an edge of
+  `endora-foundation-cli` (one line in the lock file, 0 new packages).
+- The ceremony commands: `pair start` runs its own listener (`--bind ADDR`), prints the code once and asks the owner
+  to compare the six-digit SAS; `join ENDPOINT` reads the code from stdin, never from the command line. `pair
+  bind-slot SLOT this-machine|PEER_ID` binds `node-primary` or `node-watchdog` offline.
+- A config line `pairing-listen ADDR` (needs `pairing on`): where `serve` listens for paired machines; `serve` and
+  `run-due` send heartbeats with `pairing on`. Each tick appends this machine's own liveness row at most once per
+  120 s (no row is written under the peer's slot).
+- Revoke notices: `pair revoke` keeps the signed notice beside the keys for 7 days; the issuer serves it, a joiner
+  pushes it until heard.
+- Not built: owner-issued grants (8d), a run between two real machines.
+
 ### Added (core: peer pairing store and service, work #296, Slice 8b, EXPERIMENTAL, default off, schema 14)
 
 - Schema 14 adds `pairings`, `pairing_grants`, `revoked_peer_keys` and `node_slots`, with 3 indexes and 25

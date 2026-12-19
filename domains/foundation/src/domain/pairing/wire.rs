@@ -566,7 +566,7 @@ fn typed(kind: &str, f: &Fields<'_>) -> Option<Message> {
 
 /// `YYYY-MM-DDTHH:MM:SSZ` exactly, a real calendar date and time (year 1 to 9999, no leap
 /// second), as seconds since the epoch. Pure: a days-from-civil count, no clock.
-fn epoch_seconds(text: &str) -> Option<EpochSeconds> {
+pub(crate) fn epoch_seconds(text: &str) -> Option<EpochSeconds> {
     let b = text.as_bytes();
     if b.len() != 20
         || b[4] != b'-'

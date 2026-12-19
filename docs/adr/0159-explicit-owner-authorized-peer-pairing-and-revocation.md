@@ -96,8 +96,34 @@ for 8c to deliver; it is signed before the key is unlinked. The Rust tests mirro
 60 single and 10 layered planted defects): every one of the 25 triggers removed alone is caught by its named check,
 and 10 layered pairs are each masked alone and caught together.
 
+## Slice 8c
+
+Built in work #315 (specification of work #297, with the #299 and #306 CF1 withdrawal of D13(b)). D1: the transport
+is a port in the application (`PairingTransport`, `PairingNoticeStore`) with its adapter in the composition root
+(`app/foundation/src/pairing_http.rs`), the only file that names `rustls` or opens a listening socket; the
+foundation crate gains no TLS, HTTP or async dependency. D3 to D7: TLS 1.3 only with the ring provider passed
+explicitly; RFC 7250 raw Ed25519 public keys, no certificate and no certificate authority; the listener picks a key
+per handshake by SNI (`offer.pairing.invalid`, `OWN_ID.pairing.invalid`; any other name aborts the handshake); the
+client decides the pin inside the handshake, before any HTTP byte, for every pinned route and the ceremony POST; the
+hello is the one unpinned request of the ceremony and its key must equal the TLS key. D11: a hand-written HTTP/1.1
+codec with fixed caps (65,536-byte bodies both ways, 413 before a body byte is read, 8,192 header bytes and 32
+lines, 1 to 7 length digits, no `Transfer-Encoding`, no redirects, 8 connections, one request per connection) and
+fixed timeouts. D13: each tick appends this machine's own node-level heartbeat row at most once per 120 s; D13(b),
+a row written under the peer's slot by the receiver, is withdrawn and never written. D14: a pairing's failure is
+one line for that pairing and never stops the others. D18: a revoke's signed notice is kept as
+`DB.pairing-keys/OWN_ID.notice` for 7 days from `ended_ms`, served on the notice channel with the listener's own
+notice key (made at bind, swept after a crash, forgotten at stop), pushed by a joiner until heard, and a body from
+the unpinned notice route counts only when it is a `revoke` that verifies under the pinned key. D19: the listener
+never touches Core; requests cross a bounded inbox to the loop thread, and the pin long poll waits on a slot shared
+with the owner's prompt. D22: `rustls` 0.23.43 is an edge of `endora-foundation-cli` only (one line in the lock
+file, 0 new packages), after the owner's dependency review. D23: `pair start` runs its own listener for the window
+(`--bind`, else the `pairing-listen` line, else loopback port 8443); `serve` listens only with `pairing-listen`.
+D25: keys are never cached; every handshake signs through `PairingCrypto`, so a forgotten key serves no new
+handshake. The simulator of the specification (D21) ran 22 scenarios; the Rust tests cover the same ground on real
+rustls over loopback, including two real processes pairing, a heartbeat and a revoke heard after a restart.
+
 ## Not built
 
-The transport, TLS with pinned keys, a LAN listener, heartbeats between real machines, revocation notice delivery,
-key rotation for a live pairing, grants for consequential effects, and any discovery. No message type installs, starts
-or upgrades software, and none will.
+Key rotation for a live pairing, grants issued by the owner node (8d), grants for consequential effects, a run
+between two real machines, reconcile wired into run-due, and any discovery. No message type installs, starts or
+upgrades software, and none will.

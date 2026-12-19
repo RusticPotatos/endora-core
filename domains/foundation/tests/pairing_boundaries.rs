@@ -122,3 +122,62 @@ fn the_domain_stays_free_of_ring_and_of_the_new_adapters() {
         );
     }
 }
+
+/// Slice 8c (section 8.1): the transport port, the loop and the notice store speak bytes,
+/// endpoints and keys only.
+const TRANSPORT_FILES: [&str; 2] = [
+    "src/application/pairing_transport.rs",
+    "src/infrastructure/pairing_notices.rs",
+];
+
+const TRANSPORT_TOKENS: [&str; 12] = [
+    "TcpListener",
+    "TcpStream",
+    "UdpSocket",
+    "ToSocketAddrs",
+    "std::net",
+    "std::process",
+    "std::thread",
+    "rustls",
+    "ureq",
+    "reqwest",
+    "tokio",
+    "hyper",
+];
+
+#[test]
+fn the_transport_port_and_the_notice_store_open_no_network_and_spawn_nothing() {
+    for f in TRANSPORT_FILES {
+        let text = std::fs::read_to_string(root().join(f)).unwrap();
+        assert!(text.len() > 1000, "{f} is real code");
+        assert_eq!(hits(&text, &TRANSPORT_TOKENS), Vec::<String>::new(), "{f}");
+        assert!(hits(&text, &["ring::"]).is_empty(), "{f}: no crypto crate");
+    }
+    // The 8b service file now also stays clear of std::net, threads and TLS.
+    let service = std::fs::read_to_string(root().join("src/application/pairing.rs")).unwrap();
+    assert_eq!(hits(&service, &TRANSPORT_TOKENS), Vec::<String>::new());
+}
+
+#[test]
+fn the_transport_scan_has_teeth() {
+    assert_eq!(
+        hits("use std::net::SocketAddr;", &TRANSPORT_TOKENS),
+        ["std::net"]
+    );
+    assert_eq!(
+        hits("let h = std::thread::spawn(f);", &TRANSPORT_TOKENS),
+        ["std::thread"]
+    );
+    assert_eq!(hits("use rustls::Stream;", &TRANSPORT_TOKENS), ["rustls"]);
+    assert!(hits("/// rustls in a doc comment", &TRANSPORT_TOKENS).is_empty());
+}
+
+#[test]
+fn no_source_file_of_the_crate_names_rustls() {
+    let mut files = Vec::new();
+    rust_files(&root().join("src"), &mut files);
+    for p in files {
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert!(hits(&text, &["rustls"]).is_empty(), "{}", p.display());
+    }
+}

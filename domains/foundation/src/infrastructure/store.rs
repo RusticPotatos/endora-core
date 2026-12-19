@@ -3120,6 +3120,54 @@ impl Store {
     }
 }
 
+/// Slice 8c (ADR 0159, section 6.3): node-level liveness rows for the pairing loop.
+impl Store {
+    /// Appends a node-level `heartbeat` row for `node` at `at_ms` unless one exists after
+    /// `at_ms - min_gap_ms`, in one `BEGIN IMMEDIATE`. `Ok(true)` when a row was written.
+    ///
+    /// # Errors
+    /// [`RepositoryError::Backend`].
+    pub(crate) fn append_node_heartbeat(
+        &self,
+        node: Node,
+        at_ms: i64,
+        min_gap_ms: i64,
+    ) -> Res<bool> {
+        let c = self.db.lock()?;
+        c.execute_batch("BEGIN IMMEDIATE").map_err(backend)?;
+        let done = (|| -> Res<bool> {
+            let recent: i64 = c
+                .query_row(
+                    "SELECT COUNT(*) FROM responsibility_log WHERE responsibility_id IS NULL AND scheduled_ms IS NULL AND kind = 'heartbeat' AND node = ?1 AND at_ms > ?2",
+                    params![node.name(), at_ms.saturating_sub(min_gap_ms)],
+                    |r| r.get(0),
+                )
+                .map_err(backend)?;
+            if recent > 0 {
+                return Ok(false);
+            }
+            insert_log_row(
+                &c,
+                &NewLogRow {
+                    node,
+                    responsibility: None,
+                    occurrence_id: None,
+                    scheduled_ms: None,
+                    kind: RecordKind::Heartbeat,
+                    state: None,
+                    reason: None,
+                    dedupe_key: None,
+                    fence_token: None,
+                    detail: "{}".to_owned(),
+                    at_ms,
+                },
+            )?;
+            Ok(true)
+        })();
+        commit_or_rollback(&c, done)
+    }
+}
+
 fn read_pairing(c: &Connection, id: i64) -> Res<Option<StoredPairing>> {
     let mut rows = col(
         c,
