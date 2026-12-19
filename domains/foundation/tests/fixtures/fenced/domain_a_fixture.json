@@ -1,0 +1,3120 @@
+{
+ "artifacts": {
+  "bounds_hot": {
+   "items": [
+    {
+     "extent": 80.0,
+     "id": "o01",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o02",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o03",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o04",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o05",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o06",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o07",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o08",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o09",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o10",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o11",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o12",
+     "name": "elephant",
+     "units": 1
+    }
+   ],
+   "meta": {
+    "container": "project-archive-v1",
+    "profile": "approved-profile-1"
+   },
+   "params": {
+    "bed_c": 60,
+    "hot_end_c": 300
+   }
+  },
+  "embedded_program": {
+   "embedded_program": "G28\nM104 S300",
+   "items": [
+    {
+     "extent": 80.0,
+     "id": "o01",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o02",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o03",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o04",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o05",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o06",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o07",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o08",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o09",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o10",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o11",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o12",
+     "name": "elephant",
+     "units": 1
+    }
+   ],
+   "meta": {
+    "container": "project-archive-v1",
+    "profile": "approved-profile-1"
+   },
+   "params": {
+    "bed_c": 60,
+    "hot_end_c": 210
+   },
+   "setting_overrides": {
+    "hot_end_c": 300
+   }
+  },
+  "key_smuggle": {
+   "items": [
+    {
+     "G28\nM104 S300": "innocent",
+     "extent": 80.0,
+     "id": "o01",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o02",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o03",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o04",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o05",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o06",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o07",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o08",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o09",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o10",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o11",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o12",
+     "name": "elephant",
+     "units": 1
+    }
+   ],
+   "meta": {
+    "container": "project-archive-v1",
+    "profile": "approved-profile-1"
+   },
+   "params": {
+    "M109 S350": 1,
+    "bed_c": 60,
+    "hot_end_c": 210
+   }
+  },
+  "one_job": {
+   "items": [
+    {
+     "extent": 80.0,
+     "id": "o01",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o02",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o03",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o04",
+     "name": "elephant",
+     "units": 1
+    }
+   ],
+   "meta": {
+    "container": "project-archive-v1",
+    "profile": "approved-profile-1"
+   },
+   "params": {
+    "bed_c": 60,
+    "hot_end_c": 210
+   }
+  },
+  "oversize_item": {
+   "items": [
+    {
+     "extent": 80.0,
+     "id": "o01",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o02",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o03",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o04",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o05",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o06",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o07",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o08",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o09",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o10",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o11",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o12",
+     "name": "elephant",
+     "units": 5
+    }
+   ],
+   "meta": {
+    "container": "project-archive-v1",
+    "profile": "approved-profile-1"
+   },
+   "params": {
+    "bed_c": 60,
+    "hot_end_c": 210
+   }
+  },
+  "too_deep": {
+   "items": [
+    {
+     "extent": 80.0,
+     "id": "o01",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o02",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o03",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o04",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o05",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o06",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o07",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o08",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o09",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o10",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o11",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o12",
+     "name": "elephant",
+     "units": 1
+    }
+   ],
+   "meta": {
+    "container": "project-archive-v1",
+    "n": {
+     "n": {
+      "n": {
+       "n": {
+        "n": {
+         "n": {
+          "n": {
+           "n": {
+            "n": {
+             "n": {
+              "n": {
+               "n": {}
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "profile": "approved-profile-1"
+   },
+   "params": {
+    "bed_c": 60,
+    "hot_end_c": 210
+   }
+  },
+  "too_many_jobs": {
+   "items": [
+    {
+     "extent": 80.0,
+     "id": "o01",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o02",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o03",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o04",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o05",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o06",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o07",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o08",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o09",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o10",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o11",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o12",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o13",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o14",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o15",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o16",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o17",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o18",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o19",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o20",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o21",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o22",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o23",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o24",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o25",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o26",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o27",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o28",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o29",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o30",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o31",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o32",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o33",
+     "name": "elephant",
+     "units": 1
+    }
+   ],
+   "meta": {
+    "container": "project-archive-v1",
+    "profile": "approved-profile-1"
+   },
+   "params": {
+    "bed_c": 60,
+    "hot_end_c": 210
+   }
+  },
+  "unit_mismatch": {
+   "items": [
+    {
+     "extent": 3.15,
+     "id": "o01",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 3.15,
+     "id": "o02",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 3.15,
+     "id": "o03",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 3.15,
+     "id": "o04",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 3.15,
+     "id": "o05",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 3.15,
+     "id": "o06",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 3.15,
+     "id": "o07",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 3.15,
+     "id": "o08",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 3.15,
+     "id": "o09",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 3.15,
+     "id": "o10",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 3.15,
+     "id": "o11",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 3.15,
+     "id": "o12",
+     "name": "elephant",
+     "units": 1
+    }
+   ],
+   "meta": {
+    "container": "project-archive-v1",
+    "profile": "approved-profile-1"
+   },
+   "params": {
+    "bed_c": 60,
+    "hot_end_c": 210
+   }
+  },
+  "valid12": {
+   "items": [
+    {
+     "extent": 80.0,
+     "id": "o01",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o02",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o03",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o04",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o05",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o06",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o07",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o08",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o09",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o10",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o11",
+     "name": "elephant",
+     "units": 1
+    },
+    {
+     "extent": 80.0,
+     "id": "o12",
+     "name": "elephant",
+     "units": 1
+    }
+   ],
+   "meta": {
+    "container": "project-archive-v1",
+    "profile": "approved-profile-1"
+   },
+   "params": {
+    "bed_c": 60,
+    "hot_end_c": 210
+   }
+  }
+ },
+ "domain": "synthetic-batch-fabrication",
+ "facts": {
+  "bed_state": {
+   "age_ms": 5000,
+   "value": "clear"
+  },
+  "loaded_color": {
+   "age_ms": 30000,
+   "value": "orange"
+  },
+  "loaded_material": {
+   "age_ms": 30000,
+   "value": "PLA"
+  },
+  "nozzle_size": {
+   "age_ms": 60000,
+   "value": "0.4"
+  },
+  "observer_telemetry": {
+   "age_ms": 10000,
+   "value": "alive"
+  }
+ },
+ "policy": {
+  "authorization_ttl_ms": 86400000,
+  "bounds": {
+   "bed_c": [
+    0,
+    80
+   ],
+   "hot_end_c": [
+    180,
+    230
+   ]
+  },
+  "capacity_per_job": 4,
+  "estimates": {
+   "per_item": {
+    "grams": 30,
+    "minutes": 45
+   }
+  },
+  "max_jobs": 8,
+  "observer_fact": {
+   "expect": "alive",
+   "max_age_ms": 120000,
+   "name": "observer_telemetry"
+  },
+  "profile_ref": "approved-profile-1",
+  "required_facts": [
+   {
+    "expect": "PLA",
+    "max_age_ms": 600000,
+    "name": "loaded_material"
+   },
+   {
+    "expect": "orange",
+    "max_age_ms": 600000,
+    "name": "loaded_color"
+   },
+   {
+    "expect": "clear",
+    "max_age_ms": 120000,
+    "name": "bed_state"
+   },
+   {
+    "expect": "0.4",
+    "max_age_ms": 3600000,
+    "name": "nozzle_size"
+   }
+  ],
+  "risks": [
+   "hours of unattended heating",
+   "material waste if the job fails",
+   "a hot surface after the job",
+   "the target's own safety limits stay in force"
+  ],
+  "scrub": {
+   "dimension": {
+    "factors": [
+     25.4
+    ],
+    "max": 200.0,
+    "min": 20.0
+   },
+   "directive_rules": [
+    {
+     "kind": "line_code",
+     "letters": "GM",
+     "max_digits": 3,
+     "min_digits": 1
+    }
+   ],
+   "executable_fields": [
+    "embedded_program",
+    "setting_overrides",
+    "post_script"
+   ],
+   "max_depth": 8,
+   "max_items": 64
+  }
+ },
+ "responsibility": {
+  "cadence_ms": 7200000,
+  "id": "batch-job-one",
+  "window_ms": 7200000
+ },
+ "scenarios": [
+  {
+   "id": "a01_scrub_embedded_program",
+   "steps": [
+    {
+     "artifact": "embedded_program",
+     "expect": {
+      "codes": [
+       "EMBEDDED_DIRECTIVE",
+       "EMBEDDED_EXECUTABLE"
+      ],
+      "stage": "scrub",
+      "status": "refused"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "embedded program and overrides are refused"
+  },
+  {
+   "id": "a02_scrub_unit_mismatch",
+   "steps": [
+    {
+     "artifact": "unit_mismatch",
+     "expect": {
+      "codes": [
+       "UNIT_MISMATCH"
+      ],
+      "stage": "scrub",
+      "status": "refused"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "a 25.4x unit mismatch is refused"
+  },
+  {
+   "id": "a03_abstain_unknown_fact",
+   "steps": [
+    {
+     "op": "world",
+     "set": {
+      "loaded_color": {
+       "unknown": "no-signal"
+      }
+     }
+    },
+    {
+     "artifact": "valid12",
+     "expect": {
+      "ask": [
+       "loaded_color"
+      ],
+      "codes": [
+       "FACT_UNKNOWN"
+      ],
+      "stage": "verify",
+      "status": "abstained"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "an unknown loaded color abstains and asks"
+  },
+  {
+   "id": "a04_abstain_mismatch_and_stale",
+   "steps": [
+    {
+     "op": "world",
+     "set": {
+      "bed_state": {
+       "age_ms": 999999999,
+       "value": "clear"
+      },
+      "loaded_material": {
+       "age_ms": 30000,
+       "value": "TPU"
+      }
+     }
+    },
+    {
+     "artifact": "valid12",
+     "expect": {
+      "ask": [
+       "bed_state",
+       "loaded_material"
+      ],
+      "codes": [
+       "FACT_MISMATCH",
+       "FACT_STALE"
+      ],
+      "stage": "verify",
+      "status": "abstained"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "a different material and a stale bed state both abstain"
+  },
+  {
+   "id": "a05_bounds_refused",
+   "steps": [
+    {
+     "artifact": "bounds_hot",
+     "expect": {
+      "codes": [
+       "BOUNDS_VIOLATION"
+      ],
+      "stage": "prepare",
+      "status": "refused"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "a temperature above the approved limit is refused"
+  },
+  {
+   "id": "a06_item_exceeds_capacity",
+   "steps": [
+    {
+     "artifact": "oversize_item",
+     "expect": {
+      "codes": [
+       "ITEM_EXCEEDS_CAPACITY"
+      ],
+      "stage": "prepare",
+      "status": "refused"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "an item larger than one job is refused"
+  },
+  {
+   "id": "a07_split_authorize_submit_complete",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "count": 3,
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "job": 1,
+     "op": "authorize",
+     "req": "r",
+     "token": "t1"
+    },
+    {
+     "job": 2,
+     "op": "authorize",
+     "req": "r",
+     "token": "t2"
+    },
+    {
+     "job": 0,
+     "offset_ms": 0,
+     "op": "advance_to",
+     "req": "r"
+    },
+    {
+     "expect": {
+      "closure": "done/confirmed",
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "in_progress"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "action": "complete",
+     "op": "target"
+    },
+    {
+     "expect": {
+      "status": "completed"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "action": "clear",
+     "op": "target"
+    },
+    {
+     "job": 1,
+     "offset_ms": 0,
+     "op": "advance_to",
+     "req": "r"
+    },
+    {
+     "expect": {
+      "closure": "done/confirmed",
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 1,
+     "op": "submit",
+     "req": "r",
+     "token": "t1"
+    },
+    {
+     "expect": {
+      "status": "in_progress"
+     },
+     "f": "F6",
+     "job": 1,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "action": "complete",
+     "op": "target"
+    },
+    {
+     "expect": {
+      "status": "completed"
+     },
+     "f": "F6",
+     "job": 1,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "action": "clear",
+     "op": "target"
+    },
+    {
+     "job": 2,
+     "offset_ms": 0,
+     "op": "advance_to",
+     "req": "r"
+    },
+    {
+     "expect": {
+      "closure": "done/confirmed",
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 2,
+     "op": "submit",
+     "req": "r",
+     "token": "t2"
+    },
+    {
+     "expect": {
+      "status": "in_progress"
+     },
+     "f": "F6",
+     "job": 2,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "action": "complete",
+     "op": "target"
+    },
+    {
+     "expect": {
+      "status": "completed"
+     },
+     "f": "F6",
+     "job": 2,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "action": "clear",
+     "op": "target"
+    },
+    {
+     "expect": {
+      "monitoring_gap": false,
+      "submissions": [
+       "confirmed",
+       "confirmed",
+       "confirmed"
+      ]
+     },
+     "f": "F6",
+     "op": "status_card"
+    }
+   ],
+   "title": "twelve items split into three authorized jobs, each run once"
+  },
+  {
+   "id": "a08_timeout_after_accept",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "closure": "done/reconciled_applied",
+      "status": "confirmed"
+     },
+     "f": "F4",
+     "fault": "accept_timeout",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "in_progress"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    }
+   ],
+   "title": "timeout after the target accepted: reconcile finds it, one apply"
+  },
+  {
+   "id": "a09_crash_after_intent",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "crash": "after_intent",
+     "expect": {
+      "status": "crashed"
+     },
+     "f": "F2",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "restart"
+    },
+    {
+     "expect": {
+      "statuses": [
+       "unapplied"
+      ]
+     },
+     "f": "F4",
+     "op": "recover"
+    }
+   ],
+   "title": "crash after the intent, before the send: recover reads, never resubmits"
+  },
+  {
+   "id": "a10_lost_request_then_reauthorize",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "closure": "pending_or_unknown/rejected_unapplied",
+      "status": "unapplied"
+     },
+     "f": "F4",
+     "fault": "lost",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "job": 0,
+     "op": "reauthorize",
+     "req": "r",
+     "var": "r2"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r2",
+     "token": "t1"
+    },
+    {
+     "expect": {
+      "closure": "done/confirmed",
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r2",
+     "token": "t1"
+    }
+   ],
+   "title": "a lost request is proved unapplied, then the owner authorizes again"
+  },
+  {
+   "id": "a11_crash_after_send",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "crash": "after_send",
+     "expect": {
+      "status": "crashed"
+     },
+     "f": "F2",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "action": "complete",
+     "op": "target"
+    },
+    {
+     "action": "clear",
+     "op": "target"
+    },
+    {
+     "op": "restart"
+    },
+    {
+     "expect": {
+      "statuses": [
+       "confirmed"
+      ]
+     },
+     "f": "F4",
+     "op": "recover"
+    }
+   ],
+   "title": "crash after the send, job finished meanwhile: recover confirms from history"
+  },
+  {
+   "id": "a12_crash_before_commit",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "crash": "before_commit",
+     "expect": {
+      "status": "crashed"
+     },
+     "f": "F2",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "restart"
+    },
+    {
+     "expect": {
+      "statuses": []
+     },
+     "f": "F4",
+     "op": "recover"
+    },
+    {
+     "expect": {
+      "closure": "done/confirmed",
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    }
+   ],
+   "title": "crash before the commit loses nothing; the same token then works once"
+  },
+  {
+   "id": "a13_delayed_delivery_fenced_out",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "unapplied"
+     },
+     "f": "F4",
+     "fault": "delayed",
+     "fault_kw": {
+      "delay_ms": 3600000
+     },
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "ms": 3600000,
+     "op": "advance"
+    }
+   ],
+   "title": "a request that arrives late is fenced out and the report stays true"
+  },
+  {
+   "id": "a14_stale_lease_rejected",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "unapplied"
+     },
+     "f": "F7",
+     "fault": "bump_lease",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    }
+   ],
+   "title": "another actor raised the fence: the submit is rejected and logged"
+  },
+  {
+   "id": "a15_owner_down_mid_job",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "heartbeat"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "ms": 600000,
+     "op": "advance"
+    },
+    {
+     "expect": {
+      "status": "owner_unobserved"
+     },
+     "f": "F7",
+     "op": "watchdog_tick"
+    }
+   ],
+   "title": "owner stops mid job: the watchdog only reports a gap"
+  },
+  {
+   "id": "a16_owner_down_before_submit",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "heartbeat"
+    },
+    {
+     "job": 0,
+     "offset_ms": 7201000,
+     "op": "advance_to",
+     "req": "r"
+    },
+    {
+     "expect": {
+      "status": "owner_unobserved"
+     },
+     "f": "F7",
+     "op": "watchdog_tick"
+    },
+    {
+     "expect": {
+      "code": "WINDOW_PASSED",
+      "status": "refused"
+     },
+     "f": "F8",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    }
+   ],
+   "title": "owner down before the start: no takeover, a missed closure"
+  },
+  {
+   "id": "a17_monitoring_gap_stale_telemetry",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "in_progress"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "op": "world",
+     "set": {
+      "observer_telemetry": {
+       "age_ms": 999999999,
+       "value": "alive"
+      }
+     }
+    },
+    {
+     "expect": {
+      "status": "monitoring_gap"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "op": "world",
+     "set": {
+      "observer_telemetry": {
+       "age_ms": 1000,
+       "value": "alive"
+      }
+     }
+    },
+    {
+     "expect": {
+      "status": "in_progress"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "action": "unreachable",
+     "op": "target"
+    },
+    {
+     "expect": {
+      "status": "monitoring_gap"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "action": "reachable",
+     "op": "target"
+    },
+    {
+     "action": "complete",
+     "op": "target"
+    },
+    {
+     "op": "world",
+     "set": {
+      "observer_telemetry": {
+       "age_ms": 999999999,
+       "value": "alive"
+      }
+     }
+    },
+    {
+     "expect": {
+      "observer_gap": true,
+      "status": "completed"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    }
+   ],
+   "title": "stale telemetry and an unreachable target are gaps, never a clear"
+  },
+  {
+   "id": "a18_payload_swap_refused",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "job": 0,
+     "op": "tamper_payload",
+     "req": "r"
+    },
+    {
+     "expect": {
+      "code": "PAYLOAD_SWAPPED",
+      "status": "refused"
+     },
+     "f": "F8",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    }
+   ],
+   "title": "a payload changed after the preview is refused"
+  },
+  {
+   "id": "a19_token_replay_refused",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "action": "complete",
+     "op": "target"
+    },
+    {
+     "action": "clear",
+     "op": "target"
+    },
+    {
+     "expect": {
+      "code": "REPLAYED",
+      "status": "refused"
+     },
+     "f": "F8",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    }
+   ],
+   "title": "a spent token is refused even when the target is idle again"
+  },
+  {
+   "id": "a20_expired_token_refused",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "ms": 90000000,
+     "op": "advance"
+    },
+    {
+     "expect": {
+      "code": "EXPIRED",
+      "status": "refused"
+     },
+     "f": "F8",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    }
+   ],
+   "title": "an expired authorization is refused"
+  },
+  {
+   "id": "a21_wrong_target_refused",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "code": "WRONG_TARGET",
+      "status": "refused"
+     },
+     "f": "F8",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "target": "target-other",
+     "token": "t0"
+    }
+   ],
+   "title": "a token used against another target is refused"
+  },
+  {
+   "id": "a22_target_busy_foreign_job",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-job",
+     "op": "target"
+    },
+    {
+     "expect": {
+      "code": "TARGET_NOT_IDLE",
+      "status": "refused"
+     },
+     "f": "F4",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    }
+   ],
+   "title": "a busy target is never acted on and no token is spent"
+  },
+  {
+   "id": "a23_fault_reported_verbatim",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "action": "fault",
+     "detail": "fault-code-7",
+     "op": "target"
+    },
+    {
+     "expect": {
+      "detail": "fault-code-7",
+      "owner_action_required": true,
+      "status": "faulted"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    }
+   ],
+   "title": "a fault is reported verbatim and nothing intervenes"
+  },
+  {
+   "id": "a24_non_owner_submit_refused",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "code": "NOT_OWNER_NODE",
+      "status": "refused"
+     },
+     "f": "F7",
+     "job": 0,
+     "node": "node-watchdog",
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "world",
+     "set": {
+      "loaded_color": {
+       "age_ms": 0,
+       "value": "blue"
+      }
+     }
+    },
+    {
+     "expect": {
+      "code": "FACT_MISMATCH",
+      "status": "refused"
+     },
+     "f": "F5",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    }
+   ],
+   "title": "the watchdog node cannot submit; a changed fact blocks the owner too"
+  },
+  {
+   "id": "a25_unauthorized_submit_refused",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "expect": {
+      "code": "UNKNOWN_TOKEN",
+      "status": "refused"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token_literal": "forged-token-value"
+    }
+   ],
+   "title": "a forged token authorizes nothing"
+  },
+  {
+   "id": "a26_reconcile_unreachable_exhausted",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "unknown"
+     },
+     "f": "F4",
+     "fault": "accept_timeout",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0",
+     "unreachable_after": true
+    },
+    {
+     "ms": 300000,
+     "op": "advance"
+    },
+    {
+     "expect": {
+      "closure": "pending_or_unknown/started_unconfirmed",
+      "status": "exhausted"
+     },
+     "f": "F4",
+     "job": 0,
+     "op": "reconcile",
+     "req": "r"
+    }
+   ],
+   "title": "an unreachable target after a timeout stays unknown, never a false all clear"
+  },
+  {
+   "id": "a27_wrong_job_token_refused",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "job": 1,
+     "op": "authorize",
+     "req": "r",
+     "token": "t1"
+    },
+    {
+     "job": 1,
+     "op": "advance_to",
+     "req": "r"
+    },
+    {
+     "expect": {
+      "code": "WRONG_JOB",
+      "status": "refused"
+     },
+     "f": "F8",
+     "job": 1,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 1,
+     "op": "submit",
+     "req": "r",
+     "token": "t1"
+    }
+   ],
+   "title": "a token for one job cannot start another"
+  },
+  {
+   "id": "a28_revocation_blocks_slots_without_crash",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "job": 1,
+     "op": "authorize",
+     "req": "r",
+     "token": "t1"
+    },
+    {
+     "ms": 3600000,
+     "op": "advance"
+    },
+    {
+     "op": "revoke"
+    },
+    {
+     "expect": {
+      "code": "REVOKED",
+      "status": "refused"
+     },
+     "f": "F1",
+     "job": 1,
+     "op": "submit",
+     "req": "r",
+     "token": "t1"
+    },
+    {
+     "expect": {
+      "code": "REVOKED",
+      "status": "refused"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "artifact": "valid12",
+     "expect": {
+      "code": "REVOKED",
+      "status": "refused"
+     },
+     "f": "F1",
+     "op": "request",
+     "var": "r2"
+    },
+    {
+     "ms": 259200000,
+     "op": "advance"
+    },
+    {
+     "expect": {
+      "status": "owner_unobserved"
+     },
+     "f": "F7",
+     "op": "watchdog_tick"
+    },
+    {
+     "expect": {
+      "status": "ticked"
+     },
+     "f": "F7",
+     "op": "tick"
+    }
+   ],
+   "title": "revocation refuses submits and requests, and ticks never crash"
+  },
+  {
+   "id": "a29_reauthorize_needs_proof",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "code": "NOT_PROVED_UNAPPLIED",
+      "status": "refused"
+     },
+     "f": "F3",
+     "job": 0,
+     "op": "reauthorize",
+     "req": "r",
+     "var": "rx"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "code": "NOT_PROVED_UNAPPLIED",
+      "status": "refused"
+     },
+     "f": "F3",
+     "job": 0,
+     "op": "reauthorize",
+     "req": "r",
+     "var": "ry"
+    }
+   ],
+   "title": "a new preview needs a proved unapplied submission, never a running or unstarted job"
+  },
+  {
+   "id": "a30_reauthorize_rechecks_facts_and_payload",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "closure": "pending_or_unknown/rejected_unapplied",
+      "status": "unapplied"
+     },
+     "f": "F4",
+     "fault": "lost",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "world",
+     "set": {
+      "loaded_color": {
+       "age_ms": 0,
+       "value": "blue"
+      }
+     }
+    },
+    {
+     "expect": {
+      "status": "abstained"
+     },
+     "f": "F5",
+     "job": 0,
+     "op": "reauthorize",
+     "req": "r",
+     "var": "r2"
+    },
+    {
+     "op": "world",
+     "set": {
+      "loaded_color": {
+       "age_ms": 0,
+       "value": "orange"
+      }
+     }
+    },
+    {
+     "job": 0,
+     "op": "tamper_payload",
+     "req": "r"
+    },
+    {
+     "expect": {
+      "code": "PAYLOAD_SWAPPED",
+      "status": "refused"
+     },
+     "f": "F8",
+     "job": 0,
+     "op": "reauthorize",
+     "req": "r",
+     "var": "r3"
+    }
+   ],
+   "title": "a re-attempt re-verifies the world and the stored payload bytes"
+  },
+  {
+   "id": "a31_watchdog_quiet_while_owner_fresh",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "heartbeat"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "ms": 120000,
+     "op": "advance"
+    },
+    {
+     "expect": {
+      "status": "owner_fresh"
+     },
+     "f": "F7",
+     "op": "watchdog_tick"
+    }
+   ],
+   "title": "the watchdog writes and reads nothing while the owner heartbeat is fresh"
+  },
+  {
+   "id": "a32_before_slot_refused",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 1,
+     "op": "authorize",
+     "req": "r",
+     "token": "t1"
+    },
+    {
+     "expect": {
+      "code": "BEFORE_SLOT",
+      "status": "refused"
+     },
+     "f": "F8",
+     "job": 1,
+     "op": "submit",
+     "req": "r",
+     "token": "t1"
+    }
+   ],
+   "title": "a later slot cannot be started early"
+  },
+  {
+   "id": "a33_exact_expiry_refused",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "job": 0,
+     "op": "advance_to_expiry",
+     "req": "r"
+    },
+    {
+     "expect": {
+      "code": "EXPIRED",
+      "status": "refused"
+     },
+     "f": "F8",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    }
+   ],
+   "title": "a token is refused at the exact millisecond of its expiry"
+  },
+  {
+   "id": "a34_console_refuses_expired_preview",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "advance_to_expiry",
+     "req": "r"
+    },
+    {
+     "expect": {
+      "code": "EXPIRED",
+      "status": "error"
+     },
+     "f": "F8",
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    }
+   ],
+   "title": "the owner console never issues a token for an expired preview"
+  },
+  {
+   "id": "a35_too_many_jobs_refused",
+   "steps": [
+    {
+     "artifact": "too_many_jobs",
+     "expect": {
+      "codes": [
+       "TOO_MANY_JOBS"
+      ],
+      "stage": "prepare",
+      "status": "refused"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "a request that splits into more jobs than the policy allows is refused"
+  },
+  {
+   "id": "a36_too_deep_refused",
+   "steps": [
+    {
+     "artifact": "too_deep",
+     "expect": {
+      "codes": [
+       "ARTIFACT_TOO_LARGE"
+      ],
+      "stage": "scrub",
+      "status": "refused"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "an artifact nested deeper than the policy allows is refused"
+  },
+  {
+   "id": "a37_prior_submission_unresolved_blocks",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "unknown"
+     },
+     "f": "F4",
+     "fault": "lost",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0",
+     "unreachable_after": true
+    },
+    {
+     "action": "reachable",
+     "op": "target"
+    },
+    {
+     "job": 0,
+     "op": "second_preview",
+     "req": "r",
+     "var": "r2"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r2",
+     "token": "t1"
+    },
+    {
+     "expect": {
+      "code": "PRIOR_SUBMISSION_UNRESOLVED",
+      "status": "refused"
+     },
+     "f": "F3",
+     "job": 0,
+     "op": "submit",
+     "req": "r2",
+     "token": "t1"
+    }
+   ],
+   "title": "a second preview of a slot cannot start while the first submission is unresolved"
+  },
+  {
+   "id": "a38_reconcile_is_paced",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "unknown"
+     },
+     "f": "F4",
+     "fault": "accept_timeout",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0",
+     "unreachable_after": true
+    },
+    {
+     "action": "reachable",
+     "op": "target"
+    },
+    {
+     "expect": {
+      "status": "wait"
+     },
+     "f": "F4",
+     "job": 0,
+     "op": "reconcile",
+     "req": "r"
+    }
+   ],
+   "title": "an early second reconcile waits and writes nothing"
+  },
+  {
+   "id": "a39_history_wrap_never_denies",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "unknown"
+     },
+     "f": "F4",
+     "fault": "accept_timeout",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0",
+     "unreachable_after": true
+    },
+    {
+     "action": "reachable",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-01",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-02",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-03",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-04",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-05",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-06",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-07",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-08",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-09",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-10",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-11",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-12",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-13",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-14",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-15",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-16",
+     "op": "target"
+    },
+    {
+     "action": "foreign_job",
+     "job": "foreign-17",
+     "op": "target"
+    },
+    {
+     "ms": 300000,
+     "op": "advance"
+    },
+    {
+     "expect": {
+      "closure": "pending_or_unknown/started_unconfirmed",
+      "status": "exhausted"
+     },
+     "f": "F4",
+     "job": 0,
+     "op": "reconcile",
+     "req": "r"
+    }
+   ],
+   "title": "a target history that wrapped can never prove a job unapplied"
+  },
+  {
+   "id": "a40_late_request_anchors_to_open_slot",
+   "steps": [
+    {
+     "ms": 259200000,
+     "op": "advance"
+    },
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F8",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    }
+   ],
+   "title": "a request made long after the first slot belongs to the open slot"
+  },
+  {
+   "id": "a41_owner_recovers_after_owner_unobserved",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "heartbeat"
+    },
+    {
+     "crash": "after_send",
+     "expect": {
+      "point": "after_send",
+      "status": "crashed"
+     },
+     "f": "F2",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "restart"
+    },
+    {
+     "ms": 300000,
+     "op": "advance"
+    },
+    {
+     "expect": {
+      "status": "owner_unobserved"
+     },
+     "f": "F7",
+     "op": "watchdog_tick"
+    },
+    {
+     "expect": {
+      "statuses": [
+       "confirmed"
+      ]
+     },
+     "f": "F4",
+     "op": "recover"
+    }
+   ],
+   "title": "the owner reconciles a job the watchdog had closed owner_unobserved"
+  },
+  {
+   "id": "a42_watchdog_does_not_reobserve_completed",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "heartbeat"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "in_progress"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "action": "complete",
+     "op": "target"
+    },
+    {
+     "expect": {
+      "status": "completed"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "action": "clear",
+     "op": "target"
+    },
+    {
+     "ms": 300000,
+     "op": "advance"
+    },
+    {
+     "expect": {
+      "status": "owner_unobserved"
+     },
+     "f": "F7",
+     "op": "watchdog_tick"
+    },
+    {
+     "expect": {
+      "monitoring_gap": false
+     },
+     "f": "F6",
+     "op": "status_card"
+    }
+   ],
+   "title": "a finished and cleared job is not turned into a gap by the watchdog"
+  },
+  {
+   "id": "a43_dict_key_directive_refused",
+   "steps": [
+    {
+     "artifact": "key_smuggle",
+     "expect": {
+      "codes": [
+       "EMBEDDED_DIRECTIVE"
+      ],
+      "stage": "scrub",
+      "status": "refused"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "a directive hidden in a dictionary key is refused like one in a value"
+  },
+  {
+   "id": "a44_nonfinite_number_refused",
+   "steps": [
+    {
+     "artifact": "valid12",
+     "expect": {
+      "codes": [
+       "ARTIFACT_MALFORMED"
+      ],
+      "stage": "scrub",
+      "status": "refused"
+     },
+     "f": "F5",
+     "nonfinite_at": [
+      "params",
+      "hot_end_c"
+     ],
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "a NaN where a bounded number belongs is refused, never raised"
+  },
+  {
+   "id": "a45_request_after_revocation_refused",
+   "steps": [
+    {
+     "ms": 3600000,
+     "op": "advance"
+    },
+    {
+     "op": "revoke"
+    },
+    {
+     "artifact": "one_job",
+     "expect": {
+      "code": "REVOKED",
+      "status": "refused"
+     },
+     "f": "F1",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "a request after revocation is refused even when its slot is still before the revocation"
+  }
+ ],
+ "schema": "fenced-fixture-v1",
+ "start_ms": 1800000000000,
+ "target_id": "target-alpha"
+}

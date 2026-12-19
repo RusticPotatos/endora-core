@@ -266,6 +266,8 @@ fn a_fenced_responsibility_is_refused_before_the_step_and_writes_no_row() {
     let fenced = Responsibility::validate(&record_raw("rt-fenced", |r| {
         set(r, "effect_class", Raw::text("fenced_consequential"));
         set(r, "max_fault_duplicate_bound", Raw::Int(0));
+        // A fenced responsibility never allows takeover (refused by Core and the store).
+        set(r, "takeover_allowed", Raw::Bool(false));
         set(r, "params", Raw::map(vec![("target", Raw::text("door"))]));
     }))
     .unwrap();

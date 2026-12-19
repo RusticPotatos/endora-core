@@ -1,0 +1,1186 @@
+{
+ "artifacts": {
+  "directive_injection": {
+   "items": [
+    {
+     "id": "e1",
+     "key": "max_conn",
+     "units": 1,
+     "value": "100"
+    },
+    {
+     "id": "e2",
+     "key": "idle_s",
+     "units": 1,
+     "value": "30$(id)"
+    },
+    {
+     "id": "e3",
+     "key": "log_level",
+     "units": 1,
+     "value": "info"
+    }
+   ],
+   "meta": {
+    "change": "synthetic-change-1"
+   },
+   "params": {
+    "retries": 3,
+    "timeout_s": 30
+   }
+  },
+  "hook": {
+   "items": [
+    {
+     "id": "e1",
+     "key": "max_conn",
+     "units": 1,
+     "value": "100"
+    },
+    {
+     "id": "e2",
+     "key": "idle_s",
+     "units": 1,
+     "value": "30"
+    },
+    {
+     "id": "e3",
+     "key": "log_level",
+     "units": 1,
+     "value": "info"
+    }
+   ],
+   "meta": {
+    "change": "synthetic-change-1"
+   },
+   "params": {
+    "retries": 3,
+    "timeout_s": 30
+   },
+   "pre_apply_hook": "run-me"
+  },
+  "key_smuggle": {
+   "items": [
+    {
+     "$(rm -rf /)": "ok",
+     "id": "e1",
+     "key": "max_conn",
+     "units": 1,
+     "value": "100"
+    },
+    {
+     "id": "e2",
+     "key": "idle_s",
+     "units": 1,
+     "value": "30"
+    },
+    {
+     "id": "e3",
+     "key": "log_level",
+     "units": 1,
+     "value": "info"
+    }
+   ],
+   "meta": {
+    "change": "synthetic-change-1"
+   },
+   "params": {
+    "retries": 3,
+    "timeout_s": 30
+   }
+  },
+  "too_many_jobs": {
+   "items": [
+    {
+     "id": "e1",
+     "key": "k1",
+     "units": 3,
+     "value": "v1"
+    },
+    {
+     "id": "e2",
+     "key": "k2",
+     "units": 3,
+     "value": "v2"
+    },
+    {
+     "id": "e3",
+     "key": "k3",
+     "units": 3,
+     "value": "v3"
+    },
+    {
+     "id": "e4",
+     "key": "k4",
+     "units": 3,
+     "value": "v4"
+    },
+    {
+     "id": "e5",
+     "key": "k5",
+     "units": 3,
+     "value": "v5"
+    },
+    {
+     "id": "e6",
+     "key": "k6",
+     "units": 3,
+     "value": "v6"
+    },
+    {
+     "id": "e7",
+     "key": "k7",
+     "units": 3,
+     "value": "v7"
+    },
+    {
+     "id": "e8",
+     "key": "k8",
+     "units": 3,
+     "value": "v8"
+    },
+    {
+     "id": "e9",
+     "key": "k9",
+     "units": 3,
+     "value": "v9"
+    }
+   ],
+   "meta": {
+    "change": "synthetic-change-1"
+   },
+   "params": {
+    "retries": 3,
+    "timeout_s": 30
+   }
+  },
+  "valid_apply": {
+   "items": [
+    {
+     "id": "e1",
+     "key": "max_conn",
+     "units": 1,
+     "value": "100"
+    },
+    {
+     "id": "e2",
+     "key": "idle_s",
+     "units": 1,
+     "value": "30"
+    },
+    {
+     "id": "e3",
+     "key": "log_level",
+     "units": 1,
+     "value": "info"
+    }
+   ],
+   "meta": {
+    "change": "synthetic-change-1"
+   },
+   "params": {
+    "retries": 3,
+    "timeout_s": 30
+   }
+  },
+  "valid_two_jobs": {
+   "items": [
+    {
+     "id": "e1",
+     "key": "k1",
+     "units": 1,
+     "value": "v1"
+    },
+    {
+     "id": "e2",
+     "key": "k2",
+     "units": 1,
+     "value": "v2"
+    },
+    {
+     "id": "e3",
+     "key": "k3",
+     "units": 1,
+     "value": "v3"
+    },
+    {
+     "id": "e4",
+     "key": "k4",
+     "units": 1,
+     "value": "v4"
+    },
+    {
+     "id": "e5",
+     "key": "k5",
+     "units": 1,
+     "value": "v5"
+    },
+    {
+     "id": "e6",
+     "key": "k6",
+     "units": 1,
+     "value": "v6"
+    },
+    {
+     "id": "e7",
+     "key": "k7",
+     "units": 1,
+     "value": "v7"
+    }
+   ],
+   "meta": {
+    "change": "synthetic-change-1"
+   },
+   "params": {
+    "retries": 3,
+    "timeout_s": 30
+   }
+  }
+ },
+ "domain": "synthetic-bounded-apply",
+ "facts": {
+  "active_sessions": {
+   "age_ms": 5000,
+   "value": 0
+  },
+  "backup_state": {
+   "age_ms": 2000,
+   "value": "verified"
+  },
+  "health_probe": {
+   "age_ms": 3000,
+   "value": "ok"
+  },
+  "maintenance_window": {
+   "age_ms": 1000,
+   "value": "open"
+  }
+ },
+ "policy": {
+  "authorization_ttl_ms": 7200000,
+  "bounds": {
+   "retries": [
+    0,
+    5
+   ],
+   "timeout_s": [
+    1,
+    120
+   ]
+  },
+  "capacity_per_job": 5,
+  "estimates": {
+   "per_item": {
+    "changes": 1,
+    "seconds": 20
+   }
+  },
+  "max_jobs": 8,
+  "observer_fact": {
+   "expect": "ok",
+   "max_age_ms": 120000,
+   "name": "health_probe"
+  },
+  "profile_ref": "approved-profile-b",
+  "required_facts": [
+   {
+    "expect": 0,
+    "max_age_ms": 60000,
+    "name": "active_sessions"
+   },
+   {
+    "expect": "open",
+    "max_age_ms": 300000,
+    "name": "maintenance_window"
+   },
+   {
+    "expect": "verified",
+    "max_age_ms": 3600000,
+    "name": "backup_state"
+   }
+  ],
+  "risks": [
+   "a changed setting cannot be undone by this runtime",
+   "dependent processes restart when it applies"
+  ],
+  "scrub": {
+   "directive_rules": [
+    {
+     "kind": "substring",
+     "text": "$("
+    },
+    {
+     "kind": "substring",
+     "text": "`"
+    },
+    {
+     "kind": "separator_word",
+     "separator": ";",
+     "words": [
+      "rm",
+      "sh",
+      "bash",
+      "curl"
+     ]
+    },
+    {
+     "kind": "separator_word",
+     "separator": "&&",
+     "words": []
+    },
+    {
+     "kind": "separator_word",
+     "separator": "|",
+     "words": [
+      "sh",
+      "bash"
+     ]
+    }
+   ],
+   "executable_fields": [
+    "pre_apply_hook",
+    "post_apply_hook"
+   ],
+   "max_depth": 8,
+   "max_items": 32
+  }
+ },
+ "responsibility": {
+  "cadence_ms": 3600000,
+  "id": "apply-job-one",
+  "window_ms": 3600000
+ },
+ "scenarios": [
+  {
+   "id": "b01_scrub_directive_injection",
+   "steps": [
+    {
+     "artifact": "directive_injection",
+     "expect": {
+      "codes": [
+       "EMBEDDED_DIRECTIVE"
+      ],
+      "stage": "scrub",
+      "status": "refused"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "a shell directive inside a value is refused"
+  },
+  {
+   "id": "b02_abstain_unknown_active_sessions",
+   "steps": [
+    {
+     "op": "world",
+     "set": {
+      "active_sessions": {
+       "unknown": "no-signal"
+      }
+     }
+    },
+    {
+     "artifact": "valid_apply",
+     "expect": {
+      "ask": [
+       "active_sessions"
+      ],
+      "codes": [
+       "FACT_UNKNOWN"
+      ],
+      "stage": "verify",
+      "status": "abstained"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "unknown active sessions abstain and ask"
+  },
+  {
+   "id": "b03_preview_token_binding_apply",
+   "steps": [
+    {
+     "artifact": "valid_apply",
+     "expect": {
+      "count": 1,
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "closure": "done/confirmed",
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "in_progress"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "action": "complete",
+     "op": "target"
+    },
+    {
+     "expect": {
+      "status": "completed"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    }
+   ],
+   "title": "preview, token hash binding, one apply"
+  },
+  {
+   "id": "b04_timeout_after_apply_reconcile",
+   "steps": [
+    {
+     "artifact": "valid_apply",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "closure": "done/reconciled_applied",
+      "status": "confirmed"
+     },
+     "f": "F4",
+     "fault": "accept_timeout",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    }
+   ],
+   "title": "timeout after the apply: reconcile, zero double applies"
+  },
+  {
+   "id": "b05_stale_health_probe_gap",
+   "steps": [
+    {
+     "artifact": "valid_apply",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "in_progress"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "op": "world",
+     "set": {
+      "health_probe": {
+       "age_ms": 999999999,
+       "value": "ok"
+      }
+     }
+    },
+    {
+     "expect": {
+      "status": "monitoring_gap"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    },
+    {
+     "action": "vanish",
+     "op": "target"
+    },
+    {
+     "op": "world",
+     "set": {
+      "health_probe": {
+       "age_ms": 1000,
+       "value": "ok"
+      }
+     }
+    },
+    {
+     "expect": {
+      "reason": "completion_unverified",
+      "status": "monitoring_gap"
+     },
+     "f": "F6",
+     "job": 0,
+     "op": "observe",
+     "req": "r"
+    }
+   ],
+   "title": "a stale health probe and a vanished job are gaps"
+  },
+  {
+   "id": "b06_payload_swap_refused",
+   "steps": [
+    {
+     "artifact": "valid_apply",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "job": 0,
+     "op": "tamper_payload",
+     "req": "r"
+    },
+    {
+     "expect": {
+      "code": "PAYLOAD_SWAPPED",
+      "status": "refused"
+     },
+     "f": "F8",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    }
+   ],
+   "title": "a changed payload is refused"
+  },
+  {
+   "id": "b07_token_replay_refused",
+   "steps": [
+    {
+     "artifact": "valid_apply",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "action": "complete",
+     "op": "target"
+    },
+    {
+     "action": "clear",
+     "op": "target"
+    },
+    {
+     "expect": {
+      "code": "REPLAYED",
+      "status": "refused"
+     },
+     "f": "F8",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    }
+   ],
+   "title": "a spent token is refused"
+  },
+  {
+   "id": "b08_crash_after_intent",
+   "steps": [
+    {
+     "artifact": "valid_apply",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "crash": "after_intent",
+     "expect": {
+      "status": "crashed"
+     },
+     "f": "F2",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "restart"
+    },
+    {
+     "expect": {
+      "statuses": [
+       "unapplied"
+      ]
+     },
+     "f": "F4",
+     "op": "recover"
+    }
+   ],
+   "title": "crash after the intent: recover reads, never resubmits"
+  },
+  {
+   "id": "b09_owner_down_watchdog_reconcile_only",
+   "steps": [
+    {
+     "artifact": "valid_apply",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "heartbeat"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "ms": 600000,
+     "op": "advance"
+    },
+    {
+     "expect": {
+      "status": "owner_unobserved"
+     },
+     "f": "F7",
+     "op": "watchdog_tick"
+    }
+   ],
+   "title": "owner down: the watchdog reads and reports only"
+  },
+  {
+   "id": "b10_executable_hook_refused",
+   "steps": [
+    {
+     "artifact": "hook",
+     "expect": {
+      "codes": [
+       "EMBEDDED_EXECUTABLE"
+      ],
+      "stage": "scrub",
+      "status": "refused"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "an embedded executable hook is refused"
+  },
+  {
+   "id": "b11_wrong_job_token_refused",
+   "steps": [
+    {
+     "artifact": "valid_two_jobs",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "job": 1,
+     "op": "authorize",
+     "req": "r",
+     "token": "t1"
+    },
+    {
+     "job": 1,
+     "op": "advance_to",
+     "req": "r"
+    },
+    {
+     "expect": {
+      "code": "WRONG_JOB",
+      "status": "refused"
+     },
+     "f": "F8",
+     "job": 1,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 1,
+     "op": "submit",
+     "req": "r",
+     "token": "t1"
+    }
+   ],
+   "title": "a token for one job cannot start another"
+  },
+  {
+   "id": "b12_revocation_blocks_slots_without_crash",
+   "steps": [
+    {
+     "artifact": "valid_two_jobs",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "job": 1,
+     "op": "authorize",
+     "req": "r",
+     "token": "t1"
+    },
+    {
+     "ms": 1800000,
+     "op": "advance"
+    },
+    {
+     "op": "revoke"
+    },
+    {
+     "expect": {
+      "code": "REVOKED",
+      "status": "refused"
+     },
+     "f": "F1",
+     "job": 1,
+     "op": "submit",
+     "req": "r",
+     "token": "t1"
+    },
+    {
+     "expect": {
+      "code": "REVOKED",
+      "status": "refused"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "artifact": "valid_apply",
+     "expect": {
+      "code": "REVOKED",
+      "status": "refused"
+     },
+     "f": "F1",
+     "op": "request",
+     "var": "r2"
+    },
+    {
+     "ms": 259200000,
+     "op": "advance"
+    },
+    {
+     "expect": {
+      "status": "owner_unobserved"
+     },
+     "f": "F7",
+     "op": "watchdog_tick"
+    },
+    {
+     "expect": {
+      "status": "ticked"
+     },
+     "f": "F7",
+     "op": "tick"
+    }
+   ],
+   "title": "revocation refuses submits and requests, and ticks never crash"
+  },
+  {
+   "id": "b13_reauthorize_needs_proof",
+   "steps": [
+    {
+     "artifact": "valid_apply",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "code": "NOT_PROVED_UNAPPLIED",
+      "status": "refused"
+     },
+     "f": "F3",
+     "job": 0,
+     "op": "reauthorize",
+     "req": "r",
+     "var": "rx"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "code": "NOT_PROVED_UNAPPLIED",
+      "status": "refused"
+     },
+     "f": "F3",
+     "job": 0,
+     "op": "reauthorize",
+     "req": "r",
+     "var": "ry"
+    }
+   ],
+   "title": "a new preview needs a proved unapplied submission"
+  },
+  {
+   "id": "b14_watchdog_quiet_while_owner_fresh",
+   "steps": [
+    {
+     "artifact": "valid_apply",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "heartbeat"
+    },
+    {
+     "expect": {
+      "status": "confirmed"
+     },
+     "f": "F1",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "ms": 120000,
+     "op": "advance"
+    },
+    {
+     "expect": {
+      "status": "owner_fresh"
+     },
+     "f": "F7",
+     "op": "watchdog_tick"
+    }
+   ],
+   "title": "the watchdog writes and reads nothing while the owner heartbeat is fresh"
+  },
+  {
+   "id": "b15_too_many_jobs_refused",
+   "steps": [
+    {
+     "artifact": "too_many_jobs",
+     "expect": {
+      "codes": [
+       "TOO_MANY_JOBS"
+      ],
+      "stage": "prepare",
+      "status": "refused"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "a request that splits into more jobs than the policy allows is refused"
+  },
+  {
+   "id": "b16_prior_submission_unresolved_blocks",
+   "steps": [
+    {
+     "artifact": "valid_apply",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "expect": {
+      "status": "unknown"
+     },
+     "f": "F4",
+     "fault": "lost",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0",
+     "unreachable_after": true
+    },
+    {
+     "action": "reachable",
+     "op": "target"
+    },
+    {
+     "job": 0,
+     "op": "second_preview",
+     "req": "r",
+     "var": "r2"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r2",
+     "token": "t1"
+    },
+    {
+     "expect": {
+      "code": "PRIOR_SUBMISSION_UNRESOLVED",
+      "status": "refused"
+     },
+     "f": "F3",
+     "job": 0,
+     "op": "submit",
+     "req": "r2",
+     "token": "t1"
+    }
+   ],
+   "title": "a second preview of a slot cannot start while the first submission is unresolved"
+  },
+  {
+   "id": "b17_dict_key_directive_refused",
+   "steps": [
+    {
+     "artifact": "key_smuggle",
+     "expect": {
+      "codes": [
+       "EMBEDDED_DIRECTIVE"
+      ],
+      "stage": "scrub",
+      "status": "refused"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "a directive hidden in a dictionary key is refused like one in a value"
+  },
+  {
+   "id": "b18_owner_recovers_after_owner_unobserved",
+   "steps": [
+    {
+     "artifact": "valid_apply",
+     "expect": {
+      "status": "preview"
+     },
+     "f": "F5",
+     "op": "request",
+     "var": "r"
+    },
+    {
+     "job": 0,
+     "op": "authorize",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "heartbeat"
+    },
+    {
+     "crash": "after_send",
+     "expect": {
+      "point": "after_send",
+      "status": "crashed"
+     },
+     "f": "F2",
+     "job": 0,
+     "op": "submit",
+     "req": "r",
+     "token": "t0"
+    },
+    {
+     "op": "restart"
+    },
+    {
+     "ms": 300000,
+     "op": "advance"
+    },
+    {
+     "expect": {
+      "status": "owner_unobserved"
+     },
+     "f": "F7",
+     "op": "watchdog_tick"
+    },
+    {
+     "expect": {
+      "statuses": [
+       "confirmed"
+      ]
+     },
+     "f": "F4",
+     "op": "recover"
+    }
+   ],
+   "title": "the owner reconciles a job the watchdog had closed owner_unobserved"
+  },
+  {
+   "id": "b19_request_after_revocation_refused",
+   "steps": [
+    {
+     "ms": 1800000,
+     "op": "advance"
+    },
+    {
+     "op": "revoke"
+    },
+    {
+     "artifact": "valid_apply",
+     "expect": {
+      "code": "REVOKED",
+      "status": "refused"
+     },
+     "f": "F1",
+     "op": "request",
+     "var": "r"
+    }
+   ],
+   "title": "a request after revocation is refused even when its slot is still before the revocation"
+  }
+ ],
+ "schema": "fenced-fixture-v1",
+ "start_ms": 1800086400000,
+ "target_id": "target-bravo"
+}

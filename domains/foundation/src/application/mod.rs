@@ -1,7 +1,9 @@
 //! The one engine ([`Core`]) and the one capability port ([`Capability`]).
 
 pub mod core;
+pub mod fenced;
 pub mod owner;
+pub mod owner_token;
 mod pairing;
 mod pairing_transport;
 mod peer_log;

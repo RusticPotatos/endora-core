@@ -6,6 +6,7 @@ pub mod contract;
 pub mod decide;
 pub mod diagnosis;
 pub mod evidence;
+pub mod fenced_policy;
 pub mod hold;
 pub mod notice;
 pub mod pairing;

@@ -154,6 +154,76 @@ fn names_a_secret(name: &str) -> bool {
         })
 }
 
+/// The one path a structured document may hold that looks secret but is not: a model budget's
+/// token cap. Callers pass it to [`names_a_secret_key`] when their documents may carry one.
+pub const BUDGET_MAX_TOKENS: &str = "budget.max_tokens";
+
+/// Whether a key of a structured document (a dotted path; its last segment is judged) names a
+/// secret, so its value must never be written or shown. A sibling of the free-text rule that
+/// [`scrub_secrets`] uses, never a change to it: a log line's `tokens=500` stays readable there,
+/// while here a key is judged by every word in it (split on punctuation and at camelCase), the
+/// plural `tokens` counts, and a word that ends in a long secret word (`dbpassword`) counts too.
+/// Only a path named exactly in `exempt_paths` (such as [`BUDGET_MAX_TOKENS`]) is let through.
+#[must_use]
+pub fn names_a_secret_key(path: &str, exempt_paths: &[&str]) -> bool {
+    const LONG: [&str; 8] = [
+        "password",
+        "passwd",
+        "secret",
+        "token",
+        "tokens",
+        "apikey",
+        "credential",
+        "credentials",
+    ];
+    const SHORT: [&str; 9] = [
+        "pass",
+        "pwd",
+        "key",
+        "keys",
+        "auth",
+        "authorization",
+        "cookie",
+        "cookies",
+        "secrets",
+    ];
+    if exempt_paths.contains(&path) {
+        return false;
+    }
+    let last = path.rsplit('.').next().unwrap_or(path);
+    key_words(last).iter().any(|word| {
+        SHORT.contains(&word.as_str())
+            || LONG.contains(&word.as_str())
+            || LONG.iter().any(|long| word.ends_with(long))
+    })
+}
+
+/// A key's words, lower-cased: split on every non-alphanumeric and where a lower-case letter or
+/// digit is followed by an upper-case one (`accessToken` is `access`, `token`).
+fn key_words(key: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut word = String::new();
+    let mut prev_lower = false;
+    for c in key.chars() {
+        if !c.is_ascii_alphanumeric() {
+            if !word.is_empty() {
+                words.push(std::mem::take(&mut word));
+            }
+            prev_lower = false;
+            continue;
+        }
+        if c.is_ascii_uppercase() && prev_lower {
+            words.push(std::mem::take(&mut word));
+        }
+        prev_lower = c.is_ascii_lowercase() || c.is_ascii_digit();
+        word.push(c.to_ascii_lowercase());
+    }
+    if !word.is_empty() {
+        words.push(word);
+    }
+    words
+}
+
 /// A line with the credentials of each link in it (`https://user:password@host`) replaced: what
 /// comes between `://` and the last `@` before the link's host ends. The scheme and the host
 /// stay, so the line still says where it went.

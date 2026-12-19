@@ -4,10 +4,10 @@
 //! accept the DDL without it, so the migration refuses); a rerun is a no-op; the six guards and
 //! fourteen adversarial attacks run under the store's own pragmas (`foreign_keys = ON`,
 //! `recursive_triggers = 0`); and a `VACUUM INTO` snapshot and an idle file copy both restore the
-//! 18-table dump with every guard still refusing.
+//! 20-table dump with every guard still refusing.
 //!
-//! This file holds the ONE literal pin of the schema version (work #306, simplification S6):
-//! every other test compares with `SCHEMA_VERSION`, so the next step bumps one line here.
+//! The ONE literal pin of the schema version (work #306, simplification S6) moved to
+//! `tests/fenced_schema.rs` with step 16 (work #316): this file compares with `SCHEMA_VERSION`.
 
 #![cfg(unix)]
 
@@ -126,9 +126,9 @@ fn advance_sql() -> &'static str {
 }
 
 #[test]
-fn the_schema_version_is_fifteen() {
-    // The one literal pin (S6).
-    assert_eq!(SCHEMA_VERSION, 15);
+fn the_schema_history_includes_step_15() {
+    // Not a literal pin (S6: that is `fenced_schema.rs`); step 15 must stay in the history.
+    assert!(std::hint::black_box(SCHEMA_VERSION) >= 15);
 }
 
 #[test]
@@ -182,12 +182,14 @@ fn step_15_adds_one_table_and_six_triggers_and_names_nothing_else() {
             assert!(!s.contains(verb), "step 15 never runs {verb}");
         }
     }
-    // The store's dump reads the new table last: 18 tables.
+    // The store's dump reads this table after the first 17 (step 16 appends the fenced two): 20 tables.
     let core = Core::open(lab.db.to_str().unwrap(), Arc::new(ManualClock::new(T0))).unwrap();
     let dump = core.store().canonical_dump().unwrap();
     let headers: Vec<&str> = dump.lines().filter(|l| l.starts_with("# ")).collect();
-    assert_eq!(headers.len(), 18, "18 tables in DUMPED order");
-    assert!(dump.ends_with("# node_slots\n# peer_log_cursors\n"));
+    assert_eq!(headers.len(), 20, "20 tables in DUMPED order");
+    assert!(dump.contains(
+        "# node_slots\n# peer_log_cursors\n# fenced_previews\n# fenced_authorizations\n"
+    ));
 }
 
 #[test]
@@ -459,7 +461,7 @@ fn vacuum_into_and_an_idle_copy_restore_the_18_table_dump_with_every_guard() {
         .filter(|l| l.starts_with("# "))
         .map(str::to_owned)
         .collect();
-    assert_eq!(headers.len(), 18);
+    assert_eq!(headers.len(), 20);
     assert_eq!(headers[17], "# peer_log_cursors");
     let snap = lab.dir.join("snap.db");
     endora_persistence::snapshot(&lab.db, &snap).unwrap();
