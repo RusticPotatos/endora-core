@@ -12,9 +12,13 @@ use std::time::Duration;
 use endora_desk::advisor::Advisor;
 use endora_desk::config::{Config, parse_config, resolve_listen};
 use endora_desk::desk::{Desk, Settings, SystemClock};
+use endora_desk::entropy_urandom::{Urandom, fresh_key};
 use endora_desk::http::{ServerLimits, serve};
+use endora_desk::owner_submit::OwnerSubmit;
 use endora_desk::reader_envelope::FileEnvelopeReader;
 use endora_desk::reader_file::FileSnapshotReader;
+use endora_desk::reader_receipt::{FsReceiptReader, FsSpoolLocator};
+use endora_desk::spool_inbox::FsInbox;
 use endora_desk::store::DeskStore;
 
 const HELP: &str = "\
@@ -26,9 +30,13 @@ usage: endora-desk --config FILE [--listen HOST:PORT]
   --listen ADDR   overrides the config's listen address; it must be loopback
   --version, --help
 
-It answers GET and HEAD only, listens on loopback only, starts no process and writes only its own
-desk.db. The advisor runs only when the config names a model. An `envelope-dir PATH` line shows host
-health from the envelope check's two exported files, read-only (/envelopes).
+By default it answers GET and HEAD only, listens on loopback only, starts no process and writes only
+its own desk.db. The advisor runs only when the config names a model. An `envelope-dir PATH` line
+shows host health from the envelope check's two exported files, read-only (/envelopes).
+
+With `owner-submit on` (off by default) an allowed owner may also preview, then confirm, one bounded
+repair task for an allowlisted profile (/owner); the Desk writes it only into its own `owner-inbox`
+directory, and a host promoter judges it again before the runner sees it.
 ";
 
 struct Args {
@@ -83,9 +91,47 @@ fn build(cfg: &Config, listen: &str) -> Result<(Arc<Desk>, TcpListener), String>
         Some(dir) => desk.with_envelopes(Box::new(FileEnvelopeReader::new(dir))),
         None => desk,
     };
+    let desk = match owner_submit(cfg)? {
+        Some(owner) => desk.with_owner_submit(owner),
+        None => desk,
+    };
     let listener = TcpListener::bind(&addrs[..])
         .map_err(|e| format!("cannot listen on {listen}: {}", e.kind()))?;
     Ok((Arc::new(desk), listener))
+}
+
+/// Owner requests (work #267), only for `owner-submit on` (the config has validated every piece).
+fn owner_submit(cfg: &Config) -> Result<Option<OwnerSubmit>, String> {
+    let Some(o) = cfg.owner.as_ref().filter(|o| o.enabled) else {
+        return Ok(None);
+    };
+    let (Some(inbox), Some(spool), Some(receipts)) = (&o.inbox, &o.spool, &o.receipts) else {
+        return Err(
+            "config: `owner-submit on` needs owner-inbox, owner-spool and owner-receipts"
+                .to_owned(),
+        );
+    };
+    let policy = o.policy();
+    policy
+        .validate()
+        .map_err(|field| format!("config: the owner settings are not valid ({field})"))?;
+    let rng = Arc::new(Urandom);
+    let key = fresh_key(rng.as_ref())?;
+    let writer = FsInbox::new(
+        inbox,
+        Some(&spool.join("pending")),
+        policy.max_pending,
+        rng.clone(),
+    );
+    Ok(Some(OwnerSubmit::new(
+        policy,
+        key,
+        Box::new(SystemClock),
+        rng,
+        Box::new(writer),
+        Box::new(FsSpoolLocator::new(inbox, spool, None)),
+        Box::new(FsReceiptReader::new(receipts)),
+    )))
 }
 
 fn run() -> Result<(), String> {
@@ -98,7 +144,13 @@ fn run() -> Result<(), String> {
     let listen = args.listen.clone().unwrap_or_else(|| cfg.listen.clone());
     let (desk, listener) = build(&cfg, &listen)?;
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
-    println!("endora-desk listening on {addr} (read-only: GET and HEAD)");
+    if desk.owner_requests_on() {
+        println!(
+            "endora-desk listening on {addr} (owner requests on: preview then confirm, queue only)"
+        );
+    } else {
+        println!("endora-desk listening on {addr} (read-only: GET and HEAD)");
+    }
     if cfg.models.is_empty() {
         println!("advisor: off (no model in the config)");
     } else {

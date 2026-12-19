@@ -37,6 +37,8 @@ pub struct Desk {
     envelope_reader: Option<Box<dyn crate::ports::EnvelopeReader>>,
     /// One host health evaluation at a time (tried, never waited on).
     envelope_gate: std::sync::Mutex<()>,
+    /// Owner requests (work #267); `None`: off, the read-only Desk.
+    owner: Option<crate::owner_submit::OwnerSubmit>,
 }
 
 /// One consistent look at Core and the advisories.
@@ -83,7 +85,28 @@ impl Desk {
             settings,
             envelope_reader: None,
             envelope_gate: std::sync::Mutex::new(()),
+            owner: None,
         }
+    }
+
+    /// The Desk with owner requests on (work #267; `main` attaches it only for `owner-submit on`
+    /// with a valid policy).
+    #[must_use]
+    pub fn with_owner_submit(mut self, owner: crate::owner_submit::OwnerSubmit) -> Self {
+        self.owner = Some(owner);
+        self
+    }
+
+    /// Owner requests, when on.
+    #[must_use]
+    pub fn owner(&self) -> Option<&crate::owner_submit::OwnerSubmit> {
+        self.owner.as_ref()
+    }
+
+    /// Whether owner requests are on.
+    #[must_use]
+    pub fn owner_requests_on(&self) -> bool {
+        self.owner.as_ref().is_some_and(|o| o.policy().enabled)
     }
 
     /// The Desk with host health read from `reader` (work #247; `main` attaches the file reader

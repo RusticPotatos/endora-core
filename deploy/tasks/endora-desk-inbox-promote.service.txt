@@ -1,0 +1,24 @@
+[Unit]
+Description=Endora Desk inbox promoter: copy owner requests into the task spool (EXPERIMENTAL)
+Documentation=file:///srv/endora/core/deploy/tasks/README.md
+
+[Service]
+Type=oneshot
+User=endora-tasks
+Group=endora-tasks
+# One --profile per profile the owner allows from the Desk; each must also be in profiles.conf.
+ExecStart=/usr/bin/python3 -I -B /srv/endora/core/deploy/tasks/desk_inbox_promote.py --config /etc/endora/tasks/profiles.conf --inbox /srv/endora/desk-inbox --profile sandbox-roster/py-unittest --max-entries 64
+TimeoutStartSec=300
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/endora/tasks /srv/endora/desk-inbox
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX

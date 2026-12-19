@@ -55,8 +55,8 @@ class Hygiene(helpers.BenchCase):
                     continue
                 self.assertIsNone(tc.core_gate(line), f"{path}:{n}: {line[:80]}")
 
-    def test_the_four_entry_points_are_executable_and_start_with_python3_env(self):
-        for name in ("task_runner.py", "verifier_container.py", "task_submit.py", "task_status.py"):
+    def test_the_five_entry_points_are_executable_and_start_with_python3_env(self):
+        for name in ("task_runner.py", "verifier_container.py", "task_submit.py", "task_status.py", "desk_inbox_promote.py"):
             path = os.path.join(ROOT, name)
             self.assertTrue(os.stat(path).st_mode & stat.S_IXUSR, name)
             with open(path) as fh:
@@ -65,7 +65,8 @@ class Hygiene(helpers.BenchCase):
     def test_only_the_standard_library_is_imported(self):
         import sys
         stdlib = sys.stdlib_module_names
-        local = {"task_common", "task_runner", "verifier_container", "task_submit", "task_status", "local_offload", "helpers"}
+        local = {"task_common", "task_runner", "verifier_container", "task_submit", "task_status", "local_offload", "helpers",
+                 "desk_inbox_promote"}
         for path in shipped():
             if not path.endswith(".py"):
                 continue

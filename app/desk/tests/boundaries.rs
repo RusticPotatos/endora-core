@@ -1,5 +1,10 @@
 //! The crate's promises, as tests that fail the build: no process, no Docker, no write path into
 //! Core, no new third-party crate, nothing household-specific, no em dash.
+//!
+//! Owner requests (work #267) amend these promises deliberately and narrowly: each ban keeps its
+//! meaning everywhere except in the one named owner module that needs it, and new bans are added
+//! (`hard_link` outside the inbox writer, model code in the owner modules, the random device outside
+//! its one reader, `std::process` imports).
 
 use std::path::{Path, PathBuf};
 
@@ -39,6 +44,43 @@ fn src() -> Vec<(String, String)> {
     v
 }
 
+/// True when a line of `text` names `needle`, except the one line the binary may carry: `main.rs`
+/// importing `std::process::ExitCode` (exactly, nothing else from the module, on that line only).
+fn lines_naming(name: &str, text: &str, needle: &str) -> bool {
+    text.lines().any(|l| {
+        let exempt = name == "main.rs" && l.trim() == "use std::process::ExitCode;";
+        l.contains(needle) && !exempt
+    })
+}
+
+#[test]
+fn the_process_exemption_is_one_exact_line_in_main_and_nothing_else() {
+    let exit_code = "use std::process::ExitCode;";
+    assert!(!lines_naming("main.rs", exit_code, "std::process"));
+    assert!(!lines_naming(
+        "main.rs",
+        &format!("a\n    {exit_code}\nb"),
+        "use std::process"
+    ));
+    // the same line elsewhere, or any other `std::process` text in main.rs, is still a hit
+    assert!(lines_naming("desk.rs", exit_code, "std::process"));
+    assert!(lines_naming(
+        "main.rs",
+        &format!("{exit_code}\nuse std::process::exit;"),
+        "std::process"
+    ));
+    assert!(lines_naming(
+        "main.rs",
+        &format!("{exit_code}\nstd::process::Command::new(\"x\");"),
+        "std::process"
+    ));
+    assert!(lines_naming(
+        "main.rs",
+        "use std::process::{self, ExitCode};",
+        "use std::process"
+    ));
+}
+
 #[test]
 fn no_process_is_ever_started_and_docker_is_never_named_in_code() {
     for (name, text) in src() {
@@ -56,11 +98,12 @@ fn no_process_is_ever_started_and_docker_is_never_named_in_code() {
             "foundation.db",
             "token-file",
         ] {
-            // `std::process::ExitCode` in main is the one allowed use of the module.
-            if banned == "use std::process" && text.contains("use std::process::ExitCode;") {
-                continue;
-            }
-            assert!(!text.contains(banned), "{name} contains `{banned}`");
+            let hit = if banned == "use std::process" {
+                lines_naming(&name, &text, banned)
+            } else {
+                text.contains(banned)
+            };
+            assert!(!hit, "{name} contains `{banned}`");
         }
     }
 }
@@ -77,9 +120,18 @@ fn only_the_named_modules_touch_files_sockets_and_the_database() {
             "set_permissions",
             "fs::copy",
             "OpenOptions",
+            "hard_link",
         ];
         for w in writes {
-            let allowed = name == "store.rs" && w == "OpenOptions";
+            // `desk.db` opens its own file; the owner inbox writer (work #267) is the one module
+            // that may create a stage, force its mode, link it no-overwrite and remove the stage.
+            // Nothing may write, create, rename, copy or make a directory anywhere.
+            let allowed = (name == "store.rs" && w == "OpenOptions")
+                || (name == "spool_inbox.rs"
+                    && matches!(
+                        w,
+                        "OpenOptions" | "remove_file" | "set_permissions" | "hard_link"
+                    ));
             assert!(allowed || !text.contains(w), "{name} uses `{w}`");
         }
         // Outbound sockets: only the model client. Listening: only the server and main.
@@ -108,12 +160,23 @@ fn the_method_gate_comes_before_any_route_and_only_get_and_head_pass() {
         .rfind("route(desk, &req.target)")
         .expect("the route call");
     assert!(gate < route_call);
-    // No other method word is handled anywhere.
+    // No other method word is handled anywhere, except `POST` in the owner gate's route table
+    // (work #267: `owner_policy.rs` says which owner route takes which method). `http.rs` keeps the
+    // single method gate and never names it.
     for (name, text) in src() {
         for m in ["\"POST\"", "\"PUT\"", "\"DELETE\"", "\"PATCH\""] {
-            assert!(!text.contains(m), "{name} mentions {m}");
+            let allowed = m == "\"POST\"" && name == "owner_policy.rs";
+            assert!(allowed || !text.contains(m), "{name} mentions {m}");
         }
     }
+    // The owner dispatch sits between the login check and the method gate, only with the flag on.
+    let dispatch = http
+        .find("owner_http::before_body")
+        .expect("the owner dispatch");
+    let legacy = http
+        .find("OwnerStep::NotOwner => respond(desk")
+        .expect("the legacy path");
+    assert!(dispatch < legacy);
 }
 
 #[test]
@@ -237,8 +300,9 @@ fn no_source_names_an_internal_lab_artifact() {
     }
 }
 
-/// Bounded-task cards (work #235): the module that reads a receipt block is pure, and no page names
-/// a form, a button or a way to send anything back.
+/// Bounded-task cards (work #235): the module that reads a receipt block is pure. No source names a
+/// form; the single owner page module (work #267) may name a button, an input and `fetch(`, for its
+/// one fixed script under its CSP digest, and nothing else may.
 #[test]
 fn the_task_card_module_is_pure_and_no_page_can_send_anything() {
     let files = src();
@@ -270,8 +334,38 @@ fn the_task_card_module_is_pure_and_no_page_can_send_anything() {
     }
     for (name, text) in &files {
         for banned in ["<form", "<button", "<input", "method=\"post\"", "fetch("] {
-            assert!(!text.contains(banned), "{name} contains `{banned}`");
+            let allowed =
+                name == "owner_page.rs" && matches!(banned, "<button" | "<input" | "fetch(");
+            assert!(
+                allowed || !text.contains(banned),
+                "{name} contains `{banned}`"
+            );
         }
+    }
+}
+
+/// Owner requests (work #267): the owner modules never reach a model and the advisor never reaches
+/// them; only the entropy module opens the random device; no module imports `std::process` (the
+/// binary's `ExitCode` is the one use of it).
+#[test]
+fn owner_modules_reach_no_model_and_only_named_modules_reach_the_random_device() {
+    for (name, text) in src() {
+        if name.starts_with("owner_") {
+            for banned in ["AdvisoryModel", "advisor", "model_http"] {
+                assert!(!text.contains(banned), "{name} names `{banned}`");
+            }
+        }
+        if name == "advisor.rs" {
+            assert!(!text.contains("owner_"), "advisor.rs names an owner module");
+        }
+        assert!(
+            name == "entropy_urandom.rs" || !text.contains("/dev/urandom"),
+            "{name} opens the random device"
+        );
+        assert!(
+            !lines_naming(&name, &text, "std::process"),
+            "{name} names std::process"
+        );
     }
 }
 

@@ -8,6 +8,14 @@ Accepted, 2026-12-13, EXPERIMENTAL. AI-assisted (Claude). Builds on
 [0154](0154-pinned-parser-adapters-the-one-exception-to-text-is-never-a-fact.md) (the adapter exit-code
 reasons). Nothing here is enabled on a live host by this change.
 
+**Amended 2026-12-17 (work #267, Slice 6):** the Desk gains an opt-in, default-off, authenticated owner
+request path (`owner-submit on`). It never writes to Core or the spool: it writes one canonical
+`task-request-v1` into its own one-way inbox. A host promoter (`deploy/tasks/desk_inbox_promote.py`, run as the
+runner user) is the second, independent judge of every inbox file and copies accepted bytes into the spool, so
+the inbox stays an untrusted directory and Core's authority is unchanged. With the flag off the Desk is read-only
+exactly as decided here. Enabling it on a live host stays owner-reserved. See
+[the Desk API](../desk/api-v1.md) and `deploy/tasks/README.md`.
+
 ## Context
 
 Core answers `status` and `notices` on the command line, but the owner has no page to look at, and
@@ -52,5 +60,5 @@ authority.
 
 ## Not built
 
-A write or approve path from the Desk, delivery of notices, a non-loopback listener, a model that is
+A write or approve path from the Desk (beyond the default-off owner request path in the amendment above), delivery of notices, a non-loopback listener, a model that is
 not on the same host, and any live deployment.

@@ -27,6 +27,8 @@ task_status.py  reads the receipts (read-only) and can verify a receipt's integr
 | `local_offload.py` | A sanitized vendored copy of the model loop. The runner pins its sha256 and refuses to run a changed file. |
 | `profiles.example.conf.txt` | A fictional allow-list. Copy it, change it, keep it owner-only writable. |
 | `endora-task-runner.service.txt`, `.timer.txt` | Example oneshot unit and 60 second timer. |
+| `desk_inbox_promote.py` | Slice 6: copies owner requests from the Desk inbox into the spool, after judging each one again. |
+| `endora-desk-inbox-promote.service.txt`, `.timer.txt` | Example oneshot unit and 60 second timer for the promoter. |
 
 ## Trust boundaries
 
@@ -62,6 +64,42 @@ task_status.py  reads the receipts (read-only) and can verify a receipt's integr
   `--skip-mac-guard`. A run whose guard never sampled, was off or tripped is never a pass.
 - `receipt_sha256` is an integrity hash of the other 18 keys, not authentication. Anyone who can write the receipt
   directory can write a matching hash.
+
+## Desk inbox promoter (Slice 6, inert until installed)
+
+When the owner turns on `owner-submit` in the Desk, the Desk writes one canonical `task-request-v1` per confirmed
+request into its own one-way inbox, never into the spool. `desk_inbox_promote.py`, run as the runner user on a 60
+second timer, is the second and independent judge of each file there. The inbox is an untrusted submission
+directory, so an inbox inode is never linked or renamed into the spool: bytes are copied.
+
+- Each entry is pinned with `O_PATH|O_NOFOLLOW`; a link, FIFO, device, directory or a file over 8 KiB is refused
+  without being opened. A directory is removed only when empty; one that cannot be removed stays in the inbox, is
+  noted once in the quarantine (by device and inode) and never stops the run or the entries after it. A regular
+  file is opened `O_NOFOLLOW|O_NONBLOCK`, checked to be the pinned inode and read once into memory.
+- That snapshot must have exactly the six keys `schema, profile, task_id, prompt, submitted_at, via`, `via` equal to
+  `gate`, a profile from the promoter's own `--profile` list, an id equal to the file name in Core's form, a real
+  time, a prompt byte-equal to one of the two fixed templates, and the exact canonical bytes the Desk writes.
+- Accepted bytes go to a fresh runner-owned 0600 staging file in `pending/` (fsynced), then under `spool.lock`: an id
+  used anywhere (any spool state, numbered names included, or a receipt under any allowed profile) is a duplicate,
+  unless the same bytes already sit there (a crash leftover, counted as `recovered`); eight waiting leaves the entry
+  in the inbox for the next run; otherwise a no-overwrite link publishes it. Inbox and spool may be on different
+  filesystems.
+- Every refusal is kept as a fresh 0600 copy plus a one-line `.note` in `promoter_quarantine/` (0700), a sibling of
+  the spool. Never in `spool/rejected/`: the runner treats any `rejected/ID*.json` as proof the id was used.
+- The inbox name is removed afterwards on a best effort basis, only while it is still the inode that was read.
+  `stat` then `unlink` is not atomic against a hostile writable inbox: a replacement swapped in between can be
+  lost (its submitter resubmits); the published bytes never change.
+- At most `--max-entries` (default 64) entries are judged per run; the rest wait. A compromised Desk can still fill
+  the inbox itself, so put it on a small volume or a quota.
+
+```
+desk_inbox_promote.py --config PROFILES.CONF --inbox /srv/endora/desk-inbox --profile LABEL/VERIFIER [--profile ...]
+```
+
+Exit 0 a run finished (the counts `promoted`, `rejected`, `left`, `recovered` as one JSON line), 2 refused to start
+(an unknown profile, a relative, linked or world-writable inbox), 1 an I/O error. Deployment (owner-reserved,
+Slice 6c): the runner user owns the inbox, the Desk container's group may write it, mode 1770; the Desk gets the
+spool and receipts read-only. Pruning the quarantine is a 6c item.
 
 ## Configuration
 
