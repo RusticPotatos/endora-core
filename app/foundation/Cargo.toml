@@ -33,11 +33,13 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 # Slice 7b.3). Already in the lock file at 3.4.2 through endora-foundation-observe: one new lock
 # edge, no new crate. Owner-approved 2026-12-18.
 ureq = "3.4"
+# `doctor` reads the Desk database's schema row, read only and immutable (work #311). Already in the
+# lock file for this package (it was a dev-dependency): an edge moved, not a new crate.
+rusqlite = { version = "0.40", features = ["bundled"] }
 
 [dev-dependencies]
 # The scratch end-to-end test (work #233) serves the real Core binary's snapshot through the Desk.
 endora-desk = { path = "../desk" }
-rusqlite = { version = "0.40", features = ["bundled"] }
 
 [lints]
 workspace = true

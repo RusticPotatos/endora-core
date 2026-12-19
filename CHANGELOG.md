@@ -7,6 +7,18 @@ tagged release.
 
 ## [Unreleased]
 
+### Added (foundation: onboarding, doctor and loopback model discovery, work #311, EXPERIMENTAL, additive)
+
+- `endora-foundation onboard`, `doctor`, `models discover` and `models add`, answered before any database is
+  opened (they take `--home`, never `--db`). `onboard` writes the `ENDORA_HOME` layout, both configs and two
+  DISABLED service units, never a token or a model line; `doctor` is read only and compares `foundation.db`
+  with the linked `SCHEMA_VERSION`; discovery is `127.0.0.1` only, one GET, no redirect, bounded.
+- `endora-desk --check-config FILE --json` (schema `desk-config-v1`): the Desk checks its own config, binds
+  nothing and opens no database. No schema bump, no new crate, no app-to-app edge. It accepts Slice 6's
+  `owner-*` lines: `owner_lines` is true when any is present, and a refusal is one of the eight fixed
+  `CONF_OWNER_*` codes (`doctor` then warns `DESK_OWNER_LINES_PRESENT`; `doctor --check-models` and
+  `models add --yes` keep working on such a `desk.conf`).
+
 ### Added (core: owner grants and peer log replication, work #299, Slice 8d, EXPERIMENTAL, default off)
 
 - `pair grant PEER_ID RESPONSIBILITY_ID CLASS... --until UTC` and `Core::pair_grant`: an owner grant issued in one

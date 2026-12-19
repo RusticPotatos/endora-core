@@ -65,6 +65,19 @@ line), 2 refused by authority (the reason is printed). Owner commands
 (`goal add`, `routine add|resume`, `repair add`, `git-task`, `overall-cap`, `accept`, `decline`, `confirm-criterion`,
 `resume`, `resume-goal`) need the token file and exit 2 without it or with a wrong one.
 
+Setup commands (work #311, EXPERIMENTAL) are answered before any database is opened: they take `--home DIR`
+(else `ENDORA_HOME`, else macOS `$HOME/Library/Endora` or Linux `$XDG_DATA_HOME/endora` /
+`$HOME/.local/share/endora`) and refuse `--db`, `--config` and the token options. `onboard` makes the layout
+(directories 0700), `core/foundation.conf` and `desk/desk.conf` (0600) and two DISABLED service units, and
+never overwrites (exit 2, `error: IO_EXISTS`). `doctor [--json] [--check-models] [--strict]` checks the home read
+only: exit 0 for pass or warn, 1 for any failure (or any warning with `--strict`); it compares `foundation.db`
+with this build's schema, runs the installed `endora-desk --check-config FILE --json` for the Desk's own
+grammar, and never prints a token, a path or a file's text. `models discover` lists local models (exactly
+`127.0.0.1`, one GET, no redirect, no credential, bounded) and writes nothing; `models add ... --yes` asks that
+server again and adds one validated `model` line. Refusals are fixed codes (`refused: CODES`, exit 1). The init
+command `onboard` prints is `endora-foundation --db $ENDORA_HOME/core/foundation.db init --token-out
+$ENDORA_HOME/core/owner.token`.
+
 ```
 goal add --title T [--why W] --criteria TEXT [--check CALL INPUT FIELD EXPECT]
          [--criteria ...] [--probe NAME] [--scope a,b] [--tier internal] [--cap MICRO_USD]
@@ -239,6 +252,12 @@ default is no bound. The call changes nothing and nothing here applies a patch. 
 
 What an operator cannot do today. Each item is **not implemented**; nothing here says it is coming.
 Running it long-term: [../operate.md](../operate.md).
+
+- **A native install on macOS cannot separate Core from the Desk.** Both run as the same user, so the Desk
+  process can open `core/owner.token`; `doctor` checks modes and owners, not what a process does. On Linux
+  the rendered units' mount rules separate them only where unprivileged user namespaces are available.
+  `doctor` enforces the holder lease's "one host, one local file system" by refusing a remote file system
+  under `core/` (`FS_REMOTE`), and cannot see a Docker Desktop bind mount.
 
 - **A goal or a routine cannot be retired.** There is no command to close a goal, pause or delete a
   routine, or remove an item, and nothing deletes rows. What does stop work, each checked by running it:

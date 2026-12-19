@@ -10,6 +10,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use endora_desk::advisor::Advisor;
+use endora_desk::check_config;
 use endora_desk::config::{Config, parse_config, resolve_listen};
 use endora_desk::desk::{Desk, Settings, SystemClock};
 use endora_desk::entropy_urandom::{Urandom, fresh_key};
@@ -25,9 +26,14 @@ const HELP: &str = "\
 endora-desk: a read-only window on Core's desk-v1 snapshot
 
 usage: endora-desk --config FILE [--listen HOST:PORT]
+       endora-desk --check-config FILE --json
 
   --config FILE   the Desk's config (snapshot, db, listen, model, advisor, ...)
   --listen ADDR   overrides the config's listen address; it must be loopback
+  --check-config FILE --json
+                  check the config with the Desk's own parser and print one JSON line
+                  (schema desk-config-v1: ok, or a CONF_ code and a line number); binds nothing,
+                  opens no database, exit 0 ok or 1 refused
   --version, --help
 
 By default it answers GET and HEAD only, listens on loopback only, starts no process and writes only
@@ -178,7 +184,33 @@ fn run() -> Result<(), String> {
     Ok(())
 }
 
+/// `--check-config FILE --json`, and nothing else on the line: the Desk checks its own config and
+/// prints one JSON line (`check_config`). It never shows the path or the file's text.
+fn check_config_mode(args: &[String]) -> ExitCode {
+    use std::io::Read as _;
+    if args.len() != 3 || args[0] != "--check-config" || args[2] != "--json" {
+        eprintln!("endora-desk: --check-config takes exactly FILE --json (try --help)");
+        return ExitCode::from(1);
+    }
+    let mut bytes = Vec::new();
+    let read = std::fs::File::open(&args[1])
+        .and_then(|f| f.take(MAX_CHECKED_CONFIG + 1).read_to_end(&mut bytes));
+    let (line, code) = match read {
+        Ok(n) if n as u64 <= MAX_CHECKED_CONFIG => check_config::check_config_bytes(&bytes),
+        _ => check_config::unreadable(),
+    };
+    println!("{line}");
+    ExitCode::from(code)
+}
+
+/// The largest config `--check-config` reads (a real one is a few hundred bytes).
+const MAX_CHECKED_CONFIG: u64 = 1 << 20;
+
 fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--check-config") {
+        return check_config_mode(&args);
+    }
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
