@@ -110,6 +110,11 @@ join ENDPOINT [--label NAME]
                             OWNER: answer an offer from another machine (same config line)
 pair list                   every pairing, its state, peer, slot and grants (read-only; never needs the line)
 pair revoke PEER_ID         OWNER: end a pairing now, offline, on this machine (never needs the line)
+pair start ... [--bind ADDR]   listen on ADDR (an IP on this network, optional :PORT; default:
+                            the pairing-listen line, else loopback port 8443) for the pairing window
+join ENDPOINT [--label NAME]   reads the code from the keyboard or stdin, never from the command line
+pair bind-slot SLOT this-machine|PEER_ID   OWNER: say which machine is node-primary or
+                            node-watchdog (needs the line `pairing on`; works offline)
 ```
 
 `endora-foundation --help` (or `-h`, or `help`; also `<command> --help`) prints this command block, the
@@ -142,6 +147,7 @@ registry-host hub.docker.com                       # enables the read-only regis
 adapter ss_listen web-ports <tree-sha256> observe fact=listen_count:int:0..131072 fact=ssh_listening:bool   # family probe pin band facts; an int carries its range, int:lo..hi
 adapter-image python:3.12-slim                     # the local image Docker runs adapters in where bwrap cannot
 pairing on                                         # (ADR 0159): enables `pair start` and `join`; absent by default
+pairing-listen 127.0.0.1:8443                      # (needs `pairing on`): where `serve` listens for paired machines; absent: no listener
 ```
 
 Real-executor lines (see "Real executors"):

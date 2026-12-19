@@ -12,8 +12,10 @@
 use std::collections::BTreeMap;
 
 use crate::domain::pairing::{
-    EffectClass, EpochSeconds, MAX_DEPTH, Message, NodeRole, Refusal, WireValue,
+    EffectClass, EpochSeconds, MAX_DEPTH, Message, NodeRole, OfferId, PublicKey, Refusal,
+    WireValue, epoch_seconds,
 };
+use crate::infrastructure::{base64url_decode, base64url_encode};
 
 /// The largest message accepted, in bytes.
 pub const MAX_BYTES: usize = 65_536;
@@ -465,6 +467,51 @@ pub fn signing_bytes(message: &Message) -> Vec<u8> {
     let mut out = Vec::new();
     write(&tree(message, false), &mut out);
     out
+}
+
+/// The body of `GET /v1/pairing/hello` (Slice 8c, 2.2), canonical:
+/// `{"expires_at","issuer_pub","offer_id","v"}`.
+#[must_use]
+pub fn encode_hello(
+    offer_id: &OfferId,
+    issuer_pub: &PublicKey,
+    expires_at: EpochSeconds,
+) -> Vec<u8> {
+    let mut m: BTreeMap<&'static str, Json> = BTreeMap::new();
+    m.insert("v", Json::Int(crate::domain::pairing::WIRE_VERSION));
+    m.insert("offer_id", s(offer_id.as_str()));
+    m.insert("issuer_pub", s(issuer_pub.as_str()));
+    m.insert("expires_at", time(expires_at));
+    let mut out = Vec::new();
+    write(&Json::Object(m), &mut out);
+    out
+}
+
+/// A hello body read back: exactly the four keys, version 1, a 16-byte offer id, a canonical
+/// 32-byte key (no spare bits) and a real time. `None` for anything else.
+#[must_use]
+pub fn decode_hello(bytes: &[u8]) -> Option<(OfferId, PublicKey, EpochSeconds)> {
+    let WireValue::Object(map) = decode(bytes).ok()? else {
+        return None;
+    };
+    let text = |key: &str| match map.get(key) {
+        Some(WireValue::Str(t)) => Some(t.as_str()),
+        _ => None,
+    };
+    let version = map.get("v") == Some(&WireValue::Int(crate::domain::pairing::WIRE_VERSION));
+    if map.len() != 4 || !version {
+        return None;
+    }
+    let canonical = |t: &str, n: usize| {
+        base64url_decode(t).is_some_and(|raw| raw.len() == n && base64url_encode(&raw) == t)
+    };
+    let offer = text("offer_id").filter(|t| canonical(t, 16))?;
+    let key = text("issuer_pub").filter(|t| canonical(t, 32))?;
+    Some((
+        OfferId::from_wire(offer)?,
+        PublicKey::from_wire(key)?,
+        epoch_seconds(text("expires_at")?)?,
+    ))
 }
 
 /// `YYYY-MM-DDTHH:MM:SSZ` for seconds since the epoch (civil from days, proleptic Gregorian).

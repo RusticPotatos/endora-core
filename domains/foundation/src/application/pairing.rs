@@ -5,8 +5,9 @@
 //! argument so `Core` holds no key and a test can pass a deterministic double. Each decision is
 //! applied in ONE store transaction with its evidence row; a decision that changes nothing writes
 //! nothing. Opening, confirming, revoking and binding are owner decisions (an [`OwnerProof`]);
-//! a message from the network never is, and `owner_confirm` is never accepted from bytes. There is
-//! no transport yet (Slice 8c): this module opens no socket and sends nothing.
+//! a message from the network never is, and `owner_confirm` is never accepted from bytes. The
+//! transport and the heartbeat loop are Slice 8c (`pairing_transport`): this module opens no
+//! socket and sends nothing.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -420,22 +421,22 @@ fn refused(refusal: Refusal) -> AppError {
     }
 }
 
-fn crypto_failed(e: PairingCryptoError) -> AppError {
+pub(super) fn crypto_failed(e: PairingCryptoError) -> AppError {
     AppError::Repository(RepositoryError::Backend(e.to_string()))
 }
 
-fn corrupt(what: &str) -> AppError {
+pub(super) fn corrupt(what: &str) -> AppError {
     AppError::Repository(RepositoryError::Corrupt(what.to_owned()))
 }
 
-fn not_live(message: String) -> AppError {
+pub(super) fn not_live(message: String) -> AppError {
     AppError::Conflict {
         code: PAIRING_NOT_LIVE,
         message,
     }
 }
 
-fn not_found() -> AppError {
+pub(super) fn not_found() -> AppError {
     AppError::NotFound { entity: "pairing" }
 }
 
@@ -463,7 +464,7 @@ fn note(call: &str, actor: &Actor, output: String, now: i64) -> Evidence {
     }
 }
 
-fn placeholder_sig() -> Res<Signature> {
+pub(super) fn placeholder_sig() -> Res<Signature> {
     Signature::from_wire(&"A".repeat(86)).ok_or_else(|| corrupt("a placeholder signature"))
 }
 
@@ -496,12 +497,58 @@ fn with_sig(message: Message, sig: Signature) -> Message {
             seq,
             sig,
         },
+        Message::Heartbeat {
+            node_id,
+            peer_id,
+            counter,
+            sent_at,
+            software_version,
+            schema_version,
+            role,
+            status,
+            ..
+        } => Message::Heartbeat {
+            node_id,
+            peer_id,
+            counter,
+            sent_at,
+            software_version,
+            schema_version,
+            role,
+            status,
+            sig,
+        },
         other => other,
     }
 }
 
+/// The signed `revoke` of a live pinned pairing, made while its own key exists (`None` once the
+/// key is gone). `seq` is the time in seconds, within the wire range.
+pub(super) fn live_notice(
+    crypto: &dyn PairingCrypto,
+    stored: &StoredPairing,
+    peer: PeerId,
+    now_ms: i64,
+) -> Option<Vec<u8>> {
+    if !crypto.has_key(&stored.own_id) {
+        return None;
+    }
+    let unsigned = Message::Revoke {
+        node_id: peer,
+        revoked_by: stored.own_id,
+        reason: RevokeReason::OwnerRevoked,
+        seq: now_ms.div_euclid(1000).clamp(1, MAX_COUNTER),
+        sig: placeholder_sig().ok()?,
+    };
+    sign_message(crypto, &stored.own_id, unsigned).ok()
+}
+
 /// Signs `unsigned` and returns its canonical bytes.
-fn sign_message(crypto: &dyn PairingCrypto, signer: &PeerId, unsigned: Message) -> Res<Vec<u8>> {
+pub(super) fn sign_message(
+    crypto: &dyn PairingCrypto,
+    signer: &PeerId,
+    unsigned: Message,
+) -> Res<Vec<u8>> {
     let sig = crypto
         .sign(signer, &pairing_wire::signing_bytes(&unsigned))
         .map_err(crypto_failed)?;
@@ -801,7 +848,7 @@ impl Core {
     /// Ends every due offer and activation window (D17). With a crypto port it also unlinks,
     /// best effort, the own key of every ended record that still has one (D12): those this sweep
     /// ended, and those a read-only sweep or a failed unlink left behind.
-    fn sweep_pairings(&self, crypto: Option<&dyn PairingCrypto>) -> Res<()> {
+    pub(super) fn sweep_pairings(&self, crypto: Option<&dyn PairingCrypto>) -> Res<()> {
         self.store().expire_due_pairings(self.now_ms())?;
         let Some(crypto) = crypto else {
             return Ok(());
@@ -1334,18 +1381,7 @@ impl Core {
             Ok(_) => return Err(corrupt("an owner revoke that did not revoke")),
         }
         // The notice is signed before the write; the key is unlinked only after COMMIT (D12).
-        let notice = if crypto.has_key(&stored.own_id) {
-            let unsigned = Message::Revoke {
-                node_id: peer,
-                revoked_by: stored.own_id,
-                reason: RevokeReason::OwnerRevoked,
-                seq: now_s.0.clamp(1, MAX_COUNTER),
-                sig: placeholder_sig()?,
-            };
-            sign_message(crypto, &stored.own_id, unsigned).ok()
-        } else {
-            None
-        };
+        let notice = live_notice(crypto, &stored, peer, now);
         let actor = proof.actor();
         let id = stored.id;
         let outcome = self

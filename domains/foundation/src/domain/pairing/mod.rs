@@ -19,6 +19,7 @@ mod machine;
 mod wire;
 
 pub use machine::{apply_local, decide};
+pub(crate) use wire::epoch_seconds;
 pub use wire::{
     Arch, Capability, GpuKind, HeartbeatRole, HeartbeatStatus, Message, NodeRole, Os, Preemption,
     WireValue, parse,
