@@ -163,11 +163,14 @@ pub const BUDGET_MAX_TOKENS: &str = "budget.max_tokens";
 /// [`scrub_secrets`] uses, never a change to it: a log line's `tokens=500` stays readable there,
 /// while here a key is judged by every word in it (split on punctuation and at camelCase), the
 /// plural `tokens` counts, and a word that ends in a long secret word (`dbpassword`) counts too.
+/// Trailing digits of a word are ignored (`secret1`), and the words of the segment are also judged
+/// run together (`pass_word`, `sessionId`, `private_key`).
 /// Only a path named exactly in `exempt_paths` (such as [`BUDGET_MAX_TOKENS`]) is let through.
 #[must_use]
 pub fn names_a_secret_key(path: &str, exempt_paths: &[&str]) -> bool {
-    const LONG: [&str; 8] = [
+    const LONG: [&str; 12] = [
         "password",
+        "passwords",
         "passwd",
         "secret",
         "token",
@@ -175,8 +178,11 @@ pub fn names_a_secret_key(path: &str, exempt_paths: &[&str]) -> bool {
         "apikey",
         "credential",
         "credentials",
+        "privatekey",
+        "secretkey",
+        "sessionid",
     ];
-    const SHORT: [&str; 9] = [
+    const SHORT: [&str; 10] = [
         "pass",
         "pwd",
         "key",
@@ -186,16 +192,26 @@ pub fn names_a_secret_key(path: &str, exempt_paths: &[&str]) -> bool {
         "cookie",
         "cookies",
         "secrets",
+        "bearer",
     ];
     if exempt_paths.contains(&path) {
         return false;
     }
     let last = path.rsplit('.').next().unwrap_or(path);
-    key_words(last).iter().any(|word| {
-        SHORT.contains(&word.as_str())
-            || LONG.contains(&word.as_str())
-            || LONG.iter().any(|long| word.ends_with(long))
-    })
+    let words: Vec<String> = key_words(last)
+        .into_iter()
+        .map(|word| {
+            word.trim_end_matches(|c: char| c.is_ascii_digit())
+                .to_owned()
+        })
+        .filter(|word| !word.is_empty())
+        .collect();
+    let joined = words.concat();
+    let long = |word: &str| LONG.iter().any(|long| word.ends_with(long));
+    words
+        .iter()
+        .any(|word| SHORT.contains(&word.as_str()) || long(word))
+        || long(&joined)
 }
 
 /// A key's words, lower-cased: split on every non-alphanumeric and where a lower-case letter or

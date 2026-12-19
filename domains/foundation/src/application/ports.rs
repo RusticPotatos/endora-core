@@ -470,3 +470,89 @@ impl ArtifactScrubber for crate::domain::fenced_policy::PolicyScrubber {
         Self::scrub(self, artifact)
     }
 }
+
+// ---------------------------------------------------------------------------------- tiered escalation
+
+/// A model port gave no answer (a timeout, a refusal to run, a transport fault). The runtime
+/// fails closed on it; nothing about the fault is kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ModelUnavailable;
+
+/// What the local tier is asked: the class, the vectors (never the held-out ones), the attempt
+/// number and, on a retry, the field the sealed gate refused last time.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LocalRequest {
+    /// The failure class signature.
+    pub class_sig: String,
+    /// The test vectors, as a list of `{input, expected}`.
+    pub vectors: Raw,
+    /// 1 for the first try.
+    pub attempt: u32,
+    /// The field the gate named on the previous attempt.
+    pub failing_field: Option<&'static str>,
+}
+
+/// Tier 1: one local model. It proposes data; the runtime gates it.
+pub trait LocalModelPort {
+    /// A proposal from the local profile `profile`.
+    ///
+    /// # Errors
+    /// [`ModelUnavailable`].
+    fn propose(&self, profile: &str, req: &LocalRequest) -> Result<Raw, ModelUnavailable>;
+}
+
+/// Tier 2: the frontier model, called once per consumed owner authorization, outside any
+/// transaction, with the scrubbed packet and the authorized cap.
+pub trait FrontierPort {
+    /// A proposal and the cloud units it used.
+    ///
+    /// # Errors
+    /// [`ModelUnavailable`].
+    fn propose(&self, packet: &Raw, cap_units: i64) -> Result<Raw, ModelUnavailable>;
+}
+
+/// The cross-family verifier of a frontier proposal.
+pub trait VerifierPort {
+    /// A verdict on `proposal` for the packet `packet_sha256`.
+    ///
+    /// # Errors
+    /// [`ModelUnavailable`].
+    fn verify(
+        &self,
+        profile: &str,
+        proposal: &Raw,
+        packet_sha256: &str,
+    ) -> Result<Raw, ModelUnavailable>;
+}
+
+/// A fenced call may or may not have taken effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HandoffUncertain;
+
+/// What a query found about one handed-off job.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HandoffJobState {
+    /// The job took effect.
+    Applied,
+    /// The job is proved never applied.
+    Unapplied,
+    /// Not known.
+    Unknown,
+}
+
+/// The fenced handoff: a deterministic action handed to the fenced runtime of Slice 7c (the
+/// production adapter is `application::tiered::FencedRuntimeHandoff`). A model never reaches it.
+pub trait FencedHandoffPort {
+    /// Whether the owner authorized `job_id` on the fenced side.
+    fn authorized(&self, job_id: &str) -> bool;
+    /// Submits `job_id` once.
+    ///
+    /// # Errors
+    /// [`HandoffUncertain`] when it may or may not have taken effect.
+    fn submit(&self, job_id: &str) -> Result<(), HandoffUncertain>;
+    /// What became of `job_id`.
+    ///
+    /// # Errors
+    /// [`HandoffUncertain`] when the query itself failed.
+    fn query(&self, job_id: &str) -> Result<HandoffJobState, HandoffUncertain>;
+}

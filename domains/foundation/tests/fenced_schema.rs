@@ -6,8 +6,8 @@
 //! certification are each refused here with the file left unchanged, and every one of the fifteen
 //! triggers is shown refusing on its own.
 //!
-//! This file holds the ONE literal pin of the schema version (work #306, simplification S6):
-//! every other test compares with `SCHEMA_VERSION`, so the next step bumps one line here.
+//! The ONE literal pin of the schema version (work #306, simplification S6) moved with the next
+//! step to `tests/tiered_schema.rs`: every test here compares with `SCHEMA_VERSION`.
 
 mod fenced_support;
 
@@ -30,9 +30,9 @@ const DAY: i64 = 86_400_000;
 const RID: &str = "fenced-s";
 
 #[test]
-fn the_schema_version_is_sixteen() {
-    // The one literal pin (S6).
-    assert_eq!(SCHEMA_VERSION, 16);
+fn the_schema_history_includes_step_16() {
+    // Not a literal pin (S6: that is `tiered_schema.rs`); step 16 must stay in the history.
+    assert!(std::hint::black_box(SCHEMA_VERSION) >= 16);
 }
 
 #[test]
@@ -168,9 +168,9 @@ fn the_dump_covers_the_two_new_tables_after_the_log() {
     let lab = Lab::new("dump");
     let dump = lab.core.store().canonical_dump().unwrap();
     let headers: Vec<&str> = dump.lines().filter(|l| l.starts_with("# ")).collect();
-    assert_eq!(headers.len(), 20);
+    assert_eq!(headers.len(), 25);
     assert_eq!(
-        &headers[17..],
+        &headers[17..20],
         [
             "# peer_log_cursors",
             "# fenced_previews",

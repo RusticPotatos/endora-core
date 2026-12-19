@@ -33,7 +33,9 @@ pub(crate) use store::responsibility_params_json;
 pub use store::{
     AnswerWrite, AppliedFrame, ApplyDecisionOutcome, CatchUpMarks, FencedAuthorization,
     FencedPreview, FencedStoreError, FencedTx, GrantDirection, GrantIssue, IssuedGrant,
-    ItemCriterion, LogEntry, NewGrant, NewLogRow, NewPairing, PairingWrite, PeerLogCursor,
-    PeerLogRow, PinnedPeer, RevokeCounts, RevokeOrigin, RevokeStoreOutcome, SCHEMA_VERSION,
-    SlotBinding, Store, StoredGrant, StoredPairing, StoredResponsibility, TickRows, hex,
+    ItemCriterion, LogEntry, NewGrant, NewLogRow, NewPairing, NewTierCall, NewTierGuard,
+    NewTierOutcome, PairingWrite, PeerLogCursor, PeerLogRow, PinnedPeer, RevokeCounts,
+    RevokeOrigin, RevokeStoreOutcome, SCHEMA_VERSION, SlotBinding, Store, StoredGrant, StoredGuard,
+    StoredPairing, StoredResponsibility, TickRows, TierAuthorization, TierOutcomeRow, TieredTx,
+    hex,
 };

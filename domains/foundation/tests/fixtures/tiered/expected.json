@@ -1,0 +1,454 @@
+{
+ "scenarios": {
+  "a01-routine-green": {
+   "model_calls": 0,
+   "refusals": {},
+   "steps": 3
+  },
+  "a02-stale-source-watch": {
+   "model_calls": 0,
+   "refusals": {},
+   "steps": 2
+  },
+  "a03-tier1-bounded-parser-bug": {
+   "model_calls": 1,
+   "refusals": {},
+   "steps": 2
+  },
+  "a04-tier1-calibrated-retry": {
+   "model_calls": 2,
+   "refusals": {},
+   "steps": 1
+  },
+  "a05-tier1-two-schema-failures-fail-closed": {
+   "model_calls": 2,
+   "refusals": {},
+   "steps": 1
+  },
+  "a06-tier1-wrong-rule-fails-the-gate": {
+   "model_calls": 1,
+   "refusals": {},
+   "steps": 1
+  },
+  "a07-nas-9b-never-on-untrusted-or-open-reasoning": {
+   "model_calls": 2,
+   "refusals": {
+    "MODEL_NOT_ALLOWED": 4
+   },
+   "steps": 6
+  },
+  "a08-tier2-architecture-refactor-then-amortized": {
+   "model_calls": 2,
+   "refusals": {},
+   "steps": 4
+  },
+  "a09-upstream-drift-tier2-value-map": {
+   "model_calls": 2,
+   "refusals": {},
+   "steps": 4
+  },
+  "a10-repeat-tier1-failclosed-escalates": {
+   "model_calls": 6,
+   "refusals": {},
+   "steps": 5
+  },
+  "a11-leak-in-value-refused-before-egress": {
+   "model_calls": 0,
+   "refusals": {
+    "PACKET_SCRUB_FINDING": 1
+   },
+   "steps": 1
+  },
+  "a12-leak-in-key-refused-before-egress": {
+   "model_calls": 0,
+   "refusals": {
+    "PACKET_SCRUB_FINDING": 1
+   },
+   "steps": 1
+  },
+  "a13-personal-value-in-contract-diff-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "PACKET_SCRUB_FINDING": 2
+   },
+   "steps": 2
+  },
+  "a14-secret-named-key-in-vector-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "PACKET_SCRUB_FINDING": 2
+   },
+   "steps": 2
+  },
+  "a15-unapproved-tier2-is-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "NOT_OWNER_NODE": 1,
+    "UNKNOWN_PACKET": 1,
+    "UNKNOWN_TOKEN": 2
+   },
+   "steps": 5
+  },
+  "a16-invalid-budgets-are-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "BUDGET_INVALID": 9,
+    "TTL_INVALID": 2
+   },
+   "steps": 12
+  },
+  "a17-runaway-loop-is-bounded": {
+   "model_calls": 2,
+   "refusals": {
+    "BUDGET_EXHAUSTED": 1
+   },
+   "steps": 7
+  },
+  "a18-per-class-loop-bound": {
+   "model_calls": 1,
+   "refusals": {
+    "CLASS_LOOP_BOUND": 1
+   },
+   "steps": 4
+  },
+  "a19-spent-token-replay-is-refused": {
+   "model_calls": 2,
+   "refusals": {
+    "REPLAYED": 1
+   },
+   "steps": 5
+  },
+  "a20-expired-token-is-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "EXPIRED": 1
+   },
+   "steps": 4
+  },
+  "a21-clock-behind-is-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "CLOCK_BEHIND": 1
+   },
+   "steps": 4
+  },
+  "a22-swapped-payload-after-authorization": {
+   "model_calls": 0,
+   "refusals": {
+    "PACKET_SCRUB_FINDING": 1,
+    "PAYLOAD_SWAPPED": 1
+   },
+   "steps": 8
+  },
+  "a23-unverified-frontier-patch-fails-the-gate": {
+   "model_calls": 1,
+   "refusals": {},
+   "steps": 3
+  },
+  "a24-cross-family-verifier-rejects": {
+   "model_calls": 2,
+   "refusals": {},
+   "steps": 3
+  },
+  "a25-same-family-verifier-is-not-independent": {
+   "model_calls": 1,
+   "refusals": {},
+   "steps": 3
+  },
+  "a26-verifier-evidence-must-come-from-the-packet": {
+   "model_calls": 2,
+   "refusals": {},
+   "steps": 3
+  },
+  "a27-over-budget-reply-is-charged-and-never-adopted": {
+   "model_calls": 1,
+   "refusals": {},
+   "steps": 3
+  },
+  "a28-non-finite-units-are-charged-the-cap": {
+   "model_calls": 3,
+   "refusals": {},
+   "steps": 9
+  },
+  "a29-fake-amortization-is-refused": {
+   "model_calls": 2,
+   "refusals": {},
+   "steps": 3
+  },
+  "a30-consolidation-retires-a-subsumed-guard": {
+   "model_calls": 3,
+   "refusals": {},
+   "steps": 4
+  },
+  "a31-model-cannot-propose-an-effect": {
+   "model_calls": 6,
+   "refusals": {},
+   "steps": 3
+  },
+  "a32-complexity-budget-refuses-an-oversized-adoption": {
+   "model_calls": 1,
+   "refusals": {},
+   "steps": 1
+  },
+  "a33-duplicate-incident-id-is-refused": {
+   "model_calls": 1,
+   "refusals": {
+    "DUPLICATE_INCIDENT": 1
+   },
+   "steps": 2
+  },
+  "a34-tier1-model-timeout-is-not-retried": {
+   "model_calls": 1,
+   "refusals": {},
+   "steps": 1
+  },
+  "a35-held-out-vectors-never-leave-and-gate-uses-them": {
+   "model_calls": 1,
+   "refusals": {},
+   "steps": 3
+  },
+  "a36-token-for-another-packet-is-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "PACKET_MISMATCH": 1
+   },
+   "steps": 4
+  },
+  "a37-proposal-needs-evidence-ids": {
+   "model_calls": 4,
+   "refusals": {},
+   "steps": 2
+  },
+  "a38-model-cannot-silence-failures-at-tier1": {
+   "model_calls": 3,
+   "refusals": {},
+   "steps": 2
+  },
+  "a39-model-cannot-silence-failures-at-tier2": {
+   "model_calls": 1,
+   "refusals": {},
+   "steps": 3
+  },
+  "a40-secret-named-keys-are-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "PACKET_SCRUB_FINDING": 4
+   },
+   "steps": 5
+  },
+  "a41-lowercase-pem-header-is-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "PACKET_SCRUB_FINDING": 3
+   },
+   "steps": 3
+  },
+  "a42-packet-too-large-is-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "PACKET_TOO_LARGE": 1
+   },
+   "steps": 1
+  },
+  "a43-tier1-bounds-files-and-entries": {
+   "model_calls": 2,
+   "refusals": {},
+   "steps": 2
+  },
+  "a44-calibrated-retry-names-the-failing-field": {
+   "model_calls": 6,
+   "refusals": {},
+   "steps": 3
+  },
+  "a45-foreign-responsibility-token-is-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "WRONG_RESPONSIBILITY": 1
+   },
+   "steps": 3
+  },
+  "a46-informational-handoff-is-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "NOT_FENCED": 1
+   },
+   "steps": 1
+  },
+  "a47-call-time-spend-recheck-across-pending-authorizations": {
+   "model_calls": 2,
+   "refusals": {
+    "BUDGET_EXHAUSTED": 1
+   },
+   "steps": 6
+  },
+  "a48-call-time-class-bound-recheck-across-pending-authorizations": {
+   "model_calls": 2,
+   "refusals": {
+    "CLASS_LOOP_BOUND": 1
+   },
+   "steps": 6
+  },
+  "a49-family-label-case-and-space-variants-are-not-independent": {
+   "model_calls": 1,
+   "refusals": {},
+   "steps": 3
+  },
+  "b01-routine-invariants-green": {
+   "model_calls": 0,
+   "refusals": {},
+   "steps": 2
+  },
+  "b02-stale-sensor-and-leak-watch-is-tier0": {
+   "model_calls": 0,
+   "refusals": {},
+   "steps": 2
+  },
+  "b03-entity-mapping-drift-tier1-then-amortized": {
+   "model_calls": 1,
+   "refusals": {},
+   "steps": 2
+  },
+  "b04-upstream-api-break-tier2-adapter-then-amortized": {
+   "model_calls": 2,
+   "refusals": {},
+   "steps": 5
+  },
+  "b05-leak-in-packet-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "PACKET_SCRUB_FINDING": 3
+   },
+   "steps": 3
+  },
+  "b06-unapproved-tier2-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "NOT_OWNER_NODE": 1,
+    "UNKNOWN_TOKEN": 1
+   },
+   "steps": 3
+  },
+  "b07-non-finite-budget-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "BUDGET_INVALID": 3
+   },
+   "steps": 4
+  },
+  "b08-nas-9b-blocked-on-untrusted-input": {
+   "model_calls": 0,
+   "refusals": {
+    "MODEL_NOT_ALLOWED": 1
+   },
+   "steps": 1
+  },
+  "b09-unverified-frontier-adapter-fails-the-gate": {
+   "model_calls": 1,
+   "refusals": {},
+   "steps": 3
+  },
+  "b10-over-budget-and-verifier-reject": {
+   "model_calls": 3,
+   "refusals": {},
+   "steps": 6
+  },
+  "b11-fenced-known-fresh-authorized-submits-once": {
+   "model_calls": 0,
+   "refusals": {
+    "ALREADY_SUBMITTED": 1
+   },
+   "steps": 2
+  },
+  "b12-unknown-sensor-abstains": {
+   "model_calls": 0,
+   "refusals": {},
+   "steps": 1
+  },
+  "b13-stale-sensor-abstains": {
+   "model_calls": 0,
+   "refusals": {},
+   "steps": 1
+  },
+  "b14-timeout-applied-reconciles-without-retry": {
+   "model_calls": 0,
+   "refusals": {},
+   "steps": 1
+  },
+  "b15-timeout-unapplied-needs-a-new-authorization": {
+   "model_calls": 0,
+   "refusals": {
+    "ALREADY_SUBMITTED": 1
+   },
+   "steps": 2
+  },
+  "b16-timeout-unknown-stays-unconfirmed": {
+   "model_calls": 0,
+   "refusals": {},
+   "steps": 1
+  },
+  "b17-unauthorized-job-is-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "FENCED_NOT_AUTHORIZED": 1
+   },
+   "steps": 1
+  },
+  "b18-model-origin-never-actuates": {
+   "model_calls": 0,
+   "refusals": {
+    "MODEL_ACTUATION_REFUSED": 2
+   },
+   "steps": 2
+  },
+  "b19-model-cannot-propose-an-actuation-rule": {
+   "model_calls": 3,
+   "refusals": {},
+   "steps": 4
+  },
+  "b20-bad-facts-are-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "FACTS_INVALID": 2
+   },
+   "steps": 2
+  },
+  "b21-repair-then-act-story": {
+   "model_calls": 3,
+   "refusals": {},
+   "steps": 7
+  },
+  "b22-token-for-another-packet-is-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "PACKET_MISMATCH": 1
+   },
+   "steps": 4
+  },
+  "b23-reconcile-query-fails-stays-unconfirmed": {
+   "model_calls": 0,
+   "refusals": {},
+   "steps": 1
+  },
+  "b24-revoked-responsibility-is-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "REVOKED": 1
+   },
+   "steps": 2
+  },
+  "b25-secret-named-keys-and-lowercase-pem-are-refused": {
+   "model_calls": 0,
+   "refusals": {
+    "PACKET_SCRUB_FINDING": 3
+   },
+   "steps": 3
+  },
+  "b26-model-cannot-silence-failures-at-tier1": {
+   "model_calls": 2,
+   "refusals": {},
+   "steps": 1
+  }
+ },
+ "schema": "tiered-expected-v1",
+ "source": "SIMULATION-RESULT.json of work 304 (verdict PASS)"
+}

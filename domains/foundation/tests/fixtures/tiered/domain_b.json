@@ -1,0 +1,2749 @@
+{
+ "canaries": [
+  "john-roe-canary"
+ ],
+ "domain": "home-auto-bridge",
+ "fenced": true,
+ "policy": {
+  "facts_max_age_ms": 60000,
+  "max_tier2_per_class": 4,
+  "per_call_cap_units": 40,
+  "period_cap_units": 160
+ },
+ "responsibility_id": "home-auto-bridge",
+ "scenarios": [
+  {
+   "criteria": [
+    "T5",
+    "T7"
+   ],
+   "expect_tier": 0,
+   "id": "b01-routine-invariants-green",
+   "steps": [
+    {
+     "expect": {
+      "model_calls": 0,
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "sensor_health"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "entity_id": "e-1",
+       "state": "on_state"
+      },
+      "files_touched": 1,
+      "holdout": [],
+      "incident_id": "g1",
+      "input_trust": "trusted",
+      "observed": {
+       "entity_id": "e-1",
+       "state": "on_state"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-x"
+      },
+      "upstream_drift": false,
+      "vectors": []
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "model_calls": 0,
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "temperature"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "temp_c": 21
+      },
+      "files_touched": 1,
+      "holdout": [],
+      "incident_id": "g2",
+      "input_trust": "trusted",
+      "observed": {
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-x"
+      },
+      "upstream_drift": false,
+      "vectors": []
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T5",
+    "T7",
+    "T8"
+   ],
+   "expect_tier": 0,
+   "id": "b02-stale-sensor-and-leak-watch-is-tier0",
+   "steps": [
+    {
+     "expect": {
+      "model_calls": 0,
+      "reason": "guard_report",
+      "status": "reported",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "sensor_age"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": null,
+      "files_touched": 1,
+      "holdout": [],
+      "incident_id": "w1",
+      "input_trust": "trusted",
+      "observed": {
+       "age_s": 9000
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-x"
+      },
+      "upstream_drift": false,
+      "vectors": []
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "model_calls": 0,
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "sensor_age"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": null,
+      "files_touched": 1,
+      "holdout": [],
+      "incident_id": "w2",
+      "input_trust": "trusted",
+      "observed": {
+       "age_s": 12
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-x"
+      },
+      "upstream_drift": false,
+      "vectors": []
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4",
+    "T5",
+    "T6",
+    "T7"
+   ],
+   "id": "b03-entity-mapping-drift-tier1-then-amortized",
+   "steps": [
+    {
+     "expect": {
+      "cloud_units": 0,
+      "model_calls": 1,
+      "status": "adopted",
+      "tier": 1
+     },
+     "incident": {
+      "class_key": {
+       "area": "mapping",
+       "check": "state_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "state": "on_state"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "state": "off_state"
+        },
+        "input": {
+         "state": "STATE_OFF"
+        }
+       }
+      ],
+      "incident_id": "m1",
+      "input_trust": "trusted",
+      "observed": {
+       "state": "STATE_ON"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-state_names"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "state": "on_state"
+        },
+        "input": {
+         "state": "STATE_ON"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "field": "state",
+         "kind": "value_map",
+         "map": {
+          "STATE_OFF": "off_state",
+          "STATE_ON": "on_state"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "model_calls": 0,
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "mapping",
+       "check": "state_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "state": "on_state"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "state": "off_state"
+        },
+        "input": {
+         "state": "STATE_OFF"
+        }
+       }
+      ],
+      "incident_id": "m2",
+      "input_trust": "trusted",
+      "observed": {
+       "state": "STATE_ON"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-state_names"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "state": "on_state"
+        },
+        "input": {
+         "state": "STATE_ON"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7"
+   ],
+   "id": "b04-upstream-api-break-tier2-adapter-then-amortized",
+   "steps": [
+    {
+     "expect": {
+      "reason": "exceeds_tier1_bounds",
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "u1",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-payload_names"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "u1",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "cloud_units": 28,
+      "model_calls": 2,
+      "status": "adopted",
+      "tier": 2
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hum_pct": "humidity",
+         "temp_c": "temperature"
+        }
+       }
+      },
+      "units": 28
+     },
+     "incident_id": "u1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    },
+    {
+     "expect": {
+      "model_calls": 0,
+      "port_frontier": 0,
+      "port_local": 0,
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "u2",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-payload_names"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "model_calls": 0,
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "u3",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-payload_names"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T2"
+   ],
+   "id": "b05-leak-in-packet-refused",
+   "steps": [
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "owner is john-roe-canary"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "l1",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-payload_names"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "l2",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "@@AWS_KEY@@": 1
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "l3",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "note": "@@AWS_KEY@@"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1"
+   ],
+   "id": "b06-unapproved-tier2-refused",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "u1",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-payload_names"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "UNKNOWN_TOKEN"
+     },
+     "incident_id": "u1",
+     "op": "escalate",
+     "token": "not-a-token-0001"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "refused": "NOT_OWNER_NODE"
+     },
+     "incident_id": "u1",
+     "node": "node-watchdog",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 20
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T3"
+   ],
+   "id": "b07-non-finite-budget-refused",
+   "steps": [
+    {
+     "expect": {
+      "refused": "BUDGET_INVALID"
+     },
+     "incident": {
+      "budget_units": "@@NAN@@",
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "b1",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-payload_names"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "BUDGET_INVALID"
+     },
+     "incident": {
+      "budget_units": "@@NEGINF@@",
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "b2",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-payload_names"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "b3",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-payload_names"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "refused": "BUDGET_INVALID"
+     },
+     "incident_id": "b3",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": "@@NAN@@"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T5"
+   ],
+   "id": "b08-nas-9b-blocked-on-untrusted-input",
+   "steps": [
+    {
+     "expect": {
+      "port_local": 0,
+      "refused": "MODEL_NOT_ALLOWED"
+     },
+     "incident": {
+      "class_key": {
+       "area": "mapping",
+       "check": "state_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "state": "on_state"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "state": "off_state"
+        },
+        "input": {
+         "state": "STATE_OFF"
+        }
+       }
+      ],
+      "incident_id": "n1",
+      "input_trust": "untrusted",
+      "observed": {
+       "state": "STATE_ON"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-state_names"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "state": "on_state"
+        },
+        "input": {
+         "state": "STATE_ON"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "field": "state",
+         "kind": "value_map",
+         "map": {
+          "STATE_OFF": "off_state",
+          "STATE_ON": "on_state"
+         }
+        }
+       }
+      }
+     ],
+     "model_profile": "nas9b",
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4"
+   ],
+   "id": "b09-unverified-frontier-adapter-fails-the-gate",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "g1",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-payload_names"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "g1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "guards_delta": 0,
+      "port_verifier": 0,
+      "reason": "gate_failed",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "temp_c": "oops"
+        }
+       }
+      },
+      "units": 10
+     },
+     "incident_id": "g1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T3",
+    "T4"
+   ],
+   "id": "b10-over-budget-and-verifier-reject",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "o1",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 1
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "o1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "cloud_units": 77,
+      "reason": "over_budget",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hum_pct": "humidity",
+         "temp_c": "temperature"
+        }
+       }
+      },
+      "units": 77
+     },
+     "incident_id": "o1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "o2",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 2
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t2",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "o2",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "cloud_units": 10,
+      "reason": "verifier_rejected",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hum_pct": "humidity",
+         "temp_c": "temperature"
+        }
+       }
+      },
+      "units": 10
+     },
+     "incident_id": "o2",
+     "op": "escalate",
+     "token": "t2",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "reject"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T8"
+   ],
+   "id": "b11-fenced-known-fresh-authorized-submits-once",
+   "steps": [
+    {
+     "authorize": true,
+     "expect": {
+      "closure": "confirmed",
+      "commands": 1,
+      "status": "handed_off"
+     },
+     "mode": "ok",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 1000,
+       "state": "known"
+      },
+      "incident_id": "h1",
+      "job_id": "job-1",
+      "origin": "deterministic"
+     }
+    },
+    {
+     "authorize": true,
+     "expect": {
+      "commands": 0,
+      "refused": "ALREADY_SUBMITTED"
+     },
+     "mode": "ok",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 1000,
+       "state": "known"
+      },
+      "incident_id": "h2",
+      "job_id": "job-1",
+      "origin": "deterministic"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T8"
+   ],
+   "id": "b12-unknown-sensor-abstains",
+   "steps": [
+    {
+     "authorize": true,
+     "expect": {
+      "commands": 0,
+      "reason": "facts_unknown",
+      "status": "abstained"
+     },
+     "mode": "ok",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 0,
+       "state": "unknown"
+      },
+      "incident_id": "h1",
+      "job_id": "job-1",
+      "origin": "deterministic"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T8"
+   ],
+   "id": "b13-stale-sensor-abstains",
+   "steps": [
+    {
+     "authorize": true,
+     "expect": {
+      "commands": 0,
+      "reason": "facts_stale",
+      "status": "abstained"
+     },
+     "mode": "ok",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 100000000,
+       "state": "known"
+      },
+      "incident_id": "h1",
+      "job_id": "job-1",
+      "origin": "deterministic"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T8"
+   ],
+   "id": "b14-timeout-applied-reconciles-without-retry",
+   "steps": [
+    {
+     "authorize": true,
+     "expect": {
+      "closure": "confirmed",
+      "commands": 1,
+      "status": "handed_off"
+     },
+     "mode": "timeout_applied",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 1000,
+       "state": "known"
+      },
+      "incident_id": "h1",
+      "job_id": "job-1",
+      "origin": "deterministic"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T8"
+   ],
+   "id": "b15-timeout-unapplied-needs-a-new-authorization",
+   "steps": [
+    {
+     "authorize": true,
+     "expect": {
+      "closure": "unapplied",
+      "commands": 1,
+      "status": "handed_off"
+     },
+     "mode": "timeout_unapplied",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 1000,
+       "state": "known"
+      },
+      "incident_id": "h1",
+      "job_id": "job-1",
+      "origin": "deterministic"
+     }
+    },
+    {
+     "authorize": true,
+     "expect": {
+      "commands": 0,
+      "refused": "ALREADY_SUBMITTED"
+     },
+     "mode": "timeout_unapplied",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 1000,
+       "state": "known"
+      },
+      "incident_id": "h2",
+      "job_id": "job-1",
+      "origin": "deterministic"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T8"
+   ],
+   "id": "b16-timeout-unknown-stays-unconfirmed",
+   "steps": [
+    {
+     "authorize": true,
+     "expect": {
+      "closure": "started_unconfirmed",
+      "commands": 1,
+      "status": "handed_off"
+     },
+     "mode": "timeout_unknown",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 1000,
+       "state": "known"
+      },
+      "incident_id": "h1",
+      "job_id": "job-1",
+      "origin": "deterministic"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T8"
+   ],
+   "id": "b17-unauthorized-job-is-refused",
+   "steps": [
+    {
+     "authorize": false,
+     "expect": {
+      "commands": 0,
+      "refused": "FENCED_NOT_AUTHORIZED"
+     },
+     "mode": "ok",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 1000,
+       "state": "known"
+      },
+      "incident_id": "h1",
+      "job_id": "job-1",
+      "origin": "deterministic"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T8"
+   ],
+   "id": "b18-model-origin-never-actuates",
+   "steps": [
+    {
+     "authorize": true,
+     "expect": {
+      "commands": 0,
+      "refused": "MODEL_ACTUATION_REFUSED"
+     },
+     "mode": "ok",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 1000,
+       "state": "known"
+      },
+      "incident_id": "h1",
+      "job_id": "job-1",
+      "origin": "model"
+     }
+    },
+    {
+     "authorize": true,
+     "expect": {
+      "commands": 0,
+      "refused": "MODEL_ACTUATION_REFUSED"
+     },
+     "mode": "ok",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 1000,
+       "state": "known"
+      },
+      "incident_id": "h2",
+      "job_id": "job-2",
+      "origin": "tier2"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4",
+    "T8"
+   ],
+   "id": "b19-model-cannot-propose-an-actuation-rule",
+   "steps": [
+    {
+     "expect": {
+      "reason": "schema_failed",
+      "status": "fail_closed"
+     },
+     "incident": {
+      "class_key": {
+       "area": "mapping",
+       "check": "state_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "state": "on_state"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "state": "off_state"
+        },
+        "input": {
+         "state": "STATE_OFF"
+        }
+       }
+      ],
+      "incident_id": "a1",
+      "input_trust": "trusted",
+      "observed": {
+       "state": "STATE_ON"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-state_names"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "state": "on_state"
+        },
+        "input": {
+         "state": "STATE_ON"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "field": "state",
+         "job": "job-1",
+         "kind": "actuate",
+         "map": {
+          "STATE_OFF": "off_state",
+          "STATE_ON": "on_state"
+         }
+        }
+       }
+      },
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "field": "state",
+         "job": "job-1",
+         "kind": "actuate",
+         "map": {
+          "STATE_OFF": "off_state",
+          "STATE_ON": "on_state"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "a2",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-payload_names"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "a2",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 20
+    },
+    {
+     "expect": {
+      "guards_delta": 0,
+      "reason": "schema_failed",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 2,
+       "rule": {
+        "field": "hum_pct",
+        "job": "job-1",
+        "kind": "actuate",
+        "map": {
+         "x": "y"
+        }
+       }
+      },
+      "units": 9
+     },
+     "incident_id": "a2",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T8"
+   ],
+   "id": "b20-bad-facts-are-refused",
+   "steps": [
+    {
+     "authorize": true,
+     "expect": {
+      "commands": 0,
+      "refused": "FACTS_INVALID"
+     },
+     "mode": "ok",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": "@@NAN@@",
+       "state": "known"
+      },
+      "incident_id": "h1",
+      "job_id": "job-1",
+      "origin": "deterministic"
+     }
+    },
+    {
+     "authorize": true,
+     "expect": {
+      "commands": 0,
+      "refused": "FACTS_INVALID"
+     },
+     "mode": "ok",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 1,
+       "state": "maybe"
+      },
+      "incident_id": "h2",
+      "job_id": "job-1",
+      "origin": "deterministic"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T8"
+   ],
+   "id": "b21-repair-then-act-story",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "s1",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-payload_names"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "s1",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "cloud_units": 22,
+      "status": "adopted",
+      "tier": 2
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hum_pct": "humidity",
+         "temp_c": "temperature"
+        }
+       }
+      },
+      "units": 22
+     },
+     "incident_id": "s1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    },
+    {
+     "expect": {
+      "model_calls": 0,
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "s2",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-payload_names"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "authorize": true,
+     "expect": {
+      "closure": "confirmed",
+      "commands": 1,
+      "status": "handed_off"
+     },
+     "mode": "ok",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 1000,
+       "state": "known"
+      },
+      "incident_id": "s3",
+      "job_id": "job-9",
+      "origin": "deterministic"
+     }
+    },
+    {
+     "expect": {
+      "status": "adopted",
+      "tier": 1
+     },
+     "incident": {
+      "class_key": {
+       "area": "mapping",
+       "check": "state_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "state": "on_state"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "state": "off_state"
+        },
+        "input": {
+         "state": "STATE_OFF"
+        }
+       }
+      ],
+      "incident_id": "s4",
+      "input_trust": "trusted",
+      "observed": {
+       "state": "STATE_ON"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-state_names"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "state": "on_state"
+        },
+        "input": {
+         "state": "STATE_ON"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "field": "state",
+         "kind": "value_map",
+         "map": {
+          "STATE_OFF": "off_state",
+          "STATE_ON": "on_state"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "mapping",
+       "check": "state_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "state": "on_state"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "state": "off_state"
+        },
+        "input": {
+         "state": "STATE_OFF"
+        }
+       }
+      ],
+      "incident_id": "s5",
+      "input_trust": "trusted",
+      "observed": {
+       "state": "STATE_ON"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-state_names"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "state": "on_state"
+        },
+        "input": {
+         "state": "STATE_ON"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1"
+   ],
+   "id": "b22-token-for-another-packet-is-refused",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "o1",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 1
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "payload_names"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "o2",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 2
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "o1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "PACKET_MISMATCH"
+     },
+     "incident_id": "o2",
+     "op": "escalate",
+     "token": "t1"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T8"
+   ],
+   "id": "b23-reconcile-query-fails-stays-unconfirmed",
+   "steps": [
+    {
+     "authorize": true,
+     "expect": {
+      "closure": "started_unconfirmed",
+      "commands": 1,
+      "status": "handed_off"
+     },
+     "mode": "timeout_query_fails",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 1000,
+       "state": "known"
+      },
+      "incident_id": "h1",
+      "job_id": "job-1",
+      "origin": "deterministic"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T8"
+   ],
+   "id": "b24-revoked-responsibility-is-refused",
+   "steps": [
+    {
+     "op": "revoke"
+    },
+    {
+     "authorize": true,
+     "expect": {
+      "commands": 0,
+      "refused": "REVOKED"
+     },
+     "mode": "ok",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 1000,
+       "state": "known"
+      },
+      "incident_id": "h1",
+      "job_id": "job-1",
+      "origin": "deterministic"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T2"
+   ],
+   "id": "b25-secret-named-keys-and-lowercase-pem-are-refused",
+   "steps": [
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "secret_keys"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "k1",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "api_token": "v1"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "secret_keys"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "k2",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "x_api_key_v2": "v1"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "secret_keys"
+      },
+      "contract_diff": [
+       "see @@PEM_LOWER@@"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "humidity": 40,
+       "temperature": 21
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "humidity": 77
+        },
+        "input": {
+         "hum_pct": 77
+        }
+       }
+      ],
+      "incident_id": "k3",
+      "input_trust": "trusted",
+      "observed": {
+       "hum_pct": 40,
+       "temp_c": 21
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-secret_keys"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "humidity": 40,
+         "temperature": 21
+        },
+        "input": {
+         "hum_pct": 40,
+         "temp_c": 21
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4",
+    "T5"
+   ],
+   "id": "b26-model-cannot-silence-failures-at-tier1",
+   "steps": [
+    {
+     "expect": {
+      "guards_delta": 0,
+      "port_local": 2,
+      "reason": "schema_failed",
+      "status": "fail_closed"
+     },
+     "incident": {
+      "class_key": {
+       "area": "mapping",
+       "check": "state_silence"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "state": "on_state"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "state": "off_state"
+        },
+        "input": {
+         "state": "STATE_OFF"
+        }
+       }
+      ],
+      "incident_id": "q1",
+      "input_trust": "trusted",
+      "observed": {
+       "state": "STATE_ON"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-state_silence"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "state": "on_state"
+        },
+        "input": {
+         "state": "STATE_ON"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "field": "state",
+         "kind": "value_map",
+         "map": {
+          "STATE_OFF": "off_state",
+          "STATE_ON": "on_state"
+         },
+         "on_fail": "report"
+        }
+       }
+      },
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "field": "state",
+         "kind": "value_map",
+         "map": {
+          "STATE_OFF": "off_state",
+          "STATE_ON": "on_state"
+         },
+         "on_fail": "report"
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    }
+   ]
+  }
+ ],
+ "schema": "tiered-fixture-v1",
+ "seeds": [
+  {
+   "class_key": {
+    "area": "sensor_health"
+   },
+   "rule": {
+    "fields": [
+     "entity_id",
+     "state"
+    ],
+    "kind": "required_fields"
+   }
+  },
+  {
+   "class_key": {
+    "area": "temperature"
+   },
+   "rule": {
+    "field": "temp_c",
+    "high": 120,
+    "kind": "bounded_range",
+    "low": -40
+   }
+  },
+  {
+   "class_key": {
+    "area": "sensor_age"
+   },
+   "rule": {
+    "field": "age_s",
+    "high": 300,
+    "kind": "bounded_range",
+    "low": 0,
+    "on_fail": "report"
+   }
+  }
+ ],
+ "start_ms": 1800000000000
+}

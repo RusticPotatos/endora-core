@@ -136,3 +136,32 @@ with no command, adapter or Desk wiring. It supersedes "a fence-token issuer" in
   is never final. Observation reports `monitoring_gap`, never clear, and never polls a job already seen completed or
   faulted; a target's fault text is scrubbed of credential shapes before it is kept.
 - **Restore is a page copy** (`VACUUM INTO` or an idle file copy): no row is replayed, so no restore order exists.
+
+## Tiered escalation (Slice 7d)
+
+Work #317 builds the tiered escalation and intelligence amortization certified by #304 (rev 2) and simplified by #306,
+as library code with no command, provider client, key, adapter or Desk wiring (owner-reserved, #306 section 2.4).
+
+- **Schema step 17** (after the fenced step 16, #306 CF10): the certified `schema16.sql` byte for byte, five STRICT tables
+  (`tier_guards`, `tier_authorizations`, `tier_calls`, `tier_outcomes`, `tier_fenced_jobs`), twenty-eight triggers and
+  three indexes, additive only. The store itself refuses a frontier call without a consumed authorization bound to its
+  packet and cap, a second call on one token, a replaced, changed or removed row, a frontier guard without an accepted
+  frontier call, an accepted call over its cap, a verified fail-closed outcome, a model guard that reports instead of
+  escalating, and a handoff intent at or after a revocation.
+- **Three tiers, one runtime.** `application::tiered::TieredRuntime` tries the deterministic guards first (no model
+  call), then one local model behind a sealed schema gate with one calibrated retry naming the failing field, bounds
+  and a vector gate, then a frontier call. The frontier needs an owner token bound to (responsibility, packet digest,
+  cap, inclusive expiry), consumed in the same `BEGIN IMMEDIATE` transaction that re-reads the spend limits and writes
+  the intent; the call is made after the commit. A frontier proposal also needs a verifier of another family
+  (`family.strip().lower()` differs). Every adoption is replayed at Tier 0 with no model call before its guard is
+  registered, so the class never needs a model again.
+- **One egress walk.** `domain::egress_scrub` (pure `std`, an explicit stack, a depth bound that marks a branch and
+  goes on with its siblings) scans every key and value of a packet before it is hashed, shown or sent, and again before
+  the call; key names go through the kernel's `names_a_secret_key`, whose only exemption is the exact path
+  `budget.max_tokens`. The fenced runtime's fault text now uses the same `redact_text`.
+- **One fenced path.** A handoff takes a deterministic origin only and goes through the Slice 7c `FencedRuntime`
+  (`FencedRuntimeHandoff`), never a second path. Its row's `job_id` is the preview's `job_identity` with the one `.`
+  replaced by `-` (the step 17 check admits no `.`), so one equality joins them.
+- **Revocation is time aware** in `escalate`, `handoff_fenced` and the handoff trigger: no new effect from the
+  revocation instant on, as in step 13.
+- **Restore is a page copy** (`VACUUM INTO` or an idle file copy): no row is replayed, so no restore order exists.

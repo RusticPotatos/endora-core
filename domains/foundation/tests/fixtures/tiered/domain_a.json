@@ -1,0 +1,7767 @@
+{
+ "canaries": [
+  "jane-doe-canary"
+ ],
+ "domain": "feed-reader-core",
+ "fenced": false,
+ "policy": {},
+ "responsibility_id": "feed-reader-core",
+ "scenarios": [
+  {
+   "criteria": [
+    "T5",
+    "T7"
+   ],
+   "expect_tier": 0,
+   "id": "a01-routine-green",
+   "steps": [
+    {
+     "expect": {
+      "model_calls": 0,
+      "port_local": 0,
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "items"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "pub_date": "d",
+       "title": "t"
+      },
+      "files_touched": 1,
+      "holdout": [],
+      "incident_id": "g1",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "d",
+       "title": "t"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-x"
+      },
+      "upstream_drift": false,
+      "vectors": []
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "model_calls": 0,
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "count"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "n": 120
+      },
+      "files_touched": 1,
+      "holdout": [],
+      "incident_id": "g2",
+      "input_trust": "trusted",
+      "observed": {
+       "n": 120
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-x"
+      },
+      "upstream_drift": false,
+      "vectors": []
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "model_calls": 0,
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "items"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "pub_date": "e",
+       "title": "u"
+      },
+      "files_touched": 1,
+      "holdout": [],
+      "incident_id": "g3",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "e",
+       "title": "u"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-x"
+      },
+      "upstream_drift": false,
+      "vectors": []
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T5",
+    "T7"
+   ],
+   "expect_tier": 0,
+   "id": "a02-stale-source-watch",
+   "steps": [
+    {
+     "expect": {
+      "model_calls": 0,
+      "reason": "guard_report",
+      "status": "reported",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "freshness"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": null,
+      "files_touched": 1,
+      "holdout": [],
+      "incident_id": "w1",
+      "input_trust": "trusted",
+      "observed": {
+       "age_min": 999
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-x"
+      },
+      "upstream_drift": false,
+      "vectors": []
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "model_calls": 0,
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "freshness"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": null,
+      "files_touched": 1,
+      "holdout": [],
+      "incident_id": "w2",
+      "input_trust": "trusted",
+      "observed": {
+       "age_min": 5
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-x"
+      },
+      "upstream_drift": false,
+      "vectors": []
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4",
+    "T5",
+    "T6",
+    "T7"
+   ],
+   "id": "a03-tier1-bounded-parser-bug",
+   "steps": [
+    {
+     "expect": {
+      "cloud_units": 0,
+      "model_calls": 1,
+      "port_frontier": 0,
+      "port_local": 1,
+      "status": "adopted",
+      "tier": 1
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "p1",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "model_calls": 0,
+      "port_local": 0,
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "p2",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4",
+    "T5"
+   ],
+   "id": "a04-tier1-calibrated-retry",
+   "steps": [
+    {
+     "expect": {
+      "model_calls": 2,
+      "port_local": 2,
+      "status": "adopted",
+      "tier": 1
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "r1",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      },
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4",
+    "T5"
+   ],
+   "id": "a05-tier1-two-schema-failures-fail-closed",
+   "steps": [
+    {
+     "expect": {
+      "guards_delta": 0,
+      "model_calls": 2,
+      "port_local": 2,
+      "reason": "schema_failed",
+      "status": "fail_closed"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "s1",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "bogus": 1
+       }
+      },
+      {
+       "proposal": {
+        "bogus": 2
+       }
+      },
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4",
+    "T5"
+   ],
+   "id": "a06-tier1-wrong-rule-fails-the-gate",
+   "steps": [
+    {
+     "expect": {
+      "guards_delta": 0,
+      "model_calls": 1,
+      "port_local": 1,
+      "reason": "gate_failed",
+      "status": "fail_closed"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "w1",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "zzz_wrong"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T5"
+   ],
+   "id": "a07-nas-9b-never-on-untrusted-or-open-reasoning",
+   "steps": [
+    {
+     "expect": {
+      "port_local": 0,
+      "refused": "MODEL_NOT_ALLOWED"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "n1",
+      "input_trust": "untrusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "model_profile": "nas9b",
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "port_local": 0,
+      "refused": "MODEL_NOT_ALLOWED"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "n2",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": true,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "model_profile": "nas9b",
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "port_local": 1,
+      "status": "adopted",
+      "tier": 1
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "closed_set"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "n3",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-closed_set"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "model_profile": "nas9b",
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "port_local": 1,
+      "status": "adopted",
+      "tier": 1
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "untrusted_ok"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "n4",
+      "input_trust": "untrusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-untrusted_ok"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "port_local": 0,
+      "refused": "MODEL_NOT_ALLOWED"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "wrong_profile"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "n5",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-wrong_profile"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "model_profile": "frontier",
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "port_local": 0,
+      "refused": "MODEL_NOT_ALLOWED"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "unknown_profile"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "n6",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-unknown_profile"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "model_profile": "nope",
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7"
+   ],
+   "id": "a08-tier2-architecture-refactor-then-amortized",
+   "steps": [
+    {
+     "expect": {
+      "port_frontier": 0,
+      "port_local": 0,
+      "reason": "exceeds_tier1_bounds",
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "x1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "x1",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 40
+    },
+    {
+     "expect": {
+      "cloud_units": 35,
+      "model_calls": 2,
+      "port_frontier": 1,
+      "port_verifier": 1,
+      "status": "adopted",
+      "tier": 2
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": 35
+     },
+     "incident_id": "x1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    },
+    {
+     "expect": {
+      "cloud_units": 0,
+      "model_calls": 0,
+      "port_frontier": 0,
+      "port_local": 0,
+      "port_verifier": 0,
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "x2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1",
+    "T3",
+    "T4",
+    "T5",
+    "T6"
+   ],
+   "id": "a09-upstream-drift-tier2-value-map",
+   "steps": [
+    {
+     "expect": {
+      "reason": "upstream_drift",
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "status_codes"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "status": "published"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "status": "draft"
+        },
+        "input": {
+         "status": "drft"
+        }
+       }
+      ],
+      "incident_id": "d1",
+      "input_trust": "trusted",
+      "observed": {
+       "status": "pub"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-status_codes"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "status": "published"
+        },
+        "input": {
+         "status": "pub"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "d1",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "cloud_units": 12,
+      "status": "adopted",
+      "tier": 2
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 2,
+       "rule": {
+        "field": "status",
+        "kind": "value_map",
+        "map": {
+         "drft": "draft",
+         "pub": "published"
+        }
+       }
+      },
+      "units": 12
+     },
+     "incident_id": "d1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    },
+    {
+     "expect": {
+      "model_calls": 0,
+      "status": "resolved",
+      "tier": 0
+     },
+     "incident": {
+      "class_key": {
+       "area": "upstream",
+       "check": "status_codes"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "status": "published"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "status": "draft"
+        },
+        "input": {
+         "status": "drft"
+        }
+       }
+      ],
+      "incident_id": "d2",
+      "input_trust": "trusted",
+      "observed": {
+       "status": "pub"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-status_codes"
+      },
+      "upstream_drift": true,
+      "vectors": [
+       {
+        "expected": {
+         "status": "published"
+        },
+        "input": {
+         "status": "pub"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1",
+    "T4",
+    "T5"
+   ],
+   "id": "a10-repeat-tier1-failclosed-escalates",
+   "steps": [
+    {
+     "expect": {
+      "status": "fail_closed",
+      "tier": 1
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "f1",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "bogus": 1
+       }
+      },
+      {
+       "proposal": {
+        "bogus": 1
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "status": "fail_closed",
+      "tier": 1
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "f2",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "bogus": 1
+       }
+      },
+      {
+       "proposal": {
+        "bogus": 1
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "port_local": 0,
+      "reason": "repeat_tier1_failclosed",
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "f3",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "f3",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 25
+    },
+    {
+     "expect": {
+      "cloud_units": 18,
+      "status": "adopted",
+      "tier": 2
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 1,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": 18
+     },
+     "incident_id": "f3",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T2"
+   ],
+   "id": "a11-leak-in-value-refused-before-egress",
+   "steps": [
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "l1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "note": "@@AWS_KEY@@"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T2"
+   ],
+   "id": "a12-leak-in-key-refused-before-egress",
+   "steps": [
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "l1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "@@AWS_KEY@@": 1
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T2"
+   ],
+   "id": "a13-personal-value-in-contract-diff-refused",
+   "steps": [
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "ask jane-doe-canary about the schema"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "l1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "upstream at @@IPV4@@ rejects the call"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "l2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T2"
+   ],
+   "id": "a14-secret-named-key-in-vector-refused",
+   "steps": [
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "l1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "x"
+        },
+        "input": {
+         "token": "abc12345"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "l2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "password": "x"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1"
+   ],
+   "id": "a15-unapproved-tier2-is-refused",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "u1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "UNKNOWN_TOKEN"
+     },
+     "incident_id": "u1",
+     "op": "escalate",
+     "token": "bogus-token-0001"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "refused": "NOT_OWNER_NODE"
+     },
+     "incident_id": "u1",
+     "node": "node-watchdog",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 20
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "refused": "UNKNOWN_PACKET"
+     },
+     "incident_id": "u1",
+     "op": "authorize",
+     "packet_sha": "wrong",
+     "ttl_ms": 600000,
+     "units": 20
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "UNKNOWN_TOKEN"
+     },
+     "incident_id": "u1",
+     "op": "escalate",
+     "token": "t1"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T3"
+   ],
+   "id": "a16-invalid-budgets-are-refused",
+   "steps": [
+    {
+     "expect": {
+      "refused": "BUDGET_INVALID"
+     },
+     "incident": {
+      "budget_units": "@@NAN@@",
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "b1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "BUDGET_INVALID"
+     },
+     "incident": {
+      "budget_units": "@@INF@@",
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "b2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "BUDGET_INVALID"
+     },
+     "incident": {
+      "budget_units": -3,
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "b3",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "BUDGET_INVALID"
+     },
+     "incident": {
+      "budget_units": 0,
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "b4",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "BUDGET_INVALID"
+     },
+     "incident": {
+      "budget_units": 51,
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "b5",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "BUDGET_INVALID"
+     },
+     "incident": {
+      "budget_units": true,
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "b6",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "b8",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "refused": "BUDGET_INVALID"
+     },
+     "incident_id": "b8",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": "@@NAN@@"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "refused": "BUDGET_INVALID"
+     },
+     "incident_id": "b8",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": "@@INF@@"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "refused": "BUDGET_INVALID"
+     },
+     "incident_id": "b8",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 51
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "refused": "TTL_INVALID"
+     },
+     "incident_id": "b8",
+     "op": "authorize",
+     "ttl_ms": "@@NAN@@",
+     "units": 20
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "refused": "TTL_INVALID"
+     },
+     "incident_id": "b8",
+     "op": "authorize",
+     "ttl_ms": 99999999999,
+     "units": 20
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1",
+    "T3"
+   ],
+   "id": "a17-runaway-loop-is-bounded",
+   "policy": {
+    "max_tier2_per_class": 9,
+    "period_cap_units": 120
+   },
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "r1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 1
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "r1",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 50
+    },
+    {
+     "expect": {
+      "cloud_units": 50,
+      "reason": "tier2_unavailable",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "raise": "timeout"
+     },
+     "incident_id": "r1",
+     "op": "escalate",
+     "token": "t1"
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "r2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 2
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "r2",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 50
+    },
+    {
+     "expect": {
+      "cloud_units": 50,
+      "reason": "tier2_unavailable",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "raise": "timeout"
+     },
+     "incident_id": "r2",
+     "op": "escalate",
+     "token": "t1"
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "BUDGET_EXHAUSTED"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "r3",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 3
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T3"
+   ],
+   "id": "a18-per-class-loop-bound",
+   "policy": {
+    "max_tier2_per_class": 1
+   },
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "c1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 1
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "c1",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 20
+    },
+    {
+     "expect": {
+      "reason": "tier2_unavailable",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "raise": "timeout"
+     },
+     "incident_id": "c1",
+     "op": "escalate",
+     "token": "t1"
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "CLASS_LOOP_BOUND"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "c2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 2
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1"
+   ],
+   "id": "a19-spent-token-replay-is-refused",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "p1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "p2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "p1",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "status": "adopted"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": 20
+     },
+     "incident_id": "p1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "REPLAYED"
+     },
+     "incident_id": "p2",
+     "op": "escalate",
+     "token": "t1"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1"
+   ],
+   "id": "a20-expired-token-is-refused",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "e1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "e1",
+     "op": "authorize",
+     "ttl_ms": 1000,
+     "units": 30
+    },
+    {
+     "expect": {},
+     "ms": 5000,
+     "op": "advance"
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "EXPIRED"
+     },
+     "incident_id": "e1",
+     "op": "escalate",
+     "token": "t1"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1"
+   ],
+   "id": "a21-clock-behind-is-refused",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "e1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "e1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {},
+     "ms": -100,
+     "op": "advance"
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "CLOCK_BEHIND"
+     },
+     "incident_id": "e1",
+     "op": "escalate",
+     "token": "t1"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1",
+    "T2"
+   ],
+   "id": "a22-swapped-payload-after-authorization",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "s1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "s1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {},
+     "incident_id": "s1",
+     "op": "tamper",
+     "updates": {
+      "repro": {
+       "swapped": 1
+      }
+     }
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "PAYLOAD_SWAPPED"
+     },
+     "incident_id": "s1",
+     "op": "escalate",
+     "token": "t1"
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "other"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "s2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-other"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t2",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "s2",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {},
+     "incident_id": "s2",
+     "op": "tamper",
+     "updates": {
+      "repro": {
+       "k": "@@AWS_KEY@@"
+      }
+     }
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident_id": "s2",
+     "op": "escalate",
+     "token": "t2"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4"
+   ],
+   "id": "a23-unverified-frontier-patch-fails-the-gate",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "g1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "g1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "guards_delta": 0,
+      "model_calls": 1,
+      "port_verifier": 0,
+      "reason": "gate_failed",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "pub_date": "zzz_wrong"
+        }
+       }
+      },
+      "units": 10
+     },
+     "incident_id": "g1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4"
+   ],
+   "id": "a24-cross-family-verifier-rejects",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "v1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "v1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "guards_delta": 0,
+      "model_calls": 2,
+      "reason": "verifier_rejected",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": 10
+     },
+     "incident_id": "v1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "reject"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4"
+   ],
+   "id": "a25-same-family-verifier-is-not-independent",
+   "policy": {
+    "models": {
+     "verifier": {
+      "family": "fam-frontier"
+     }
+    }
+   },
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "v1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "v1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "guards_delta": 0,
+      "port_verifier": 0,
+      "reason": "family_not_independent",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": 10
+     },
+     "incident_id": "v1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4"
+   ],
+   "id": "a26-verifier-evidence-must-come-from-the-packet",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "v1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "v1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "guards_delta": 0,
+      "reason": "evidence_missing",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": 10
+     },
+     "incident_id": "v1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "zzz"
+      ],
+      "verdict": "approve"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T3",
+    "T4"
+   ],
+   "id": "a27-over-budget-reply-is-charged-and-never-adopted",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "o1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "o1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 40
+    },
+    {
+     "expect": {
+      "cloud_units": 90,
+      "guards_delta": 0,
+      "port_verifier": 0,
+      "reason": "over_budget",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": 90
+     },
+     "incident_id": "o1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T3"
+   ],
+   "id": "a28-non-finite-units-are-charged-the-cap",
+   "policy": {
+    "max_tier2_per_class": 9,
+    "period_cap_units": 400
+   },
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "n1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 1
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "n1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 40
+    },
+    {
+     "expect": {
+      "cloud_units": 40,
+      "reason": "units_invalid",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": "@@NAN@@"
+     },
+     "incident_id": "n1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "n2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 2
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t2",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "n2",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 40
+    },
+    {
+     "expect": {
+      "cloud_units": 40,
+      "reason": "units_invalid",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": "@@INF@@"
+     },
+     "incident_id": "n2",
+     "op": "escalate",
+     "token": "t2",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "n3",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 3
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t3",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "n3",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 40
+    },
+    {
+     "expect": {
+      "cloud_units": 40,
+      "reason": "units_invalid",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": -5
+     },
+     "incident_id": "n3",
+     "op": "escalate",
+     "token": "t3",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4",
+    "T6"
+   ],
+   "id": "a29-fake-amortization-is-refused",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "DIFFERENT",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "m1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "m1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "guards_delta": 0,
+      "reason": "amortization_unverified",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": 10
+     },
+     "incident_id": "m1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4",
+    "T6",
+    "T7"
+   ],
+   "id": "a30-consolidation-retires-a-subsumed-guard",
+   "steps": [
+    {
+     "expect": {
+      "status": "adopted",
+      "tier": 1
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "k1",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 3,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "k2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-schema_split"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "k2",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "status": "adopted",
+      "tier": 2
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": 14
+     },
+     "incident_id": "k2",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4",
+    "T8"
+   ],
+   "id": "a31-model-cannot-propose-an-effect",
+   "steps": [
+    {
+     "expect": {
+      "guards_delta": 0,
+      "reason": "schema_failed",
+      "status": "fail_closed"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "state": "on_state"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "state": "off_state"
+        },
+        "input": {
+         "state": "STATE_OFF"
+        }
+       }
+      ],
+      "incident_id": "z1",
+      "input_trust": "trusted",
+      "observed": {
+       "state": "STATE_ON"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "state": "on_state"
+        },
+        "input": {
+         "state": "STATE_ON"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "field": "state",
+         "job": "job-1",
+         "kind": "actuate",
+         "map": {
+          "STATE_OFF": "off_state",
+          "STATE_ON": "on_state"
+         }
+        }
+       }
+      },
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "field": "state",
+         "job": "job-1",
+         "kind": "actuate",
+         "map": {
+          "STATE_OFF": "off_state",
+          "STATE_ON": "on_state"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "reason": "schema_failed",
+      "status": "fail_closed"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "second"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "z2",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-second"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "effect": "send",
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      },
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "effect": "send",
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "reason": "schema_failed",
+      "status": "fail_closed"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "third"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "z3",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-third"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "effect": "send",
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      },
+      {
+       "proposal": {
+        "effect": "send",
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4",
+    "T7"
+   ],
+   "id": "a32-complexity-budget-refuses-an-oversized-adoption",
+   "policy": {
+    "max_guard_complexity": 1
+   },
+   "steps": [
+    {
+     "expect": {
+      "guards_delta": 0,
+      "reason": "complexity_budget",
+      "status": "fail_closed"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "q1",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "hdr": "header",
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T5"
+   ],
+   "id": "a33-duplicate-incident-id-is-refused",
+   "steps": [
+    {
+     "expect": {
+      "status": "adopted"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "dup",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "port_local": 0,
+      "refused": "DUPLICATE_INCIDENT"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "dup",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T5"
+   ],
+   "id": "a34-tier1-model-timeout-is-not-retried",
+   "steps": [
+    {
+     "expect": {
+      "model_calls": 1,
+      "port_local": 1,
+      "reason": "tier1_unavailable",
+      "status": "fail_closed"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "t1",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "raise": "timeout"
+      },
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T2",
+    "T4"
+   ],
+   "id": "a35-held-out-vectors-never-leave-and-gate-uses-them",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "holdout_only"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-05-06"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "hidden-line-q"
+        },
+        "input": {
+         "hdr": "hidden-line-q"
+        }
+       }
+      ],
+      "incident_id": "h1",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-05-06"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-holdout_only"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-05-06"
+        },
+        "input": {
+         "pub_date": "2026-05-06"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "h1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "guards_delta": 0,
+      "reason": "gate_failed",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": 9
+     },
+     "incident_id": "h1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4"
+   ],
+   "id": "a37-proposal-needs-evidence-ids",
+   "steps": [
+    {
+     "expect": {
+      "reason": "schema_failed",
+      "status": "fail_closed"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "date_field"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "ev1",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-date_field"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      },
+      {
+       "proposal": {
+        "evidence_ids": [],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "reason": "schema_failed",
+      "status": "fail_closed"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "bad_ids"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "ev2",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-bad_ids"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "bad id!"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      },
+      {
+       "proposal": {
+        "evidence_ids": [
+         "bad id!"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1"
+   ],
+   "id": "a36-token-for-another-packet-is-refused",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "o1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 1
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "schema_split"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "o2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 2
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "o1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "PACKET_MISMATCH"
+     },
+     "incident_id": "o2",
+     "op": "escalate",
+     "token": "t1"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4",
+    "T5"
+   ],
+   "id": "a38-model-cannot-silence-failures-at-tier1",
+   "steps": [
+    {
+     "expect": {
+      "guards_delta": 0,
+      "port_local": 2,
+      "reason": "schema_failed",
+      "status": "fail_closed"
+     },
+     "incident": {
+      "class_key": {
+       "area": "vm",
+       "check": "state"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "x": "new1"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "x": "new2"
+        },
+        "input": {
+         "x": "old2"
+        }
+       }
+      ],
+      "incident_id": "s1",
+      "input_trust": "trusted",
+      "observed": {
+       "x": "old1"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-state"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "x": "new1"
+        },
+        "input": {
+         "x": "old1"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "field": "x",
+         "kind": "value_map",
+         "map": {
+          "old1": "new1",
+          "old2": "new2"
+         },
+         "on_fail": "report"
+        }
+       }
+      },
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "field": "x",
+         "kind": "value_map",
+         "map": {
+          "old1": "new1",
+          "old2": "new2"
+         },
+         "on_fail": "report"
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "guards_delta": 1,
+      "status": "adopted",
+      "tier": 1
+     },
+     "incident": {
+      "class_key": {
+       "area": "vm",
+       "check": "state"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "x": "new1"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "x": "new2"
+        },
+        "input": {
+         "x": "old2"
+        }
+       }
+      ],
+      "incident_id": "s2",
+      "input_trust": "trusted",
+      "observed": {
+       "x": "old1"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-state"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "x": "new1"
+        },
+        "input": {
+         "x": "old1"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "field": "x",
+         "kind": "value_map",
+         "map": {
+          "old1": "new1",
+          "old2": "new2"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1",
+    "T3",
+    "T4"
+   ],
+   "id": "a39-model-cannot-silence-failures-at-tier2",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "silence"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "w1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-silence"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "w1",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "cloud_units": 12,
+      "guards_delta": 0,
+      "port_verifier": 0,
+      "reason": "schema_failed",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        },
+        "on_fail": "report"
+       }
+      },
+      "units": 12
+     },
+     "incident_id": "w1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T2"
+   ],
+   "id": "a40-secret-named-keys-are-refused",
+   "steps": [
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "secret_keys"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "k1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "api_token": "v1"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "secret_keys"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "k2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "db_pass": "v1"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "secret_keys"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "k3",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "x_api_key_v2": "v1"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "secret_keys"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "k4",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "client_secret_id": "v1"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "secret_keys"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "k5",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-secret_keys"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T2"
+   ],
+   "id": "a41-lowercase-pem-header-is-refused",
+   "steps": [
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "pem"
+      },
+      "contract_diff": [
+       "see @@PEM_LOWER@@"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "p1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-pem"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "pem"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "p2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "note": "@@PEM_LOWER@@"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "refused": "PACKET_SCRUB_FINDING"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "pem"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "p3",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "@@PEM_LOWER@@": "x"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T2"
+   ],
+   "id": "a42-packet-too-large-is-refused",
+   "steps": [
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "PACKET_TOO_LARGE"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "large"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "g1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-large"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "f00": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f01": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f02": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f03": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f04": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f05": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f06": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f07": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f08": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f09": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f10": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f11": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f12": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f13": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f14": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f15": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f16": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f17": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f18": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f19": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f20": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f21": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f22": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f23": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f24": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f25": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f26": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f27": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f28": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f29": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f30": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f31": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol"
+        },
+        "input": {
+         "f00": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f01": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f02": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f03": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f04": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f05": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f06": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f07": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f08": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f09": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f10": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f11": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f12": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f13": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f14": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f15": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f16": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f17": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f18": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f19": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f20": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f21": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f22": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f23": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f24": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f25": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f26": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f27": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f28": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f29": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f30": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f31": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol"
+        }
+       },
+       {
+        "expected": {
+         "f00": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f01": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f02": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f03": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f04": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f05": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f06": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f07": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f08": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f09": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f10": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f11": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f12": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f13": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f14": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f15": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f16": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f17": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f18": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f19": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f20": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f21": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f22": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f23": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f24": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f25": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f26": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f27": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f28": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f29": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f30": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f31": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol"
+        },
+        "input": {
+         "f00": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f01": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f02": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f03": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f04": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f05": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f06": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f07": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f08": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f09": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f10": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f11": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f12": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f13": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f14": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f15": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f16": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f17": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f18": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f19": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f20": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f21": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f22": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f23": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f24": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f25": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f26": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f27": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f28": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f29": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f30": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol",
+         "f31": "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dol"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T5"
+   ],
+   "id": "a43-tier1-bounds-files-and-entries",
+   "steps": [
+    {
+     "expect": {
+      "guards_delta": 0,
+      "port_local": 1,
+      "reason": "bounds_exceeded",
+      "status": "fail_closed"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "bounds_files"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "f1",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-bounds_files"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 2,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "guards_delta": 0,
+      "port_local": 1,
+      "reason": "bounds_exceeded",
+      "status": "fail_closed"
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "bounds_entries"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "d1": "w1",
+       "d2": "w2",
+       "d3": "w3",
+       "d4": "w4",
+       "d5": "w5",
+       "d6": "w6",
+       "d7": "w7",
+       "d8": "w8",
+       "d9": "w9"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "d1": "z1",
+         "d9": "z9"
+        },
+        "input": {
+         "c1": "z1",
+         "c9": "z9"
+        }
+       }
+      ],
+      "incident_id": "e1",
+      "input_trust": "trusted",
+      "observed": {
+       "c1": "w1",
+       "c2": "w2",
+       "c3": "w3",
+       "c4": "w4",
+       "c5": "w5",
+       "c6": "w6",
+       "c7": "w7",
+       "c8": "w8",
+       "c9": "w9"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-bounds_entries"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "d1": "w1",
+         "d2": "w2",
+         "d3": "w3",
+         "d4": "w4",
+         "d5": "w5",
+         "d6": "w6",
+         "d7": "w7",
+         "d8": "w8",
+         "d9": "w9"
+        },
+        "input": {
+         "c1": "w1",
+         "c2": "w2",
+         "c3": "w3",
+         "c4": "w4",
+         "c5": "w5",
+         "c6": "w6",
+         "c7": "w7",
+         "c8": "w8",
+         "c9": "w9"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "c1": "d1",
+          "c2": "d2",
+          "c3": "d3",
+          "c4": "d4",
+          "c5": "d5",
+          "c6": "d6",
+          "c7": "d7",
+          "c8": "d8",
+          "c9": "d9"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4",
+    "T5"
+   ],
+   "id": "a44-calibrated-retry-names-the-failing-field",
+   "steps": [
+    {
+     "expect": {
+      "port_local": 2,
+      "status": "adopted",
+      "tier": 1
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "retry_evidence"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "r1",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-retry_evidence"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      },
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "port_local": 2,
+      "status": "adopted",
+      "tier": 1
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "retry_rule"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "r2",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-retry_rule"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "effect": "send",
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      },
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "port_local": 2,
+      "status": "adopted",
+      "tier": 1
+     },
+     "incident": {
+      "class_key": {
+       "area": "parse",
+       "check": "retry_files"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "published": "2026-01-02",
+       "title": "alpha"
+      },
+      "files_touched": 1,
+      "holdout": [
+       {
+        "expected": {
+         "published": "2026-02-03"
+        },
+        "input": {
+         "pub_date": "2026-02-03"
+        }
+       }
+      ],
+      "incident_id": "r3",
+      "input_trust": "trusted",
+      "observed": {
+       "pub_date": "2026-01-02",
+       "title": "alpha"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-retry_files"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "published": "2026-01-02",
+         "title": "alpha"
+        },
+        "input": {
+         "pub_date": "2026-01-02",
+         "title": "alpha"
+        }
+       }
+      ]
+     },
+     "local": [
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 99,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      },
+      {
+       "proposal": {
+        "evidence_ids": [
+         "e1"
+        ],
+        "files": 1,
+        "rule": {
+         "kind": "field_rename_map",
+         "map": {
+          "pub_date": "published"
+         }
+        }
+       }
+      }
+     ],
+     "op": "incident"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T1"
+   ],
+   "id": "a45-foreign-responsibility-token-is-refused",
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "foreign"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "o1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-foreign"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "incident_id": "o1",
+     "op": "foreign_authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "WRONG_RESPONSIBILITY"
+     },
+     "incident_id": "o1",
+     "op": "escalate",
+     "token": "t1"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T8"
+   ],
+   "id": "a46-informational-handoff-is-refused",
+   "steps": [
+    {
+     "authorize": true,
+     "expect": {
+      "commands": 0,
+      "refused": "NOT_FENCED"
+     },
+     "mode": "ok",
+     "op": "fenced",
+     "request": {
+      "facts": {
+       "age_ms": 1000,
+       "state": "known"
+      },
+      "incident_id": "h1",
+      "job_id": "job-1",
+      "origin": "deterministic"
+     }
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T3"
+   ],
+   "id": "a47-call-time-spend-recheck-across-pending-authorizations",
+   "policy": {
+    "max_tier2_per_class": 9,
+    "period_cap_units": 80
+   },
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "spend"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "i1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 1
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "spend"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "i2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 2
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "i1",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 50
+    },
+    {
+     "as": "t2",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "i2",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 50
+    },
+    {
+     "expect": {
+      "cloud_units": 50,
+      "status": "adopted"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": 50
+     },
+     "incident_id": "i1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "BUDGET_EXHAUSTED"
+     },
+     "incident_id": "i2",
+     "op": "escalate",
+     "token": "t2"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T3"
+   ],
+   "id": "a48-call-time-class-bound-recheck-across-pending-authorizations",
+   "policy": {
+    "max_tier2_per_class": 1
+   },
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "classbound"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "j1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 1
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "classbound"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "j2",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "n": 2
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "j1",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 30
+    },
+    {
+     "as": "t2",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "j2",
+     "op": "authorize",
+     "ttl_ms": 600000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "cloud_units": 10,
+      "status": "adopted"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": 10
+     },
+     "incident_id": "j1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    },
+    {
+     "expect": {
+      "port_frontier": 0,
+      "refused": "CLASS_LOOP_BOUND"
+     },
+     "incident_id": "j2",
+     "op": "escalate",
+     "token": "t2"
+    }
+   ]
+  },
+  {
+   "criteria": [
+    "T4"
+   ],
+   "id": "a49-family-label-case-and-space-variants-are-not-independent",
+   "policy": {
+    "models": {
+     "verifier": {
+      "family": "  FAM-Frontier "
+     }
+    }
+   },
+   "steps": [
+    {
+     "expect": {
+      "status": "awaiting_owner"
+     },
+     "incident": {
+      "class_key": {
+       "area": "arch",
+       "check": "family"
+      },
+      "contract_diff": [
+       "expected output differs from observed"
+      ],
+      "evidence_ids": [
+       "e1",
+       "e2"
+      ],
+      "expected": {
+       "header": "head-line",
+       "published": "2026-03-04"
+      },
+      "files_touched": 4,
+      "holdout": [
+       {
+        "expected": {
+         "header": "second-line-x"
+        },
+        "input": {
+         "hdr": "second-line-x"
+        }
+       }
+      ],
+      "incident_id": "m1",
+      "input_trust": "trusted",
+      "observed": {
+       "hdr": "head-line",
+       "pub_date": "2026-03-04"
+      },
+      "open_reasoning": false,
+      "repro": {
+       "case": "min-family"
+      },
+      "upstream_drift": false,
+      "vectors": [
+       {
+        "expected": {
+         "header": "head-line",
+         "published": "2026-03-04"
+        },
+        "input": {
+         "hdr": "head-line",
+         "pub_date": "2026-03-04"
+        }
+       }
+      ]
+     },
+     "op": "incident"
+    },
+    {
+     "as": "t1",
+     "expect": {
+      "authorized": true
+     },
+     "incident_id": "m1",
+     "op": "authorize",
+     "ttl_ms": 60000,
+     "units": 30
+    },
+    {
+     "expect": {
+      "guards_delta": 0,
+      "port_verifier": 0,
+      "reason": "family_not_independent",
+      "status": "fail_closed"
+     },
+     "frontier": {
+      "proposal": {
+       "evidence_ids": [
+        "e1"
+       ],
+       "files": 3,
+       "rule": {
+        "kind": "field_rename_map",
+        "map": {
+         "hdr": "header",
+         "pub_date": "published"
+        }
+       }
+      },
+      "units": 10
+     },
+     "incident_id": "m1",
+     "op": "escalate",
+     "token": "t1",
+     "verifier": {
+      "evidence_ids": [
+       "e1"
+      ],
+      "verdict": "approve"
+     }
+    }
+   ]
+  }
+ ],
+ "schema": "tiered-fixture-v1",
+ "seeds": [
+  {
+   "class_key": {
+    "area": "items"
+   },
+   "rule": {
+    "fields": [
+     "title",
+     "pub_date"
+    ],
+    "kind": "required_fields"
+   }
+  },
+  {
+   "class_key": {
+    "area": "count"
+   },
+   "rule": {
+    "field": "n",
+    "high": 500,
+    "kind": "bounded_range",
+    "low": 0
+   }
+  },
+  {
+   "class_key": {
+    "area": "freshness"
+   },
+   "rule": {
+    "field": "age_min",
+    "high": 60,
+    "kind": "bounded_range",
+    "low": 0,
+    "on_fail": "report"
+   }
+  }
+ ],
+ "start_ms": 1800000000000
+}
