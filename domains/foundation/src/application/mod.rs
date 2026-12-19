@@ -1,5 +1,6 @@
 //! The one engine ([`Core`]) and the one capability port ([`Capability`]).
 
+pub mod asset;
 pub mod core;
 pub mod fenced;
 pub mod owner;

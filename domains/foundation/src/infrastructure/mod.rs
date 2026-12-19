@@ -1,5 +1,6 @@
 //! The single SQLite file, through `endora-persistence`, and the two clocks.
 
+mod asset_book;
 mod beneath;
 mod chain;
 mod clock;
@@ -17,6 +18,7 @@ mod snapshot_file;
 mod snapshot_source;
 mod store;
 
+pub use asset_book::{Sha256AssetHasher, load_book_bytes, read_book_file, write_file_noclobber};
 pub use beneath::Beneath;
 pub use chain::{Broken, ChainReport, GENESIS};
 pub use clock::{ManualClock, SystemClock};
