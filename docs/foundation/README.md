@@ -132,6 +132,9 @@ MAX_AGE_SECONDS` names a source read from the local file `DB.sources/NAME.json`;
 spool `DB.outbox/` (mode 0700, one 0600 file per effect key, a repeat key is a duplicate). Network stays off
 by default: the HTTP source and the webhook sink are compiled in but owner-reserved (ADR 0152).
 
+The home-automation REST adapter (`endora_foundation_observe::ha`, Slice 7e, ADR 0158) is compiled in the same
+way and owner-reserved: no command or config line constructs it, and it is tested only against a loopback mock.
+
 `endora-foundation --help` (or `-h`, or `help`; also `<command> --help`) prints this command block, the
 environment variables and the exit codes to stdout, and `endora-foundation --version` prints
 `endora-foundation <version> (schema <n>)`. Both exit 0 and open **no** database file, even with `--db`. `--help` (or `-h`) is also accepted as the first word, or anywhere after a known command (never as an option's value), even when another word on the line is wrong or not UTF-8; `--version` works **only as the sole word** (`--version status` is refused as an unknown command, exit 1). An argument that is not UTF-8 is refused with exit 1 and never panics. The *shape* of the command line is

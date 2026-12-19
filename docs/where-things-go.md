@@ -148,6 +148,7 @@ here and delete the routes only they used.
 | `docs/api/` | Core's published contracts: `console-v1.md` (what Endora Console may call, and how Core answers) and its route list `console-v1.json`, which Core's tests and Console's proxy both read (ADR 0145). A route Console needs is added here, additively, in the same change as the route |
 | `app/node/src/api/console.rs` | The routes the Console contract adds: session end, `/v1/decisions`, `/v1/events` and its stream; held by `console_tests.rs` |
 | `docs/adr/` | One decision each; a new architectural choice needs one |
+| `domains/foundation-observe/src/ha/` | The foundation's owner-reserved home-automation REST adapter (Slice 7e, ADR 0158): the base URL and token-file rules, the one hardened client, the owner policy and action planner, and one file per port it implements (`source.rs`, `probe.rs`, `target.rs`). Nothing constructs it outside tests; a new home-automation read or call goes here, never in Core |
 | `docs/proposals/` | Research and proposed changes, with sources and tradeoffs; accepted architectural decisions go in `docs/adr/` |
 | `docs/homelab.md` | How to set up and run each part in the house |
 | `owner.mk` | Your own values (addresses, paths, names). Git-ignored; never in a tracked file |

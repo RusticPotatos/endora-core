@@ -434,6 +434,158 @@ pub trait FencedTarget {
     fn query_state(&self) -> Result<TargetState, TargetFault>;
 }
 
+// ---------------------------------------------------------------------------------- state transitions
+
+/// A lease number a state-transition target issued (Slice 7e, work #305). Such a target holds
+/// no lease of its own, so this is a local, strictly increasing number: it orders the runtime's
+/// own jobs and proves nothing about the target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Lease(pub i64);
+
+/// A target's change marker: exactly 16 lowercase hex characters, the first 16 of the SHA-256 of
+/// the target's own change id. A different marker means the target recorded a change; the same
+/// marker means it did not. The target's id itself is never kept.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Marker(String);
+
+impl Marker {
+    /// The marker spelled `text`, if it is exactly 16 lowercase hex characters.
+    #[must_use]
+    pub fn new(text: &str) -> Option<Self> {
+        let ok = text.len() == 16 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+        ok.then(|| Self(text.to_owned()))
+    }
+
+    /// The marker of a target's change id.
+    #[must_use]
+    pub fn of_id(id: &str) -> Self {
+        let digest = crate::infrastructure::sha256_hex(id.as_bytes());
+        Self(digest[..16].to_owned())
+    }
+
+    /// The 16 characters.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// What a state-transition target holds now: a typed value, its change marker and when the
+/// target stamped it (milliseconds, the target's clock).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ObservedState {
+    /// The value (typed: `21` and `21.0` differ).
+    pub value: Raw,
+    /// The change marker.
+    pub marker: Marker,
+    /// The target's own stamp of the value.
+    pub observed_ms: i64,
+}
+
+/// What a state-transition target said to a `submit`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TransitionReply {
+    /// It reported a change: its marker and the value it now holds. Confirmation still needs a
+    /// new marker and the expected value.
+    Accepted {
+        /// The marker after the call.
+        marker: Marker,
+        /// The value after the call.
+        value: Raw,
+    },
+    /// No usable answer: the call may or may not have taken effect. Reconciled, never resent.
+    Uncertain {
+        /// A fixed word for why.
+        detail: &'static str,
+    },
+}
+
+/// Why a state-transition target call did not answer: one fixed word, never target text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TransitionFault(pub &'static str);
+
+/// A fenced target that stores a value, not a job ledger (Slice 7e, work #305 section 7.1). It
+/// can show a change (a new marker and the wanted value) but can never prove a call unapplied,
+/// so the runtime never closes `rejected_unapplied` for it. Three methods and no more.
+pub trait StateTransitionTarget {
+    /// Issues a lease above `floor` and above every lease it issued before.
+    ///
+    /// # Errors
+    /// [`TransitionFault`].
+    fn acquire(&self, floor: i64) -> Result<Lease, TransitionFault>;
+    /// Sends one job under a lease. Never retried by the runtime.
+    ///
+    /// # Errors
+    /// [`TransitionFault`]: treated as uncertain and reconciled.
+    fn submit(
+        &self,
+        job_identity: &str,
+        payload_sha256: &str,
+        payload: &[u8],
+        lease: Lease,
+    ) -> Result<TransitionReply, TransitionFault>;
+    /// Reads the value, its marker and its stamp.
+    ///
+    /// # Errors
+    /// [`TransitionFault`]: the state is unknown.
+    fn read_state(&self) -> Result<ObservedState, TransitionFault>;
+}
+
+/// How the runtime settles an uncertain call of a target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReconcileStrategy {
+    /// From the target's job ledger and its history floor (Slice 7c).
+    Ledger,
+    /// From a changed marker, the expected value and a trusted stamp (Slice 7e).
+    Transition,
+}
+
+/// A fenced target of either kind. The ledger port keeps its three methods unchanged.
+pub enum TargetPort {
+    /// A target with a job ledger.
+    Ledger(Box<dyn FencedTarget>),
+    /// A target that holds a value.
+    Transition(Box<dyn StateTransitionTarget>),
+}
+
+impl TargetPort {
+    /// How an uncertain call of this target is settled.
+    #[must_use]
+    pub const fn strategy(&self) -> ReconcileStrategy {
+        match self {
+            Self::Ledger(_) => ReconcileStrategy::Ledger,
+            Self::Transition(_) => ReconcileStrategy::Transition,
+        }
+    }
+
+    /// The ledger target, if this is one.
+    #[must_use]
+    pub fn ledger(&self) -> Option<&dyn FencedTarget> {
+        match self {
+            Self::Ledger(t) => Some(t.as_ref()),
+            Self::Transition(_) => None,
+        }
+    }
+
+    /// The state-transition target, if this is one.
+    #[must_use]
+    pub fn transition(&self) -> Option<&dyn StateTransitionTarget> {
+        match self {
+            Self::Transition(t) => Some(t.as_ref()),
+            Self::Ledger(_) => None,
+        }
+    }
+}
+
+/// What one `submit` of either kind answered.
+#[derive(Debug, Clone, PartialEq)]
+pub enum StepReply {
+    /// A ledger target's answer.
+    Ledger(TargetReply),
+    /// A state-transition target's answer.
+    Transition(TransitionReply),
+}
+
 /// Why a world-fact probe gave no status.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProbeFault(pub String);
