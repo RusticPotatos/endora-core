@@ -1082,6 +1082,7 @@ scripts/test-check-core-origin.sh
 scripts/test-check-required.sh
 scripts/test-data-dir.sh
 scripts/test-deploy-recipes.sh
+scripts/test-gate-failset.sh
 scripts/test-gen-third-party-notices.sh
 scripts/test-homelab-proxy.py
 scripts/test-hq-drain.sh
