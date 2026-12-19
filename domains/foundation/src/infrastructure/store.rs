@@ -9,6 +9,10 @@ use sha2::{Digest, Sha256};
 use super::chain;
 use super::holders::{Held, Holders};
 use super::legacy_evidence;
+use crate::domain::responsibility::{
+    ClosureState, EffectClass, Node, Params, Reason, RecordKind, Responsibility, ResponsibilityId,
+    SloTarget,
+};
 use crate::domain::{
     AcceptancePolicy, ActorKind, Check, Citation, Criterion, Diagnosis, DiagnosisOutcome, Evidence,
     Goal, GoalId, ItemId, ItemState, Kind, Notice, NoticeState, Plan, PolicyRow, Repair, Routine,
@@ -78,7 +82,7 @@ CREATE TRIGGER IF NOT EXISTS firings_no_replace BEFORE INSERT ON firings
 type Migration = fn(&Connection) -> Res<()>;
 
 /// The ordered history: step `n` takes a file from version `n-1` to `n`.
-const MIGRATIONS: [Migration; 12] = [
+const MIGRATIONS: [Migration; 13] = [
     migrate_to_slice4_shape,
     migrate_slice5a_watch_columns,
     migrate_actor_kind,
@@ -91,6 +95,7 @@ const MIGRATIONS: [Migration; 12] = [
     migrate_repairs,
     migrate_notices,
     migrate_diagnoses,
+    migrate_responsibilities,
 ];
 
 /// The first schema version that has the hash chain (see [`refuse_laundering`]).
@@ -270,6 +275,21 @@ fn migrate_diagnoses(c: &Connection) -> Res<()> {
     .map_err(backend)
 }
 
+/// Version 13: responsibilities and their append-only occurrence log (ADR 0158). Two new tables,
+/// eight triggers and one index, and nothing else: no existing table or row is touched. The
+/// tables exist whatever the config says and stay empty until an owner adds a responsibility.
+/// Not on the evidence hash chain (the log is append-only by trigger, not hash-chained). An
+/// older build refuses a file at this version, so a rollback restores the backup taken before
+/// the upgrade. A later step that adds a column to `responsibilities` must recreate the
+/// one-shot trigger `responsibilities_revoke_once` in that same step (it names every column).
+fn migrate_responsibilities(c: &Connection) -> Res<()> {
+    c.execute_batch(RESPONSIBILITY_SCHEMA).map_err(backend)
+}
+
+/// The step 13 DDL: a byte copy of the certified research artifact (its SHA-256 is pinned by
+/// `tests/responsibility_schema.rs`).
+const RESPONSIBILITY_SCHEMA: &str = include_str!("responsibility_schema.sql");
+
 /// The schema version this build writes.
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
 
@@ -330,7 +350,7 @@ fn refuse_laundering(c: &Connection, found: i64) -> Res<()> {
 }
 
 /// The tables, in the order the canonical dump reads them.
-const DUMPED: [&str; 11] = [
+const DUMPED: [&str; 13] = [
     "goals",
     "goal_scope",
     "routines",
@@ -342,6 +362,8 @@ const DUMPED: [&str; 11] = [
     "repairs",
     "control",
     "evidence",
+    "responsibilities",
+    "responsibility_log",
 ];
 
 /// One criterion of an item as stored, with how it was met.
@@ -353,6 +375,75 @@ pub struct ItemCriterion {
     pub met_by: Option<String>,
     /// The evidence record that met it, for a check.
     pub met_evidence_id: Option<i64>,
+}
+
+/// A responsibility as stored (ADR 0158): the validated record, when it was added and, once,
+/// when it was revoked. The record's `revoked` flag is always `false` here: a responsibility is
+/// added active and revoked later, through `revoked_ms`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredResponsibility {
+    /// The record (times in whole seconds, as the contract has them).
+    pub record: Responsibility,
+    /// When it was added (milliseconds).
+    pub created_ms: i64,
+    /// When it was revoked (milliseconds), if it was.
+    pub revoked_ms: Option<i64>,
+}
+
+/// One row of the append-only `responsibility_log`, read back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LogEntry {
+    /// Its position in the one log.
+    pub seq: i64,
+    /// The node that wrote it.
+    pub node: Node,
+    /// The responsibility it is about (`None` for a node-level row).
+    pub responsibility: Option<String>,
+    /// `id@seconds` of its occurrence (`None` for a node-level row).
+    pub occurrence_id: Option<String>,
+    /// The occurrence's slot in milliseconds (`None` for a node-level row).
+    pub scheduled_ms: Option<i64>,
+    /// What it records.
+    pub kind: RecordKind,
+    /// The closure state of an `occurrence_closed` row.
+    pub state: Option<ClosureState>,
+    /// Its reason word, where its kind has one.
+    pub reason: Option<Reason>,
+    /// The effect's dedupe key.
+    pub dedupe_key: Option<String>,
+    /// The fence token.
+    pub fence_token: Option<i64>,
+    /// The other fields, as a compact JSON object with sorted keys.
+    pub detail: String,
+    /// When it was written (Core's clock, milliseconds).
+    pub at_ms: i64,
+}
+
+/// A row to append to `responsibility_log`: a [`LogEntry`] without its position.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewLogRow {
+    /// The node that writes it.
+    pub node: Node,
+    /// The responsibility it is about (`None` for a node-level row).
+    pub responsibility: Option<String>,
+    /// `id@seconds` of its occurrence.
+    pub occurrence_id: Option<String>,
+    /// The occurrence's slot in milliseconds.
+    pub scheduled_ms: Option<i64>,
+    /// What it records.
+    pub kind: RecordKind,
+    /// The closure state of an `occurrence_closed` row.
+    pub state: Option<ClosureState>,
+    /// Its reason word.
+    pub reason: Option<Reason>,
+    /// The effect's dedupe key.
+    pub dedupe_key: Option<String>,
+    /// The fence token.
+    pub fence_token: Option<i64>,
+    /// The other fields, as a compact JSON object.
+    pub detail: String,
+    /// When it is written (milliseconds).
+    pub at_ms: i64,
 }
 
 /// The one SQLite file.
@@ -1982,4 +2073,417 @@ fn apply_plan_in(c: &Connection, r: &Routine, plan: &Plan, now: i64) -> Res<Opti
     )
     .map_err(backend)?;
     Ok(item)
+}
+
+// ---- responsibilities (ADR 0158) ------------------------------------------------------------
+
+const RESPONSIBILITY_SELECT: &str = "SELECT id, owner_node, watchdog_node, first_epoch_ms, cadence_ms, window_ms, effect_class, max_fault_duplicate_bound, takeover_allowed, slo_coverage_permille, slo_freshness_max_ms, slo_missed_run_budget, params, created_ms, revoked_ms FROM responsibilities";
+const LOG_SELECT: &str = "SELECT seq, node, responsibility_id, occurrence_id, scheduled_ms, kind, state, reason, dedupe_key, fence_token, detail, at_ms FROM responsibility_log";
+
+impl Store {
+    /// Adds a responsibility (`created_ms = now_ms`) and its owner evidence row in one
+    /// immediate transaction: both or neither. A taken id is refused by the database's
+    /// `never replaced` guard.
+    ///
+    /// # Errors
+    /// [`RepositoryError::Backend`].
+    pub(crate) fn insert_responsibility(
+        &self,
+        r: &Responsibility,
+        now_ms: i64,
+        note: &Evidence,
+    ) -> Res<()> {
+        let c = self.db.lock()?;
+        c.execute_batch("BEGIN IMMEDIATE").map_err(backend)?;
+        let done = insert_responsibility_in(&c, r, now_ms).and_then(|()| append_in(&c, note));
+        commit_or_rollback(&c, done).map(|_| ())
+    }
+
+    /// Revokes a responsibility at `now_ms` and writes its owner evidence row, in one immediate
+    /// transaction. `Ok(Some(ms))` when it was already revoked at `ms`: nothing is written.
+    ///
+    /// # Errors
+    /// [`RepositoryError::Backend`], also for an id that is not stored.
+    pub(crate) fn revoke_responsibility(
+        &self,
+        id: &str,
+        now_ms: i64,
+        note: &Evidence,
+    ) -> Res<Option<i64>> {
+        let c = self.db.lock()?;
+        c.execute_batch("BEGIN IMMEDIATE").map_err(backend)?;
+        let done = (|| -> Res<Option<i64>> {
+            let found: Option<Option<i64>> = c
+                .query_row(
+                    "SELECT revoked_ms FROM responsibilities WHERE id = ?1",
+                    [id],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(backend)?;
+            match found {
+                None => Err(backend(format!("no responsibility {id}"))),
+                Some(Some(at)) => Ok(Some(at)),
+                Some(None) => {
+                    c.execute(
+                        "UPDATE responsibilities SET revoked_ms = ?1 WHERE id = ?2 AND revoked_ms IS NULL",
+                        params![now_ms, id],
+                    )
+                    .map_err(backend)?;
+                    append_in(&c, note)?;
+                    Ok(None)
+                }
+            }
+        })();
+        match done {
+            Ok(None) => commit_or_rollback(&c, Ok(None)),
+            other => {
+                let _ = c.execute_batch("ROLLBACK");
+                other
+            }
+        }
+    }
+
+    /// Appends the rows `decide` returns for one responsibility, in one immediate transaction.
+    /// `decide` is pure (no connection reaches it): it sees the stored responsibility, its log
+    /// rows (only that occurrence's when `scheduled_ms` is given), in `seq` order, and the time
+    /// of the owner node's newest node-level heartbeat. `Ok(None)`: no such responsibility;
+    /// `Ok(Some(Err(e)))`: `decide` refused; in both cases nothing is written. Otherwise the new
+    /// rows' `seq`s. The pattern of `apply_plan`.
+    ///
+    /// # Errors
+    /// [`RepositoryError::Backend`] (a database guard refusing a row rolls every row back).
+    pub(crate) fn append_responsibility_rows<E>(
+        &self,
+        id: &str,
+        scheduled_ms: Option<i64>,
+        decide: impl FnOnce(
+            &StoredResponsibility,
+            &[LogEntry],
+            Option<i64>,
+        ) -> Result<Vec<NewLogRow>, E>,
+    ) -> Res<Option<Result<Vec<i64>, E>>> {
+        let c = self.db.lock()?;
+        c.execute_batch("BEGIN IMMEDIATE").map_err(backend)?;
+        let done = (|| -> Res<Option<Result<Vec<i64>, E>>> {
+            let Some(stored) = read_responsibility(&c, id)? else {
+                return Ok(None);
+            };
+            let rows = match scheduled_ms {
+                Some(s) => col(
+                    &c,
+                    &format!(
+                        "{LOG_SELECT} WHERE responsibility_id = ?1 AND scheduled_ms = ?2 ORDER BY seq"
+                    ),
+                    params![id, s],
+                    log_row,
+                )?,
+                None => col(
+                    &c,
+                    &format!("{LOG_SELECT} WHERE responsibility_id = ?1 ORDER BY seq"),
+                    [id],
+                    log_row,
+                )?,
+            }
+            .into_iter()
+            .collect::<Res<Vec<_>>>()?;
+            let heartbeat: Option<i64> = c
+                .query_row(
+                    "SELECT MAX(at_ms) FROM responsibility_log WHERE responsibility_id IS NULL AND scheduled_ms IS NULL AND kind = 'heartbeat' AND node = ?1",
+                    [stored.record.owner.name()],
+                    |r| r.get(0),
+                )
+                .map_err(backend)?;
+            match decide(&stored, &rows, heartbeat) {
+                Err(e) => Ok(Some(Err(e))),
+                Ok(new) => {
+                    let mut seqs = Vec::with_capacity(new.len());
+                    for row in &new {
+                        seqs.push(insert_log_row(&c, row)?);
+                    }
+                    Ok(Some(Ok(seqs)))
+                }
+            }
+        })();
+        if matches!(done, Ok(Some(Ok(_)))) {
+            c.execute_batch("COMMIT").map_err(backend)?;
+        } else {
+            let _ = c.execute_batch("ROLLBACK");
+        }
+        done
+    }
+
+    /// Appends one node-level row (`heartbeat`, `coverage_note`, `downtime_gap`) and returns its
+    /// `seq`.
+    ///
+    /// # Errors
+    /// [`RepositoryError::Backend`].
+    pub(crate) fn append_node_row(&self, row: &NewLogRow) -> Res<i64> {
+        let c = self.db.lock()?;
+        c.execute_batch("BEGIN IMMEDIATE").map_err(backend)?;
+        let done = insert_log_row(&c, row);
+        commit_or_rollback(&c, done)
+    }
+
+    /// Every responsibility, in the order they were added.
+    ///
+    /// # Errors
+    /// [`RepositoryError`].
+    pub fn responsibilities(&self) -> Res<Vec<StoredResponsibility>> {
+        let c = self.db.lock()?;
+        col(
+            &c,
+            &format!("{RESPONSIBILITY_SELECT} ORDER BY rowid"),
+            [],
+            responsibility_row,
+        )?
+        .into_iter()
+        .collect()
+    }
+
+    /// One responsibility.
+    ///
+    /// # Errors
+    /// [`RepositoryError`].
+    pub fn responsibility(&self, id: &str) -> Res<Option<StoredResponsibility>> {
+        let c = self.db.lock()?;
+        read_responsibility(&c, id)
+    }
+
+    /// The log rows of one responsibility, in `seq` order.
+    ///
+    /// # Errors
+    /// [`RepositoryError`].
+    pub fn responsibility_log(&self, id: &str) -> Res<Vec<LogEntry>> {
+        let c = self.db.lock()?;
+        col(
+            &c,
+            &format!("{LOG_SELECT} WHERE responsibility_id = ?1 ORDER BY seq"),
+            [id],
+            log_row,
+        )?
+        .into_iter()
+        .collect()
+    }
+
+    /// How many responsibilities are stored (the snapshot's fast path).
+    ///
+    /// # Errors
+    /// [`RepositoryError::Backend`].
+    pub fn responsibility_count(&self) -> Res<i64> {
+        let c = self.db.lock()?;
+        c.query_row("SELECT COUNT(*) FROM responsibilities", [], |r| r.get(0))
+            .map_err(backend)
+    }
+}
+
+/// Commits an open transaction when `done` is a success, rolls it back otherwise.
+fn commit_or_rollback<T>(c: &Connection, done: Res<T>) -> Res<T> {
+    match done {
+        Ok(v) => c.execute_batch("COMMIT").map(|()| v).map_err(backend),
+        Err(e) => {
+            let _ = c.execute_batch("ROLLBACK");
+            Err(e)
+        }
+    }
+}
+
+/// Whole seconds as milliseconds; a value that does not fit is an error, never a wrapped one.
+fn ms_of(seconds: i64, what: &str) -> Res<i64> {
+    seconds
+        .checked_mul(1000)
+        .ok_or_else(|| backend(format!("{what} {seconds} s does not fit in milliseconds")))
+}
+
+/// A responsibility's parameters as canonical compact JSON (keys sorted, absent ones left out).
+#[must_use]
+pub(crate) fn responsibility_params_json(p: &Params) -> String {
+    let mut m = serde_json::Map::new();
+    for (k, v) in [
+        ("channel", &p.channel),
+        ("city", &p.city),
+        ("fallback_channel", &p.fallback_channel),
+        ("source", &p.source),
+        ("target", &p.target),
+        ("venue", &p.venue),
+    ] {
+        if let Some(v) = v {
+            m.insert(k.to_owned(), serde_json::Value::from(v.as_str()));
+        }
+    }
+    if let Some(n) = p.lookahead_s {
+        m.insert("lookahead_s".to_owned(), serde_json::Value::from(n));
+    }
+    serde_json::Value::Object(m).to_string()
+}
+
+fn params_from_json(text: &str) -> Option<Params> {
+    let v: serde_json::Value = serde_json::from_str(text).ok()?;
+    let mut p = Params::default();
+    for (k, v) in v.as_object()? {
+        if k == "lookahead_s" {
+            p.lookahead_s = Some(v.as_i64()?);
+            continue;
+        }
+        let slot = match k.as_str() {
+            "source" => &mut p.source,
+            "channel" => &mut p.channel,
+            "fallback_channel" => &mut p.fallback_channel,
+            "venue" => &mut p.venue,
+            "city" => &mut p.city,
+            "target" => &mut p.target,
+            _ => return None,
+        };
+        *slot = Some(v.as_str()?.to_owned());
+    }
+    Some(p)
+}
+
+fn insert_responsibility_in(c: &Connection, r: &Responsibility, now_ms: i64) -> Res<()> {
+    c.execute(
+        "INSERT INTO responsibilities (id, owner_node, watchdog_node, first_epoch_ms, cadence_ms, window_ms, effect_class, max_fault_duplicate_bound, takeover_allowed, slo_coverage_permille, slo_freshness_max_ms, slo_missed_run_budget, params, created_ms) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",
+        params![
+            r.id.as_str(),
+            r.owner.name(),
+            r.watchdog.name(),
+            ms_of(r.first_epoch_utc, "first epoch")?,
+            ms_of(r.cadence_s, "cadence")?,
+            ms_of(r.window_s, "window")?,
+            r.effect_class.name(),
+            i64::from(r.max_fault_duplicate_bound),
+            i64::from(r.takeover_allowed),
+            i64::from(r.slo.coverage_permille),
+            ms_of(r.slo.freshness_max_s, "freshness")?,
+            r.slo.missed_run_budget,
+            responsibility_params_json(&r.params),
+            now_ms,
+        ],
+    )
+    .map_err(backend)?;
+    Ok(())
+}
+
+fn insert_log_row(c: &Connection, row: &NewLogRow) -> Res<i64> {
+    c.execute(
+        "INSERT INTO responsibility_log (node, responsibility_id, occurrence_id, scheduled_ms, kind, state, reason, dedupe_key, fence_token, detail, at_ms) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+        params![
+            row.node.name(),
+            row.responsibility,
+            row.occurrence_id,
+            row.scheduled_ms,
+            row.kind.name(),
+            row.state.map(ClosureState::name),
+            row.reason.map(Reason::name),
+            row.dedupe_key,
+            row.fence_token,
+            row.detail,
+            row.at_ms,
+        ],
+    )
+    .map_err(backend)?;
+    Ok(c.last_insert_rowid())
+}
+
+fn read_responsibility(c: &Connection, id: &str) -> Res<Option<StoredResponsibility>> {
+    col(
+        c,
+        &format!("{RESPONSIBILITY_SELECT} WHERE id = ?1"),
+        [id],
+        responsibility_row,
+    )?
+    .into_iter()
+    .next()
+    .transpose()
+}
+
+fn responsibility_row(r: &Row<'_>) -> rusqlite::Result<Res<StoredResponsibility>> {
+    let id: String = r.get(0)?;
+    let owner: String = r.get(1)?;
+    let watchdog: String = r.get(2)?;
+    let times: [i64; 3] = [r.get(3)?, r.get(4)?, r.get(5)?];
+    let class: String = r.get(6)?;
+    let bound: i64 = r.get(7)?;
+    let takeover: i64 = r.get(8)?;
+    let coverage: i64 = r.get(9)?;
+    let freshness: i64 = r.get(10)?;
+    let budget: i64 = r.get(11)?;
+    let params: String = r.get(12)?;
+    let created_ms: i64 = r.get(13)?;
+    let revoked_ms: Option<i64> = r.get(14)?;
+    let built = || -> Res<StoredResponsibility> {
+        let bad = |what: &str| corrupt(format!("responsibility {id}: unreadable {what}"));
+        let node = |s: &str| Node::from_name(s).ok_or_else(|| bad("node"));
+        let whole = |ms: i64| {
+            if ms % 1000 == 0 {
+                Ok(ms / 1000)
+            } else {
+                Err(bad("time"))
+            }
+        };
+        let takeover_allowed = match takeover {
+            0 => false,
+            1 => true,
+            _ => return Err(bad("takeover flag")),
+        };
+        Ok(StoredResponsibility {
+            record: Responsibility {
+                id: ResponsibilityId::from_text(&id).map_err(|_| bad("id"))?,
+                owner: node(&owner)?,
+                watchdog: node(&watchdog)?,
+                first_epoch_utc: whole(times[0])?,
+                cadence_s: whole(times[1])?,
+                window_s: whole(times[2])?,
+                effect_class: EffectClass::from_name(&class).ok_or_else(|| bad("effect class"))?,
+                max_fault_duplicate_bound: u32::try_from(bound).map_err(|_| bad("bound"))?,
+                takeover_allowed,
+                revoked: false,
+                slo: SloTarget {
+                    coverage_permille: u32::try_from(coverage).map_err(|_| bad("coverage"))?,
+                    freshness_max_s: whole(freshness)?,
+                    missed_run_budget: budget,
+                },
+                params: params_from_json(&params).ok_or_else(|| bad("params"))?,
+            },
+            created_ms,
+            revoked_ms,
+        })
+    };
+    Ok(built())
+}
+
+fn log_row(r: &Row<'_>) -> rusqlite::Result<Res<LogEntry>> {
+    let seq: i64 = r.get(0)?;
+    let node: String = r.get(1)?;
+    let kind: String = r.get(5)?;
+    let state: Option<String> = r.get(6)?;
+    let reason: Option<String> = r.get(7)?;
+    let responsibility: Option<String> = r.get(2)?;
+    let occurrence_id: Option<String> = r.get(3)?;
+    let scheduled_ms: Option<i64> = r.get(4)?;
+    let dedupe_key: Option<String> = r.get(8)?;
+    let fence_token: Option<i64> = r.get(9)?;
+    let detail: String = r.get(10)?;
+    let at_ms: i64 = r.get(11)?;
+    let built = || -> Res<LogEntry> {
+        let bad = |what: &str| corrupt(format!("responsibility log row {seq}: unreadable {what}"));
+        Ok(LogEntry {
+            seq,
+            node: Node::from_name(&node).ok_or_else(|| bad("node"))?,
+            responsibility,
+            occurrence_id,
+            scheduled_ms,
+            kind: RecordKind::from_name(&kind).ok_or_else(|| bad("kind"))?,
+            state: state
+                .map(|s| ClosureState::from_name(&s).ok_or_else(|| bad("state")))
+                .transpose()?,
+            reason: reason
+                .map(|s| Reason::from_name(&s).ok_or_else(|| bad("reason")))
+                .transpose()?,
+            dedupe_key,
+            fence_token,
+            detail,
+            at_ms,
+        })
+    };
+    Ok(built())
 }

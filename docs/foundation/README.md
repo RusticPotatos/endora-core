@@ -101,6 +101,8 @@ backup --to FILE            consistent copy (mode 600; missing parent directorie
                             existing FILE is never overwritten); restore by pointing --db at it
 capabilities                every registered call with its band, tier and maximum cost (the tier prints
                             capitalised, `tier=Internal`; the `--tier` flag takes lower case, `internal`)
+responsibilities            the recorded responsibilities, one line each; responsibility show ID: one in
+                            full (both read-only; need the config line `responsibilities on`, else exit 2)
 ```
 
 `endora-foundation --help` (or `-h`, or `help`; also `<command> --help`) prints this command block, the

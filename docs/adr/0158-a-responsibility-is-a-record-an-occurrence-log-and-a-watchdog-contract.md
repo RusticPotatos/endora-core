@@ -1,0 +1,78 @@
+# 0158 - A responsibility is a record, an occurrence log and a watchdog contract; default off
+
+## Status
+
+Proposed, 2026-12-18, EXPERIMENTAL. AI-assisted (Claude). Builds on
+[0150](0150-current-architecture-the-foundation.md) (where code goes),
+[0152](0152-owner-notices-an-outbox-and-a-local-sink.md) (notices are messages about state, not decisions) and
+[0155](0155-the-desk-a-read-only-window-on-core.md) (the read-only Desk). The contract is the certified
+reference of work #272: specification
+`sha256:b0e2715cc8ddd9142b21c9e85250dc0e4cfe4755e4877c5cd01f5608090261e9`, reference engine
+`sha256:14e34758ef0059450b935e27c629cef2cd3ae272f8f4df9e062a72bc5a2a47ef`. Nothing here is enabled on a live host by this
+change.
+
+## Context
+
+Routines fire one item per due slot and summarize missed slots as one row; that rule is FROZEN and stays. Work that
+must happen on a schedule and be accounted for needs more: an identity for each occurrence computed from the schedule
+(never from the moment a run starts), one visible closure per occurrence, an honest state for "started, outcome
+unknown", revocation in one action, and a watchdog that never reports "missed" for an owner it cannot see. The
+`firings` table cannot hold that (its outcome list has no unknown state, and a change to it would break a frozen row),
+so a responsibility lives beside routines, not inside them.
+
+The work is split so that each step is small and shippable: 7a pins the certified contract as golden vectors; 7b.1
+adds the pure rules (`domain/responsibility.rs`) with no runtime change; 7b.2 (this change) adds the store, the Core
+API and read-only views; 7c, after the owner decides a live use, adds owner write commands and the reconcile tick.
+
+## Decision
+
+1. **Pure rules in the domain, persistence in the one store.** The rules (identity, closure states, `may_close`,
+   the watchdog verdict, the fence decision, source classification, the reconcile plan, the SLO report) are pure
+   functions in `domain/responsibility.rs`. Schema step 13 adds two STRICT tables, `responsibilities` and
+   `responsibility_log`, eight triggers and one index, and nothing else. The DDL is a byte copy of the certified
+   research artifact, pinned by its SHA-256 in a test.
+2. **Closed lists are the certified ones, enforced twice.** The effect classes, the two node labels, the 14 record
+   kinds, the four closure states, the 20 legal pairs of closure state and reason, the six escalation reasons and the
+   reasons of three other kinds are CHECK constraints, derived from the reference engine's source and checked against
+   every combination on real SQLite. The application checks first; the database is the second wall.
+3. **A responsibility changes once.** A trigger allows exactly one update: `revoked_ms` set from NULL, every other
+   column equal. Rows are never deleted or replaced, and a log row cannot lose its responsibility
+   (`ON DELETE RESTRICT`). Revocation is one owner action; after it, no intent or attempt may be recorded, while a
+   confirmation of an earlier attempt still may, so an in-flight attempt closes honestly.
+4. **The occurrence log is append-only.** Three triggers refuse update, removal and overwrite (the `firings`
+   pattern, including `INSERT OR REPLACE`). Two more refuse a record for an occurrence that is not on the schedule, or
+   that is scheduled at or after revocation.
+5. **Four closure states, one honest unknown.** `done`, `skipped_with_reason`, `missed_and_reported` and
+   `pending_or_unknown`; a pending occurrence is never rewritten without new positive evidence (`may_close`, checked
+   inside the write transaction).
+6. **Reconciliation is a plan, not an action.** `Core::reconcile_responsibilities` appends only missed, closure,
+   escalation and note records. It never calls a capability, never attempts an effect, never writes evidence and is not
+   called by `run-due` or `serve`. It reports "missed" only when the owner node's heartbeat is fresh; otherwise it
+   records `pending_or_unknown`. With no executor, a takeover is never run.
+7. **Owner decisions are on the chain.** Adding and revoking need an `OwnerProof`, and each writes one evidence row in
+   the same transaction as its store change. The log itself is not on the hash chain.
+8. **Default off, read-only surfaces.** The config line `responsibilities on` enables two read-only commands,
+   `responsibilities` and `responsibility show ID`; any other value refuses the config before the database opens, and
+   without the line both commands exit 2 before anything is opened. The `desk-v1` snapshot gains an optional
+   `responsibilities` key, written only when Core holds at least one responsibility, so an empty store gives the same
+   document as before apart from `core.store_schema`. The Desk adds a pure view module, the `/responsibilities` page and
+   `GET /api/v1/responsibilities`; GET and HEAD only, and its method gate is unchanged.
+
+## Consequences
+
+- Schema 13 is refused by older binaries; a rollback restores the backup taken before the upgrade, as for every step.
+  The canonical dump now reads 13 tables, so a file's dump hash changes once at the upgrade even with both tables empty.
+- Node names are two fixed labels and the replica is the store itself: nothing here involves a second machine. Real
+  node identities, pairing and replication need a later step and a table rebuild (SQLite cannot change a CHECK).
+- The per-node hash-chained log of the contract is not reproduced: the log is append-only by trigger only, so a
+  same-user process that can edit the file can rewrite it undetected (the boundary already stated for the store). This
+  gap is named in the STABILITY row, not dropped.
+- A new reason, kind or state needs a new schema step that rebuilds the table; the one-shot trigger must be recreated if
+  a column is ever added.
+- No new crate and no new dependency: the store uses `rusqlite`, `sha2` and `serde_json`, already in the tree.
+
+## Not built
+
+Owner write commands (add, revoke), the reconcile tick in `run-due` and `serve`, any effect execution or notification
+delivery, a fence-token issuer, heartbeats from a real node, node pairing and replication between machines, a hash
+chain over the log, and a Home chip on the Desk. These wait for 7c and an owner decision about a live use.

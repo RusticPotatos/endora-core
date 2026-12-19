@@ -44,6 +44,7 @@ pub mod proposal;
 pub mod reader_envelope;
 pub mod reader_file;
 pub mod reader_receipt;
+pub mod responsibilities;
 pub mod spool_inbox;
 pub mod store;
 pub mod task_receipt;

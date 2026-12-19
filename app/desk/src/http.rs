@@ -152,11 +152,19 @@ pub fn route(desk: &Desk, target: &str) -> Response {
             | ["episodes"]
             | ["proposals"]
             | ["tasks"]
+            | ["responsibilities"]
             | ["items", _]
             | [
                 "api",
                 "v1",
-                "snapshot" | "health" | "episodes" | "diagnoses" | "proposals" | "tasks" | "loops"
+                "snapshot"
+                    | "health"
+                    | "episodes"
+                    | "diagnoses"
+                    | "proposals"
+                    | "tasks"
+                    | "loops"
+                    | "responsibilities"
             ]
     );
     if !known {
@@ -202,6 +210,8 @@ pub fn route(desk: &Desk, target: &str) -> Response {
         ["api", "v1", "proposals"] => Response::json(200, &api::proposals(&view)),
         ["api", "v1", "tasks"] => Response::json(200, &api::tasks(&view)),
         ["api", "v1", "loops"] => Response::json(200, &api::loops(&view)),
+        ["responsibilities"] => Response::html(200, pages::responsibilities(&view)),
+        ["api", "v1", "responsibilities"] => Response::json(200, &api::responsibilities(&view)),
         _ => missing(),
     }
 }

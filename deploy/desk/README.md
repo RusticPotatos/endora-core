@@ -17,7 +17,7 @@ From the repository root:
 
 The Desk is read-only toward Core: it reads Core's `desk-v1` snapshot file and writes only its own
 `desk.db`. Give it the snapshot directory read-only and one data directory read-write. The data directory
-must be owned by UID 10002 and hold `desk.conf` (mode 600), whose `snapshot-file` line points at
+must be owned by UID 10002 and hold `desk.conf` (mode 600), whose `snapshot` line points at
 `/snapshot/snapshot.json` and whose `db` line points at `/data/desk.db`.
 
     docker run -d --name endora-desk --label lab.keep=true \

@@ -39,7 +39,7 @@ Protocol ids, timestamps and enum names are not scrubbed.
 ## The `desk-v1` document
 
 Top level fields: `schema` (`"desk-v1"`), `generated_at_ms`, `core` (`version`, `store_schema`),
-`stop_switch`, `goals`, `routines`, `items`, `evidence`, `needs_owner`, `notices`, `diagnoses`.
+`stop_switch`, `goals`, `routines`, `items`, `evidence`, `needs_owner`, `notices`, `diagnoses`, and `responsibilities` (optional: only when Core holds at least one).
 
 - `goals`: id, title, why, state, acceptance policy, tier, `items_total`, `items_by_state`, `stopped`.
 - `routines`: id, goal, title, status (`running`, `paused_failures`, `paused_owner`, `retired`),
@@ -50,6 +50,7 @@ Top level fields: `schema` (`"desk-v1"`), `generated_at_ms`, `core` (`version`, 
 - `needs_owner`: what waits for the owner (accept, confirm, resume goal).
 - `notices`: the failing and recovered notices with their keys (`rN-failing-<ms>`, `rN-recovered-<ms>`).
 - `diagnoses`: Core's own advisory diagnoses (ADR 0153), if any.
+- `responsibilities`: additive, EXPERIMENTAL (ADR 0158): each responsibility's record, its SLO report and its 20 newest occurrences (closed words, ids, times; parameter text scrubbed). Absent when Core holds none, so older snapshots read as before.
 
 The Desk parses these into typed values (unknown fields are ignored, so Core may add fields; a
 different `schema` string, a file over 16 MiB or malformed JSON is refused) and re-serializes only
@@ -68,6 +69,7 @@ the typed fields.
 | `/api/v1/tasks` | Additive, EXPERIMENTAL: `{schema, tasks}`, the bounded-task cards read from `task.receipt` result rows, newest first, one per working copy and verifier, read only. Each entry has `item`, `evidence_id`, `at_ms`, `profile` (`{workdir_label, verifier_id}`), `task_id`, `state` (`verified`, `failed`, `unavailable`, `guard_stop`, `check_failed` or `unreadable`), `model`, `submitted_at`, `finished_at`, `elapsed_ms`, `guard_ok`, `stop_reason`, `recheck`, `edits`, `diff` (`{sha256, bytes}`: the patch itself never leaves the host), `tool_sha256`, `receipt_sha256`, `withheld`, `shown` (`{out, out_of}`), `output_lines` (the verifier's output tail, quoted) and `detail` (the failure sentence, or the raw text of an unreadable row, cut at 200 characters); fields a row could not give are `null` |
 | `/api/v1/proposals` | Additive, EXPERIMENTAL: `{schema, proposals}`, the pin decision cards read from `registry.pin` result rows, newest first, read only. Each entry has `item`, `evidence_id`, `at_ms`, `image`, `pin`, `state` (`propose`, `abstain`, `current`, `check_failed` or `unreadable`), `reason`, `current`, `effective` and `candidate` (each `{tag, digest}` or `null`), `note`, `ignored`, `tags_read`, `host` and `detail` (the failure sentence, or the raw text of an unreadable row, cut at 200 characters) |
 | `/proposals` | HTML page of the same cards, newest first, every state; Home groups the readable ones into pin updates, held back and floating pins ready to freeze, and leaves up-to-date pins off the page |
+| `/responsibilities`, `/api/v1/responsibilities` | Additive, EXPERIMENTAL (ADR 0158): `{schema, status, responsibilities}` with `status` `unconfigured` (no key), `ok` or `unreadable`; the HTML page of the same, read only |
 
 ### Status codes by snapshot state
 

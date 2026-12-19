@@ -53,6 +53,7 @@ use endora_foundation::application::core::ITEM_TAKEN;
 use endora_foundation::application::{
     Acceptance, Core, ItemListing, NewGoal, NewItem, Outcome, OwnerProof, WatchEnd,
 };
+use endora_foundation::domain::responsibility::ResponsibilityId;
 use endora_foundation::domain::{
     AcceptancePolicy, Actor, Check, Criterion, DEFAULT_MAX_FAILURES, GoalId, ItemId, ItemState,
     PolicyRow, RoutineId,
@@ -136,6 +137,8 @@ struct Settings {
     /// failed watches (ADR 0153). Absent by default, and then nothing is ever asked; the host must
     /// be a loopback address. Not a capability: its reply is checked and kept as advice only.
     diagnosis_model: Option<diagnosis::Ollama>,
+    /// `responsibilities on`: enables the two read-only responsibility commands (ADR 0158). Absent: off.
+    responsibilities: bool,
 }
 
 /// Reads the line-based config: `probe <name> <tcp|http|command> <target...> <interval-seconds>`
@@ -302,6 +305,17 @@ fn read_config(path: &Path) -> Result<Settings, String> {
             Some("snapshot-file") if t.len() == 2 => s.snapshot_file = Some(t[1].into()),
             Some("diagnosis-model") if t.len() == 4 && t[1] == "ollama" => {
                 s.diagnosis_model = Some(diagnosis::Ollama::new(t[2], t[3]).map_err(|m| at(&m))?);
+            }
+            Some("responsibilities") if t.len() == 2 => {
+                if s.responsibilities {
+                    return Err(at("responsibilities is given twice"));
+                }
+                if t[1] != "on" {
+                    return Err(at(
+                        "responsibilities takes only `on` (leave the line out for off)",
+                    ));
+                }
+                s.responsibilities = true;
             }
             Some(other) => return Err(at(&format!("cannot read `{other}`"))),
         }
@@ -527,10 +541,12 @@ const SPECS: &[Spec] = &[
     spec("evidence", &[("--item", 1)], &["--item"], &[]),
     spec("backup", &[("--to", 1)], &["--to"], &[]),
     spec("capabilities", &[], &[], &[]),
+    spec("responsibilities", &[], &[], &[]),
+    spec("responsibility show", &[], &[], &["ID"]),
 ];
 
 /// The one-line usage an unknown command is answered with.
-const USAGE_LINE: &str = "usage: endora-foundation [--db F] [--config F] [--token-file F] goal add|routine add|routine pause|routine resume|routine retire|repair add|notices|notices ack|git-task|publish|run-due|serve|status|init|accept|decline|confirm-criterion|stop|resume|resume-goal|overall-cap|evidence|verify-evidence|backup|capabilities (amounts are micro-USD: 1 USD = 1,000,000; --cap and overall-cap take them; see --help)";
+const USAGE_LINE: &str = "usage: endora-foundation [--db F] [--config F] [--token-file F] goal add|routine add|routine pause|routine resume|routine retire|repair add|notices|notices ack|git-task|publish|run-due|serve|status|init|accept|decline|confirm-criterion|stop|resume|resume-goal|overall-cap|evidence|verify-evidence|backup|capabilities|responsibilities|responsibility show (amounts are micro-USD: 1 USD = 1,000,000; --cap and overall-cap take them; see --help)";
 
 /// What `--help`, `-h` and `help` print (to stdout, exit 0, no database opened).
 const HELP: &str = "endora-foundation: the foundation's command line (plain text over one SQLite file)
@@ -582,6 +598,10 @@ commands (OWNER = needs the owner token file; without it, or with a wrong one: e
   verify-evidence     recompute the evidence hash chain; exit 1 naming the first broken row
   backup --to FILE    consistent copy (mode 600; an existing FILE is never overwritten)
   capabilities        every registered call with its band, tier and maximum cost
+  responsibilities    the recorded responsibilities, one line each (needs the config line
+                      `responsibilities on`; without it: exit 2 and nothing is opened)
+  responsibility show ID   one responsibility: its record, SLO report and newest occurrences
+                      (same config line)
 
 amounts are micro-USD: 1 USD = 1,000,000.
 
@@ -604,6 +624,10 @@ snapshot: a config line `snapshot-file PATH` makes run-due and serve replace PAT
 `desk-v1` JSON snapshot (goals, routines, recent items, evidence, notices) a read-only viewer reads. It never
 holds the owner token or a secret. Without the line nothing is written. A file that cannot be written is
 said and retried next run; it never fails the run.
+
+responsibilities: a config line `responsibilities on` enables the two read-only commands above (ADR 0158,
+EXPERIMENTAL). Any other value refuses the config before the database opens. Nothing here runs a
+responsibility: no command adds, revokes or reconciles one yet, and run-due and serve do not look at them.
 
 exit codes: 0 ok, 1 error (a mistake in the command line, an unknown id, a failed run),
             2 refused by authority (the reason is printed).
@@ -634,7 +658,7 @@ fn wants_help(w: &[String]) -> bool {
         // `goal --help` and `routine -h`: the first word of a two-word command.
         return matches!(
             w.first().map(String::as_str),
-            Some("goal" | "routine" | "notices")
+            Some("goal" | "routine" | "notices" | "responsibility")
         ) && w.len() == 2
             && is_help(&w[1]);
     };
@@ -663,8 +687,10 @@ fn check_words(w: &[String]) -> Result<(), Fail> {
                 "unknown command `{}`; {USAGE_LINE}",
                 w.iter()
                     .take(
-                        if matches!(w[0].as_str(), "goal" | "routine" | "notices")
-                            && !w[1..].is_empty()
+                        if matches!(
+                            w[0].as_str(),
+                            "goal" | "routine" | "notices" | "responsibility"
+                        ) && !w[1..].is_empty()
                             && !w[1].starts_with('-')
                         {
                             2
@@ -1979,9 +2005,147 @@ fn dispatch(core: &Core, auth: &Auth, s: &Settings, db: &Path, w: &[String]) -> 
             }
             Ok(())
         }
+        (Some("responsibilities"), _) => responsibilities_list(core),
+        (Some("responsibility"), Some("show")) => responsibility_show(core, w),
         _ => Err(Fail::Error(USAGE_LINE.into())),
     }
 }
+
+/// `responsibilities`: one line per recorded responsibility (read-only, no owner token).
+fn responsibilities_list(core: &Core) -> Out {
+    let all = core.responsibilities().map_err(err)?;
+    if all.is_empty() {
+        println!("no responsibilities");
+        return Ok(());
+    }
+    for stored in all {
+        let report = core.responsibility_report(&stored.record.id).map_err(err)?;
+        let r = &stored.record;
+        let state = stored
+            .revoked_ms
+            .map_or_else(|| "active".to_owned(), |ms| format!("revoked at_ms {ms}"));
+        println!(
+            "{}  {}  every {} s, window {} s  owner {} watchdog {}  {state}  coverage {} permille, pending {}, missed {}, unclosed {}",
+            r.id.as_str(),
+            r.effect_class.name(),
+            r.cadence_s,
+            r.window_s,
+            r.owner.name(),
+            r.watchdog.name(),
+            report.slo.coverage_permille,
+            report.slo.pending_or_unknown,
+            report.slo.missed_and_reported,
+            report.unclosed
+        );
+    }
+    Ok(())
+}
+
+/// `responsibility show ID`: the record, its full SLO report and its newest occurrences.
+fn responsibility_show(core: &Core, w: &[String]) -> Out {
+    let id = ResponsibilityId::from_text(&w[2]).map_err(|_| {
+        Fail::Error(
+            "not a responsibility id (a lowercase letter, then lowercase letters, digits or -, at most 40)"
+                .into(),
+        )
+    })?;
+    let report = core.responsibility_report(&id).map_err(|e| match e {
+        AppError::NotFound { .. } => Fail::Error(format!("no responsibility {}", id.as_str())),
+        other => err(other),
+    })?;
+    let stored = &report.responsibility;
+    let r = &stored.record;
+    let p = &r.params;
+    let mut params = serde_json::Map::new();
+    for (k, v) in [
+        ("channel", &p.channel),
+        ("city", &p.city),
+        ("fallback_channel", &p.fallback_channel),
+        ("source", &p.source),
+        ("target", &p.target),
+        ("venue", &p.venue),
+    ] {
+        if let Some(v) = v {
+            params.insert(k.to_owned(), serde_json::Value::from(v.as_str()));
+        }
+    }
+    if let Some(n) = p.lookahead_s {
+        params.insert("lookahead_s".to_owned(), serde_json::Value::from(n));
+    }
+    println!("id {}", r.id.as_str());
+    println!("owner {}", r.owner.name());
+    println!("watchdog {}", r.watchdog.name());
+    println!("first_epoch_ms {}", r.first_epoch_utc.saturating_mul(1000));
+    println!("cadence_ms {}", r.cadence_s.saturating_mul(1000));
+    println!("window_ms {}", r.window_s.saturating_mul(1000));
+    println!("effect_class {}", r.effect_class.name());
+    println!("max_fault_duplicate_bound {}", r.max_fault_duplicate_bound);
+    println!("takeover_allowed {}", r.takeover_allowed);
+    println!(
+        "slo coverage_permille {} freshness_max_ms {} missed_run_budget {}",
+        r.slo.coverage_permille,
+        r.slo.freshness_max_s.saturating_mul(1000),
+        r.slo.missed_run_budget
+    );
+    println!("params {}", serde_json::Value::Object(params));
+    println!("created_ms {}", stored.created_ms);
+    match stored.revoked_ms {
+        Some(ms) => println!("state revoked at_ms {ms}"),
+        None => println!("state active"),
+    }
+    let s = &report.slo;
+    println!("expected {}", s.expected);
+    println!("done {}", s.done);
+    println!("skipped {}", s.skipped);
+    println!("missed_and_reported {}", s.missed_and_reported);
+    println!("pending_or_unknown {}", s.pending_or_unknown);
+    println!("unclosed {}", report.unclosed);
+    println!("coverage_permille {}", s.coverage_permille);
+    match s.freshness_age_s {
+        Some(age) => println!("freshness_age_ms {}", age.saturating_mul(1000)),
+        None => println!("freshness_age_ms none"),
+    }
+    println!(
+        "missed_run_budget_remaining {}",
+        s.missed_run_budget_remaining
+    );
+    println!(
+        "recovery_latency_s {}",
+        s.recovery_latency_s
+            .iter()
+            .map(i64::to_string)
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
+    println!("confirmed_deliveries {}", s.confirmed_deliveries);
+    println!("duplicates {}", s.duplicates);
+    println!("unknown_escalations {}", s.unknown_escalations);
+    let met = |b: bool| if b { "met" } else { "missed" };
+    println!(
+        "targets_met coverage {} freshness {} missed_run_budget {}",
+        met(s.targets_met.coverage),
+        met(s.targets_met.freshness),
+        met(s.targets_met.missed_run_budget)
+    );
+    println!("occurrences (newest first, at most 20):");
+    for o in report.occurrences.iter().take(20) {
+        let closed = match (o.closed_by, o.closed_ms) {
+            (Some(node), Some(ms)) => format!("  by {} at_ms {ms}", node.name()),
+            _ => String::new(),
+        };
+        println!(
+            "{}  {}  {}{closed}{}",
+            o.occurrence_id,
+            o.state.map_or("open", |x| x.name()),
+            o.reason.map_or("-", |x| x.name()),
+            if o.escalated { "  escalated" } else { "" }
+        );
+    }
+    Ok(())
+}
+
+/// What the responsibility commands answer when the config has no `responsibilities on` line.
+const RESPONSIBILITIES_OFF: &str = "refused: responsibilities are off (no `responsibilities on` line in the config); nothing was opened";
 
 fn run() -> Out {
     let a = parse_args();
@@ -2022,6 +2186,13 @@ fn run() -> Out {
         Some(p) => read_config(&p).map_err(Fail::Error)?,
         None => Settings::default(),
     };
+    if matches!(
+        a.words.first().map(String::as_str),
+        Some("responsibilities" | "responsibility")
+    ) && !settings.responsibilities
+    {
+        return Err(Fail::Refused(RESPONSIBILITIES_OFF.into()));
+    }
     let mut core = Core::open(
         db.to_str()
             .ok_or_else(|| Fail::Error("the path is not UTF-8".into()))?,

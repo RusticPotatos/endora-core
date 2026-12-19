@@ -439,3 +439,92 @@ fn advisor_and_action_code_never_names_loops_and_loops_never_names_them() {
         assert!(!loops.contains(banned), "loops.rs mentions `{banned}`");
     }
 }
+
+/// Responsibilities (ADR 0158): a pure view of one snapshot key. It imports nothing from the crate,
+/// opens nothing, reads no clock and starts no thread.
+#[test]
+fn the_responsibilities_module_is_pure_and_imports_nothing_from_the_crate() {
+    let raw = std::fs::read_to_string(root().join("src/responsibilities.rs")).unwrap();
+    // `owner_node` (a snapshot key) and the closure reasons `owner_healthy_no_intent` and
+    // `owner_unobserved` are closed words of ADR 0158, not an owner module or proof.
+    let mut module = code(&root().join("src/responsibilities.rs"));
+    for closed_word in ["owner_node", "owner_healthy_no_intent", "owner_unobserved"] {
+        module = module.replace(closed_word, "");
+    }
+    for banned in [
+        "std::fs",
+        "fs::",
+        "File::",
+        "OpenOptions",
+        "read_to_string",
+        "std::net",
+        "TcpStream",
+        "TcpListener",
+        "rusqlite",
+        "std::process",
+        "Command",
+        "std::env",
+        "std::io",
+        "std::time",
+        "SystemTime",
+        "Instant",
+        "std::thread",
+        "use crate::",
+        "crate::",
+        "endora_foundation",
+        "OwnerProof",
+        "accept(",
+        "\"POST\"",
+        "owner_",
+        "advisor",
+        "model",
+    ] {
+        assert!(
+            !module.contains(banned),
+            "responsibilities.rs must stay pure: it contains `{banned}`"
+        );
+    }
+    let imports: Vec<&str> = raw
+        .lines()
+        .map(str::trim)
+        .filter(|l| l.starts_with("use "))
+        .collect();
+    assert!(!imports.is_empty());
+    for line in imports {
+        assert!(
+            line.starts_with("use serde_json::") || line.starts_with("use std::"),
+            "responsibilities.rs may import only serde_json and std: `{line}`"
+        );
+    }
+}
+
+/// Nothing that stores, asks a model, reads Core's file, configures the Desk or takes an owner
+/// request knows of responsibilities.
+#[test]
+fn action_code_never_names_responsibilities() {
+    let mut modules: Vec<String> = [
+        "advisor.rs",
+        "store.rs",
+        "ports.rs",
+        "model_http.rs",
+        "reader_file.rs",
+        "config.rs",
+    ]
+    .iter()
+    .map(|m| (*m).to_owned())
+    .collect();
+    for e in std::fs::read_dir(root().join("src")).unwrap() {
+        let name = e.unwrap().file_name().to_string_lossy().into_owned();
+        if name.starts_with("owner_") && name.ends_with(".rs") {
+            modules.push(name);
+        }
+    }
+    assert!(modules.len() > 6, "the owner modules are found");
+    for module in modules {
+        let text = std::fs::read_to_string(root().join("src").join(&module)).unwrap();
+        assert!(
+            !text.to_lowercase().contains("responsibilit"),
+            "{module} mentions responsibilities"
+        );
+    }
+}

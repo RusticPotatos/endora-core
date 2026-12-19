@@ -7,6 +7,25 @@ tagged release.
 
 ## [Unreleased]
 
+### Added (core: responsibilities, work #292, Slice 7b.2, EXPERIMENTAL, default off, schema 13)
+
+- Schema 13 adds two tables, `responsibilities` and the append-only `responsibility_log`, with one index and
+  eight triggers: a responsibility is never removed or replaced and changes once (its revocation), the log is
+  never updated or deleted, a record must name a slot on the schedule before revocation, and no intent or
+  attempt is recorded after revocation. The closed lists of kinds, nodes, states and reasons are CHECKs.
+- Core API (ADR 0158): `add_responsibility` and `revoke_responsibility` (owner proof, one evidence row in the
+  same transaction), `record_occurrence_event` (shape, schedule, revocation and `may_close` checked inside the
+  write transaction), `reconcile_responsibilities` (plans detections, closures and escalations as records
+  only; never calls a capability or writes evidence), and the reads `responsibilities` and
+  `responsibility_report`.
+- A config line `responsibilities on` enables two read-only commands, `responsibilities` and
+  `responsibility show ID`; without it both exit 2 before the database opens, and any other value of the
+  line refuses the config. Every other command, `run-due` and `serve` are unchanged either way.
+- The `desk-v1` snapshot gains an optional `responsibilities` key (absent while Core holds none; at most 50
+  entries and 20 occurrences each; parameter text scrubbed). The Desk reads it into a pure module and serves
+  `/responsibilities` and `GET /api/v1/responsibilities` (GET and HEAD only).
+- Not built (7c): owner write commands, the reconcile tick in `run-due`, any effect execution, a second machine.
+
 ### Added (desk: repeat-failure detection, work #246, EXPERIMENTAL, additive `desk-v1`)
 
 - The Desk flags a routine whose newest completed item failed and whose newest 8 completed items hold a

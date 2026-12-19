@@ -45,7 +45,7 @@ fn a_schema_11_file_gains_the_diagnoses_table_and_keeps_its_state() {
         Arc::new(ManualClock::new(1_795_583_300_000)),
     )
     .unwrap();
-    assert_eq!((version(&p), SCHEMA_VERSION), (12, 12));
+    assert_eq!(version(&p), SCHEMA_VERSION);
     assert!(core.verify_evidence().unwrap().broken.is_none());
     drop(core);
     let c = Connection::open(&p).unwrap();
