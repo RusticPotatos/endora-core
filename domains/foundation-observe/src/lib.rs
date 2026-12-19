@@ -11,6 +11,7 @@ pub mod pages;
 pub mod pin;
 pub mod registry;
 pub mod scrub;
+pub mod source_http;
 pub mod task;
 
 use std::io::{Read, Write};

@@ -1,6 +1,7 @@
 //! The one capability port. A capability DECLARES the calls it offers; Core calls it through
 //! [`Capability::call`] and nothing else. A call returns a result plus evidence.
 
+use crate::domain::responsibility::{NodeId, Raw};
 use crate::domain::{Budget, CallSpec, Fact, Notice};
 
 /// What a finished call returns.
@@ -123,4 +124,231 @@ pub trait DiagnosisModel {
     /// # Errors
     /// A short reason when the model could not be reached or did not answer.
     fn ask(&self, prompt: &str) -> Result<String, String>;
+}
+
+// ---- the responsibility runtime's ports (Slice 7b.3, ADR 0158) --------------------------------
+
+/// Why a source gave no document: one of 17 fixed words. It goes to the tick report, never to a
+/// log row, and never carries server text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum FetchFault {
+    /// The configured URL was refused by the source URL rules or the address scope check.
+    UrlRefused,
+    /// No connection could be opened.
+    Connect,
+    /// No complete answer within the timeout.
+    Timeout,
+    /// The connection broke or the answer could not be read.
+    Transport,
+    /// An answer other than 200.
+    Status,
+    /// A 3xx answer: its target is never contacted.
+    RedirectRefused,
+    /// The body passed the cap while it was read.
+    TooLarge,
+    /// The body is not `application/json`.
+    ContentType,
+    /// Not JSON.
+    JsonSyntax,
+    /// An object repeats a key.
+    JsonDuplicateKey,
+    /// NaN, an infinity, or a number too large for a float.
+    JsonNonFinite,
+    /// A `\u` escape names half a surrogate pair.
+    JsonLoneSurrogate,
+    /// The bytes are not UTF-8.
+    JsonInvalidUtf8,
+    /// Nested deeper than the decoder allows.
+    JsonTooDeep,
+    /// The document is JSON but not one object.
+    DocumentNotObject,
+    /// No such configured source (or no document written for it).
+    NotConfigured,
+    /// Over the per-tick fetch cap: not fetched, so unreachable for this tick.
+    FetchCap,
+}
+
+impl FetchFault {
+    /// Every fault, in declaration order.
+    pub const ALL: [Self; 17] = [
+        Self::UrlRefused,
+        Self::Connect,
+        Self::Timeout,
+        Self::Transport,
+        Self::Status,
+        Self::RedirectRefused,
+        Self::TooLarge,
+        Self::ContentType,
+        Self::JsonSyntax,
+        Self::JsonDuplicateKey,
+        Self::JsonNonFinite,
+        Self::JsonLoneSurrogate,
+        Self::JsonInvalidUtf8,
+        Self::JsonTooDeep,
+        Self::DocumentNotObject,
+        Self::NotConfigured,
+        Self::FetchCap,
+    ];
+
+    /// The fixed word.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::UrlRefused => "FETCH_URL_REFUSED",
+            Self::Connect => "FETCH_CONNECT",
+            Self::Timeout => "FETCH_TIMEOUT",
+            Self::Transport => "FETCH_TRANSPORT",
+            Self::Status => "FETCH_STATUS",
+            Self::RedirectRefused => "FETCH_REDIRECT_REFUSED",
+            Self::TooLarge => "FETCH_TOO_LARGE",
+            Self::ContentType => "FETCH_CONTENT_TYPE",
+            Self::JsonSyntax => "JSON_SYNTAX",
+            Self::JsonDuplicateKey => "JSON_DUPLICATE_KEY",
+            Self::JsonNonFinite => "JSON_NON_FINITE",
+            Self::JsonLoneSurrogate => "JSON_LONE_SURROGATE",
+            Self::JsonInvalidUtf8 => "JSON_INVALID_UTF8",
+            Self::JsonTooDeep => "JSON_TOO_DEEP",
+            Self::DocumentNotObject => "DOCUMENT_NOT_OBJECT",
+            Self::NotConfigured => "SOURCE_NOT_CONFIGURED",
+            Self::FetchCap => "FETCH_CAP_REACHED",
+        }
+    }
+}
+
+/// What one fetch of one configured source answered.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FetchResult {
+    /// One strict JSON object, decoded.
+    Document(Raw),
+    /// A complete answer that is not one strict JSON object: schema drift, never "no events".
+    Malformed(FetchFault),
+    /// No complete answer: the source is unreachable for this tick.
+    Unreachable(FetchFault),
+}
+
+impl FetchResult {
+    /// The document the pure source check reads: the object; an empty list for a malformed
+    /// body (closed `source_schema_drift`); null when unreachable (`source_unreachable`).
+    #[must_use]
+    pub fn into_raw(self) -> Raw {
+        match self {
+            Self::Document(raw) => raw,
+            Self::Malformed(_) => Raw::List(Vec::new()),
+            Self::Unreachable(_) => Raw::Null,
+        }
+    }
+
+    /// The fault, if there is one.
+    #[must_use]
+    pub const fn fault(&self) -> Option<FetchFault> {
+        match self {
+            Self::Document(_) => None,
+            Self::Malformed(f) | Self::Unreachable(f) => Some(*f),
+        }
+    }
+}
+
+/// Where a responsibility's source document comes from: one document per source per tick.
+pub trait SourceFetcher: Send + Sync {
+    /// One document for a configured source, or a fault word. Never panics, never retries inside.
+    fn fetch(&self, source: &str) -> FetchResult;
+}
+
+/// One effect to deliver once. `key` is the domain's effect key: the same on every retry and on
+/// the fallback channel, so a receiver dedupes on it alone. Kept module-qualified
+/// (`application::ports::Delivery`): `application::Delivery` is Core's notice delivery.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Delivery {
+    /// The responsibility id.
+    pub responsibility: String,
+    /// `id@seconds` of the occurrence.
+    pub occurrence: String,
+    /// The effect key.
+    pub key: String,
+    /// `new` or `update`, from the planning intent.
+    pub kind: String,
+    /// The channel name.
+    pub channel: String,
+    /// The attempt number (from 1).
+    pub attempt: i64,
+}
+
+/// Why a delivery was refused or is uncertain: fixed words, no receiver text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeliveryFault {
+    /// The key is outside 1 to 128 printable ASCII characters.
+    KeyRefused,
+    /// The spool could not be written.
+    Io,
+    /// The URL was refused (source URL rules or address scope).
+    UrlRefused,
+    /// No connection was opened: nothing was sent.
+    Connect,
+    /// No answer in time after the request may have been sent.
+    Timeout,
+    /// The connection broke after the request may have been sent.
+    Transport,
+    /// The receiver answered a status that is neither a confirmation nor a refusal.
+    Status,
+    /// The receiver said no.
+    Refused,
+    /// The answer could not be read.
+    Unreadable,
+}
+
+impl DeliveryFault {
+    /// The fixed word.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::KeyRefused => "OUTBOX_KEY_REFUSED",
+            Self::Io => "OUTBOX_IO",
+            Self::UrlRefused => "SINK_URL_REFUSED",
+            Self::Connect => "SINK_CONNECT",
+            Self::Timeout => "SINK_TIMEOUT",
+            Self::Transport => "SINK_TRANSPORT",
+            Self::Status => "SINK_STATUS",
+            Self::Refused => "SINK_REFUSED",
+            Self::Unreadable => "SINK_UNREADABLE",
+        }
+    }
+}
+
+/// What a receiver answered for one delivery.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeliveryOutcome {
+    /// Taken now.
+    Delivered,
+    /// An earlier attempt with the same key already landed.
+    Duplicate,
+    /// An explicit no: nothing was taken.
+    Refused(DeliveryFault),
+    /// It may have been taken; no answer came. Never treated as success.
+    Uncertain(DeliveryFault),
+}
+
+impl DeliveryOutcome {
+    /// The report word.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Delivered => "delivered",
+            Self::Duplicate => "duplicate",
+            Self::Refused(_) => "refused",
+            Self::Uncertain(_) => "uncertain",
+        }
+    }
+}
+
+/// Where a responsibility effect is delivered.
+pub trait DeliverySink: Send + Sync {
+    /// Delivers one effect once (idempotent on [`Delivery::key`]).
+    fn deliver(&self, d: &Delivery) -> DeliveryOutcome;
+}
+
+/// Which slot this machine holds a live binding for: it acts only as that node, and with none it
+/// does nothing at all.
+pub trait SlotView {
+    /// The node this machine is bound as, or `None`.
+    fn bound_slot(&self) -> Option<NodeId>;
 }

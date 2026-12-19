@@ -44,7 +44,7 @@ pub const RECONCILE_BATCH: usize = 1_000;
 pub const OWNER_HEARTBEAT_TIMEOUT_MS: i64 = 240_000;
 
 /// The detail keys a record may carry (every other engine field has its own column).
-const DETAIL_KEYS: [&str; 18] = [
+pub(super) const DETAIL_KEYS: [&str; 18] = [
     "channel",
     "deadline",
     "effect_kind",
@@ -141,16 +141,16 @@ fn bad(message: &str) -> AppError {
     }
 }
 
-fn corrupt(message: String) -> AppError {
+pub(super) fn corrupt(message: String) -> AppError {
     AppError::Repository(RepositoryError::Corrupt(message))
 }
 
-fn refused(r: Refusal) -> AppError {
+pub(super) fn refused(r: Refusal) -> AppError {
     AppError::Domain(r.into())
 }
 
 /// Whole seconds from milliseconds, rounded up (a revocation at 1.5 s ends the slot at 2 s).
-const fn ceil_s(ms: i64) -> i64 {
+pub(super) const fn ceil_s(ms: i64) -> i64 {
     ms.div_euclid(1000) + if ms.rem_euclid(1000) == 0 { 0 } else { 1 }
 }
 
@@ -170,7 +170,7 @@ fn json_to_raw(v: &Value) -> Option<Raw> {
     })
 }
 
-fn raw_to_json(r: &Raw) -> Option<Value> {
+pub(super) fn raw_to_json(r: &Raw) -> Option<Value> {
     Some(match r {
         Raw::Null => Value::Null,
         Raw::Bool(b) => Value::Bool(*b),
@@ -245,7 +245,7 @@ fn entry_fields(e: &LogEntry) -> Res<Vec<(String, Raw)>> {
 
 /// Both nodes' logs, as the pure rules read them, from stored rows (each node's rows in time
 /// order, through the log's own append checks).
-fn log_pair(rows: &[LogEntry]) -> Res<LogPair> {
+pub(super) fn log_pair(rows: &[LogEntry]) -> Res<LogPair> {
     let mut pair = LogPair {
         primary: DurableLog::of(Node::Primary),
         watchdog: DurableLog::of(Node::Watchdog),
@@ -421,7 +421,7 @@ fn plan_row(stored: &StoredResponsibility, rec: &LogRecord, now_ms: i64) -> Res<
 }
 
 /// The plan of one responsibility at `now_ms` (the pure part of a reconcile transaction).
-fn plan(
+pub(super) fn plan(
     stored: &StoredResponsibility,
     rows: &[LogEntry],
     owner_last_heartbeat_ms: Option<i64>,

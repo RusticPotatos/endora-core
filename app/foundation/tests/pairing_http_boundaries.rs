@@ -88,9 +88,22 @@ fn rustls_is_used_in_the_pairing_adapter_only() {
 #[test]
 fn a_listening_socket_lives_in_the_pairing_adapter_only() {
     let src = workspace().join("app/foundation/src");
+    // `delivery_http.rs` (Slice 7b.3) names `TcpListener` only inside its `#[cfg(test)]` module: the
+    // ephemeral loopback receivers its unit tests send to. No production listener lives there.
     assert_eq!(
         users(&src, &["TcpListener"]),
-        ["app/foundation/src/pairing_http.rs"]
+        [
+            "app/foundation/src/delivery_http.rs",
+            "app/foundation/src/pairing_http.rs"
+        ]
+    );
+    let delivery = std::fs::read_to_string(src.join("delivery_http.rs")).unwrap();
+    let test_module = delivery
+        .find("#[cfg(test)]")
+        .expect("delivery_http.rs keeps its loopback receivers in a cfg(test) module");
+    assert!(
+        hits(&delivery[..test_module], &["TcpListener"]).is_empty(),
+        "delivery_http.rs names TcpListener outside its cfg(test) module"
     );
     // The older loopback model client keeps its stream; no other file gains one.
     assert_eq!(
