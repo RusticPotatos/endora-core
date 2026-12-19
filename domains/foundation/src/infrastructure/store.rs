@@ -31,6 +31,10 @@ pub use peer_log::{
     AppliedFrame, CatchUpMarks, GrantIssue, IssuedGrant, PeerLogCursor, PeerLogRow,
 };
 
+// The fenced effect's previews and single-use authorizations (Slice 7c): two tables, step 16.
+mod fenced;
+pub use fenced::{FencedAuthorization, FencedPreview, FencedStoreError, FencedTx};
+
 type Res<T> = Result<T, RepositoryError>;
 
 const SCHEMA: &str = "
@@ -94,7 +98,7 @@ CREATE TRIGGER IF NOT EXISTS firings_no_replace BEFORE INSERT ON firings
 type Migration = fn(&Connection) -> Res<()>;
 
 /// The ordered history: step `n` takes a file from version `n-1` to `n`.
-const MIGRATIONS: [Migration; 15] = [
+const MIGRATIONS: [Migration; 16] = [
     migrate_to_slice4_shape,
     migrate_slice5a_watch_columns,
     migrate_actor_kind,
@@ -110,6 +114,7 @@ const MIGRATIONS: [Migration; 15] = [
     migrate_responsibilities,
     migrate_pairing,
     migrate_peer_log,
+    migrate_fenced_effects,
 ];
 
 /// The first schema version that has the hash chain (see [`refuse_laundering`]).
@@ -346,6 +351,19 @@ fn migrate_peer_log(c: &Connection) -> Res<()> {
 /// `tests/peer_log_schema.rs`).
 const PEER_LOG_SCHEMA: &str = include_str!("peer_log_schema.sql");
 
+/// Version 16 (Slice 7c, work #316): the fenced effect's two STRICT tables
+/// (`fenced_previews`, `fenced_authorizations`), fifteen triggers and one index. Additive only;
+/// it needs step 13 and nothing else, and it is the unified step 16 after #313's step 14 and
+/// #321's step 15 (work #306). Restore is a page copy (a snapshot or an idle file
+/// copy), never a row replay, so no trigger fires on restore and no restore order exists.
+fn migrate_fenced_effects(c: &Connection) -> Res<()> {
+    c.execute_batch(FENCED_SCHEMA).map_err(backend)
+}
+
+/// The step 16 DDL: a byte copy of the certified `schema15.sql` of work #300 (its SHA-256 is
+/// pinned by `tests/fenced_schema.rs`).
+const FENCED_SCHEMA: &str = include_str!("fenced_schema.sql");
+
 /// The schema version this build writes.
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
 
@@ -406,7 +424,7 @@ fn refuse_laundering(c: &Connection, found: i64) -> Res<()> {
 }
 
 /// The tables, in the order the canonical dump reads them.
-const DUMPED: [&str; 18] = [
+const DUMPED: [&str; 20] = [
     "goals",
     "goal_scope",
     "routines",
@@ -425,6 +443,8 @@ const DUMPED: [&str; 18] = [
     "revoked_peer_keys",
     "node_slots",
     "peer_log_cursors",
+    "fenced_previews",
+    "fenced_authorizations",
 ];
 
 /// One criterion of an item as stored, with how it was met.
@@ -2425,6 +2445,12 @@ fn insert_responsibility_in(c: &Connection, r: &Responsibility, now_ms: i64) -> 
 }
 
 fn insert_log_row(c: &Connection, row: &NewLogRow) -> Res<i64> {
+    insert_log_row_raw(c, row).map_err(backend)
+}
+
+/// [`insert_log_row`] with the driver's error kept, so a caller can tell a guard's refusal
+/// (a constraint) from a backend failure.
+fn insert_log_row_raw(c: &Connection, row: &NewLogRow) -> rusqlite::Result<i64> {
     c.execute(
         "INSERT INTO responsibility_log (node, responsibility_id, occurrence_id, scheduled_ms, kind, state, reason, dedupe_key, fence_token, detail, at_ms) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
         params![
@@ -2440,8 +2466,7 @@ fn insert_log_row(c: &Connection, row: &NewLogRow) -> Res<i64> {
             row.detail,
             row.at_ms,
         ],
-    )
-    .map_err(backend)?;
+    )?;
     Ok(c.last_insert_rowid())
 }
 

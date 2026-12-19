@@ -352,3 +352,121 @@ pub trait SlotView {
     /// The node this machine is bound as, or `None`.
     fn bound_slot(&self) -> Option<NodeId>;
 }
+
+// ---------------------------------------------------------------------------------- fenced effects
+
+/// Why a fenced target call did not answer (Slice 7c, work #300).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TargetFault {
+    /// The target could not be reached.
+    Unreachable,
+    /// No answer came in time: the call may or may not have taken effect.
+    Timeout,
+}
+
+/// What a fenced target said to a `submit`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TargetReply {
+    /// It took the job.
+    Accepted,
+    /// It refused the job; `stale_token` when the lease was older than its high-water mark.
+    Rejected {
+        /// The refusal was for a stale lease.
+        stale_token: bool,
+    },
+    /// An answer the runtime does not recognize: treated as uncertain and reconciled.
+    Unrecognized,
+}
+
+/// What a fenced target is doing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TargetStateKind {
+    /// Nothing is running.
+    Idle,
+    /// A job is running.
+    Running,
+    /// The last job completed.
+    Completed,
+    /// The last job faulted.
+    Faulted,
+}
+
+/// A fenced target's state, read only.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TargetState {
+    /// What it is doing.
+    pub kind: TargetStateKind,
+    /// The job it holds, if any.
+    pub job_identity: Option<String>,
+    /// Its own words about the job (untrusted: hidden, bounded and made ASCII before use).
+    pub detail: String,
+    /// The jobs it remembers applying, oldest first.
+    pub history: Vec<String>,
+    /// The lowest lease its history provably covers, when it can say; `None` means it cannot,
+    /// so the absence of a job from the history never proves the job unapplied.
+    pub history_floor: Option<i64>,
+}
+
+/// A fenced target: three methods and no more. There is deliberately no cancel, pause or safety
+/// setter for any caller to reach.
+pub trait FencedTarget {
+    /// Takes a new lease (fence token), higher than every earlier one.
+    ///
+    /// # Errors
+    /// [`TargetFault`].
+    fn acquire(&self) -> Result<i64, TargetFault>;
+    /// Sends one job under a lease. Never retried by the runtime: an uncertain answer is
+    /// reconciled.
+    ///
+    /// # Errors
+    /// [`TargetFault`].
+    fn submit(
+        &self,
+        job_identity: &str,
+        payload_sha256: &str,
+        payload: &[u8],
+        lease: i64,
+    ) -> Result<TargetReply, TargetFault>;
+    /// Reads the target's state.
+    ///
+    /// # Errors
+    /// [`TargetFault`].
+    fn query_state(&self) -> Result<TargetState, TargetFault>;
+}
+
+/// Why a world-fact probe gave no status.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProbeFault(pub String);
+
+/// Reads one named world fact, typed. Read only.
+pub trait WorldFactProbe {
+    /// The fact's status at `now_ms`.
+    ///
+    /// # Errors
+    /// [`ProbeFault`]: the fact counts as unknown.
+    fn probe(
+        &self,
+        name: &str,
+        now_ms: i64,
+    ) -> Result<crate::domain::fenced_policy::FactStatus, ProbeFault>;
+}
+
+/// Content-addressed bytes of each prepared payload, keyed by their SHA-256.
+pub trait PayloadStore {
+    /// The bytes stored under `sha256`, if any.
+    fn get(&self, sha256: &str) -> Option<Vec<u8>>;
+    /// Stores `data` under `sha256`.
+    fn put(&self, sha256: &str, data: &[u8]);
+}
+
+/// Stage 1 of a fenced effect: the sorted finding codes for an artifact; empty means clean.
+pub trait ArtifactScrubber {
+    /// The findings for `artifact`.
+    fn scrub(&self, artifact: &Raw) -> Vec<crate::domain::fenced_policy::PolicyCode>;
+}
+
+impl ArtifactScrubber for crate::domain::fenced_policy::PolicyScrubber {
+    fn scrub(&self, artifact: &Raw) -> Vec<crate::domain::fenced_policy::PolicyCode> {
+        Self::scrub(self, artifact)
+    }
+}

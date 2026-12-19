@@ -19,8 +19,8 @@ use super::core::{Core, inputs_hash};
 use super::owner::OwnerProof;
 use crate::domain::responsibility::View as LogView;
 use crate::domain::responsibility::{
-    AuditWorld, Clock, CloseEvidence, ClosureState, DurableLog, ESCALATION_REASONS, LogPair,
-    LogRecord, MAX_OCCURRENCES, Node, OCCURRENCE_EPOCH_LIMIT, Observations, Raw, Reason,
+    AuditWorld, Clock, CloseEvidence, ClosureState, DurableLog, ESCALATION_REASONS, EffectClass,
+    LogPair, LogRecord, MAX_OCCURRENCES, Node, OCCURRENCE_EPOCH_LIMIT, Observations, Raw, Reason,
     RecordKind, Refusal, Responsibility, ResponsibilityId, Settings, SloLine, ToRaw,
     audit_evidence, may_close, occurrences_between, reconcile, slo_report,
 };
@@ -635,6 +635,12 @@ impl Core {
         if r.revoked {
             return Err(refuse(
                 "bad_responsibility:revoked (a responsibility is added active and revoked later)",
+            ));
+        }
+        if r.effect_class == EffectClass::Fenced && r.takeover_allowed {
+            // The store refuses it too (`fenced_no_takeover`); this gives the typed code first.
+            return Err(refuse(
+                "bad_responsibility:takeover_allowed (a fenced responsibility never allows takeover)",
             ));
         }
         if r.slo.freshness_max_s.checked_mul(1000).is_none() {

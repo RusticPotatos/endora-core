@@ -114,3 +114,25 @@ It supersedes two items of "Not built" above: the tick in `run-due` and `serve`,
   than the timeout, so a normal exchange between two owner ticks never opens it. (4)
   Order: on the watchdog slot the pairing round runs before the step, on the owner's after it. Peer rows arrive only by
   replication; the read set is unchanged.
+
+## Fenced effects (Slice 7c)
+
+Work #316 builds the fenced consequential effect certified by #300 and simplified by #306, as library code
+with no command, adapter or Desk wiring. It supersedes "a fence-token issuer" in "Not built" above.
+
+- **Schema step 16** (after #313's step 14 and #321's step 15, per #306): the certified `schema15.sql` byte for byte, two STRICT
+  tables (`fenced_previews`, `fenced_authorizations`), fifteen triggers and one index, additive only. The store itself
+  refuses an intent or attempt without a consumed authorization or a fence token, a second attempt of a job, an act by
+  a node that does not own the responsibility, a replaced, changed or removed preview or authorization, and a fenced
+  responsibility that allows takeover (Core refuses it first with `bad_responsibility:takeover_allowed`).
+- **Six stages, one runtime.** `FencedRuntime` scrubs the artifact (`domain::fenced_policy`, pure `std`, three closed
+  directive rule kinds, no pattern language), checks the world facts, splits bounded jobs with canonical bytes,
+  writes owner previews, and submits only after one transaction spends the owner's single-use token and writes the
+  intent and attempt. An uncertain answer is reconciled (fence first, then read), never resent; a job is proved
+  unapplied only when the target's history floor covers its fence. It never runs `node_step`.
+- **Owner tokens.** `OwnerConsole` issues one token per preview and stores only its SHA-256; the rules (64 ASCII
+  characters of acknowledgement, exclusive expiry on the raw instant) live in `application::owner_token` for reuse.
+- **Read-only watchdog.** The watchdog node never acquires the fence and never submits; its `owner_unobserved` closure
+  is never final. Observation reports `monitoring_gap`, never clear, and never polls a job already seen completed or
+  faulted; a target's fault text is scrubbed of credential shapes before it is kept.
+- **Restore is a page copy** (`VACUUM INTO` or an idle file copy): no row is replayed, so no restore order exists.

@@ -146,11 +146,13 @@ fn a_schema_13_file_gains_the_four_tables_empty_and_keeps_its_state() {
             "# revoked_peer_keys",
             "# node_slots",
             "# peer_log_cursors",
+            "# fenced_previews",
+            "# fenced_authorizations",
         ],
-        "18 tables in DUMPED order (step 15 adds the last)"
+        "20 tables in DUMPED order (step 16 adds the last two)"
     );
     assert!(dump.ends_with(
-        "# pairings\n# pairing_grants\n# revoked_peer_keys\n# node_slots\n# peer_log_cursors\n"
+        "# pairings\n# pairing_grants\n# revoked_peer_keys\n# node_slots\n# peer_log_cursors\n# fenced_previews\n# fenced_authorizations\n"
     ));
     drop(core);
 
