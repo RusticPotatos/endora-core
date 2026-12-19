@@ -321,3 +321,10 @@ pub fn envelopes(r: &crate::envelopes::Report) -> Value {
         "stale_sources": r.stale_sources,
     })
 }
+
+/// `/api/v1/responsibilities`: the snapshot's responsibilities section (ADR 0158), typed fields
+/// only, with its status (`unconfigured`, `ok` or `unreadable`).
+#[must_use]
+pub fn responsibilities(v: &View) -> Value {
+    crate::responsibilities::to_json(&v.snapshot.responsibilities)
+}

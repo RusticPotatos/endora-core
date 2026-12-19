@@ -1263,6 +1263,82 @@ pub fn home_with_envelope_chip(v: &View, r: &crate::envelopes::Report) -> String
     )
 }
 
+/// `/responsibilities`: the snapshot's responsibilities section (ADR 0158), read-only. Every
+/// value goes through [`escape`].
+#[must_use]
+pub fn responsibilities(v: &View) -> String {
+    use crate::responsibilities::{Section, param_rows};
+    let mut b = banners(v, false);
+    match &v.snapshot.responsibilities {
+        Section::Unconfigured => b.push_str(
+            "<div class=\"banner\">No responsibility is recorded (the feature is off, or none was added).</div>",
+        ),
+        Section::Unreadable => b.push_str(
+            "<div class=\"banner bad\">The responsibilities section of the snapshot could not be read.</div>",
+        ),
+        Section::Ok(list) => {
+            for r in list {
+                let state = r
+                    .revoked_ms
+                    .map_or_else(|| "active".to_owned(), |ms| format!("revoked {}", format_time(ms)));
+                let _ = write!(
+                    b,
+                    "<h2>{}</h2><p>{}, every {} s, window {} s; owner {}, watchdog {}; {}</p>",
+                    line(&r.id),
+                    line(&r.effect_class),
+                    r.cadence_ms / 1000,
+                    r.window_ms / 1000,
+                    line(&r.owner),
+                    line(&r.watchdog),
+                    escape(&state)
+                );
+                let params: Vec<String> = param_rows(r)
+                    .iter()
+                    .map(|(k, val)| format!("{} {}", line(k), line(val)))
+                    .collect();
+                let _ = write!(b, "<p>Parameters: {}</p>", params.join(", "));
+                let t = &r.report;
+                let met = |x: bool| if x { "met" } else { "missed" };
+                let _ = write!(
+                    b,
+                    "<p>Expected {}, done {}, skipped {}, missed {}, pending {}, unclosed {}; coverage {} permille (target {}, {}); freshness {} (target {} s, {}); miss budget left {} ({}).</p>",
+                    t.expected,
+                    t.done,
+                    t.skipped,
+                    t.missed_and_reported,
+                    t.pending_or_unknown,
+                    t.unclosed,
+                    t.coverage_permille,
+                    r.slo.coverage_permille,
+                    met(t.targets_met.coverage),
+                    t.freshness_age_ms
+                        .map_or_else(|| "none".to_owned(), |ms| format!("{} s", ms / 1000)),
+                    r.slo.freshness_max_ms / 1000,
+                    met(t.targets_met.freshness),
+                    t.missed_run_budget_remaining,
+                    met(t.targets_met.missed_run_budget)
+                );
+                b.push_str("<div class=\"table-wrap\"><table><tr><th>Occurrence</th><th>Slot</th><th>State</th><th>Reason</th><th>Closed by</th><th>Closed</th><th>Escalated</th></tr>");
+                for o in &r.occurrences {
+                    let _ = write!(
+                        b,
+                        "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+                        line(&o.occurrence_id),
+                        escape(&format_time(o.scheduled_ms)),
+                        line(o.state.as_deref().unwrap_or("open")),
+                        line(o.reason.as_deref().unwrap_or("")),
+                        line(o.closed_by.as_deref().unwrap_or("")),
+                        escape(&o.closed_ms.map(format_time).unwrap_or_default()),
+                        if o.escalated { "yes" } else { "no" }
+                    );
+                }
+                b.push_str("</table></div>");
+            }
+        }
+    }
+    layout("Responsibilities", &b)
+}
+
 #[cfg(test)]
 mod digest_tests {
     use super::short_digest;

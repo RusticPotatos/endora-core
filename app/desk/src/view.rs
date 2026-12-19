@@ -198,6 +198,8 @@ pub struct Snapshot {
     pub notices: Vec<Notice>,
     /// Core-side diagnoses.
     pub diagnoses: Vec<CoreDiagnosis>,
+    /// The optional `responsibilities` key (ADR 0158).
+    pub responsibilities: crate::responsibilities::Section,
 }
 
 fn bad<T>(what: &str) -> Result<T, SnapshotError> {
@@ -301,6 +303,7 @@ pub fn parse_snapshot(text_in: &str) -> Result<Snapshot, SnapshotError> {
         needs_owner: Vec::new(),
         notices: Vec::new(),
         diagnoses: Vec::new(),
+        responsibilities: crate::responsibilities::parse(root.get("responsibilities")),
     };
     for g in list(root, "goals")? {
         let g = object(g)?;
@@ -455,7 +458,7 @@ impl Snapshot {
                 )
             })
             .collect();
-        json!({
+        let mut doc = json!({
             "schema": SCHEMA,
             "generated_at_ms": self.generated_at_ms,
             "core": {"version": self.core_version, "store_schema": self.store_schema},
@@ -491,6 +494,13 @@ impl Snapshot {
                 "item": d.item, "outcome": d.outcome, "answer": d.answer,
                 "faults": d.faults, "at_ms": d.at_ms,
             })).collect::<Vec<_>>(),
-        })
+        });
+        if let (Some(value), Some(root)) = (
+            crate::responsibilities::snapshot_value(&self.responsibilities),
+            doc.as_object_mut(),
+        ) {
+            root.insert("responsibilities".to_owned(), value);
+        }
+        doc
     }
 }

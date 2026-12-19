@@ -3,7 +3,7 @@
 //! of its own to migrate and no write path. It never reads the owner's credential, the owner
 //! token file, a capability secret, or a stored hash of either: the list of fields below is the
 //! whole of it. Every free-text field it exports (goal, criterion, routine, item and notice
-//! titles, reasons, evidence output and its confinement profile, diagnosis answers and faults) goes through
+//! titles, reasons, evidence output and its confinement profile, diagnosis answers and faults, responsibility parameters) goes through
 //! [`endora_kernel::secrets::scrub_secrets`] first, and evidence and answers through a length cap
 //! too. That scrubber recognizes credentials by shape and by the name they are given
 //! (`DB_PASSWORD=...`, `Bearer ...`, a private key block); it cannot recognize an arbitrary
@@ -15,10 +15,16 @@ use serde_json::{Map, Value, json};
 use endora_kernel::AppError;
 use endora_kernel::secrets::scrub_secrets;
 
+use super::responsibility::{ResponsibilityReport, report_of};
 use crate::domain::{Evidence, GoalId, ItemId, ItemState, Notice, Routine, WorkItem};
-use crate::infrastructure::{SCHEMA_VERSION, Store};
+use crate::infrastructure::{SCHEMA_VERSION, Store, responsibility_params_json};
 
 type Res<T> = Result<T, AppError>;
+
+/// Most responsibilities listed (the newest by `created_ms`).
+const RESPONSIBILITIES_MAX: usize = 50;
+/// Most occurrences listed per responsibility (the newest).
+const OCCURRENCES_PER_RESPONSIBILITY: usize = 20;
 
 /// The name and version of the document's shape. Additive changes only inside `desk-v1`.
 pub const SNAPSHOT_SCHEMA: &str = "desk-v1";
@@ -151,7 +157,7 @@ pub fn snapshot_json(store: &Store, now_ms: i64, limits: SnapshotLimits) -> Res<
     let diagnoses = store.diagnoses()?;
     let skip_d = diagnoses.len().saturating_sub(limits.diagnoses);
 
-    let doc = json!({
+    let mut doc = json!({
         "schema": SNAPSHOT_SCHEMA,
         "generated_at_ms": now_ms,
         "core": {
@@ -173,7 +179,95 @@ pub fn snapshot_json(store: &Store, now_ms: i64, limits: SnapshotLimits) -> Res<
             "at_ms": d.at_ms,
         })).collect::<Vec<_>>(),
     });
+    if store.responsibility_count()? > 0 {
+        let rows = responsibility_rows(store, now_ms)?;
+        if let Some(root) = doc.as_object_mut() {
+            root.insert("responsibilities".to_owned(), Value::Array(rows));
+        }
+    }
     Ok(doc.to_string())
+}
+
+/// The newest [`RESPONSIBILITIES_MAX`] responsibilities (by `created_ms`), in the order they
+/// were added, each with its report at `now_ms` and its newest occurrences. `detail` and dedupe
+/// keys are never exported; parameter text goes through `scrub_secrets`.
+fn responsibility_rows(store: &Store, now_ms: i64) -> Res<Vec<Value>> {
+    let all = store.responsibilities()?;
+    let mut newest: Vec<usize> = (0..all.len()).collect();
+    newest.sort_by_key(|&i| std::cmp::Reverse((all[i].created_ms, i)));
+    newest.truncate(RESPONSIBILITIES_MAX);
+    newest.sort_unstable();
+    newest
+        .into_iter()
+        .map(|i| {
+            let stored = &all[i];
+            let rows = store.responsibility_log(stored.record.id.as_str())?;
+            let report = report_of(stored, &rows, now_ms, OCCURRENCES_PER_RESPONSIBILITY)?;
+            Ok(responsibility_row(&report))
+        })
+        .collect()
+}
+
+fn responsibility_row(report: &ResponsibilityReport) -> Value {
+    let stored = &report.responsibility;
+    let r = &stored.record;
+    let mut params: Value =
+        serde_json::from_str(&responsibility_params_json(&r.params)).unwrap_or(Value::Null);
+    if let Some(m) = params.as_object_mut() {
+        for v in m.values_mut() {
+            if let Some(text) = v.as_str() {
+                *v = Value::String(scrub_secrets(text));
+            }
+        }
+    }
+    let s = &report.slo;
+    json!({
+        "id": r.id.as_str(),
+        "owner_node": r.owner.name(),
+        "watchdog_node": r.watchdog.name(),
+        "first_epoch_ms": r.first_epoch_utc.saturating_mul(1000),
+        "cadence_ms": r.cadence_s.saturating_mul(1000),
+        "window_ms": r.window_s.saturating_mul(1000),
+        "effect_class": r.effect_class.name(),
+        "max_fault_duplicate_bound": r.max_fault_duplicate_bound,
+        "takeover_allowed": r.takeover_allowed,
+        "slo": {
+            "coverage_permille": r.slo.coverage_permille,
+            "freshness_max_ms": r.slo.freshness_max_s.saturating_mul(1000),
+            "missed_run_budget": r.slo.missed_run_budget,
+        },
+        "params": params,
+        "created_ms": stored.created_ms,
+        "revoked_ms": stored.revoked_ms,
+        "report": {
+            "expected": s.expected,
+            "done": s.done,
+            "skipped": s.skipped,
+            "missed_and_reported": s.missed_and_reported,
+            "pending_or_unknown": s.pending_or_unknown,
+            "unclosed": report.unclosed,
+            "coverage_permille": s.coverage_permille,
+            "freshness_age_ms": s.freshness_age_s.map(|a| a.saturating_mul(1000)),
+            "missed_run_budget_remaining": s.missed_run_budget_remaining,
+            "confirmed_deliveries": s.confirmed_deliveries,
+            "duplicates": s.duplicates,
+            "unknown_escalations": s.unknown_escalations,
+            "targets_met": {
+                "coverage": s.targets_met.coverage,
+                "freshness": s.targets_met.freshness,
+                "missed_run_budget": s.targets_met.missed_run_budget,
+            },
+        },
+        "occurrences": report.occurrences.iter().map(|o| json!({
+            "occurrence_id": o.occurrence_id,
+            "scheduled_ms": o.scheduled_ms,
+            "state": o.state.map(|x| x.name()),
+            "reason": o.reason.map(|x| x.name()),
+            "closed_by": o.closed_by.map(|x| x.name()),
+            "closed_ms": o.closed_ms,
+            "escalated": o.escalated,
+        })).collect::<Vec<_>>(),
+    })
 }
 
 fn goal_stop_key(goal: GoalId) -> String {

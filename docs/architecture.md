@@ -20,12 +20,12 @@ and recovery; a small capability can be one Rust module; a bounded context is no
 
 | Verb | Code |
 |---|---|
-| hold | `domain/hold.rs` (goals, items, `Fact`, `FactValue`); `Core::add_goal`, `add_item`, `add_routine`, `fire_due` |
+| hold | `domain/hold.rs` (goals, items, `Fact`, `FactValue`); `Core::add_goal`, `add_item`, `add_routine`, `fire_due`; `domain/responsibility/mod.rs`, `Core::add_responsibility` and `revoke_responsibility` (a responsibility: a record, an occurrence log and a watchdog contract; ADR 0158, default off) |
 | decide | `domain/decide.rs` (`PolicyRow`, `CallSpec`, the decision table), `domain/contract.rs` (`Budget`, `BudgetMode`, `Field`); `Core::grant`, `stop`, `call` |
 | run | `application/ports.rs` (`Capability`, the one port); `Core::call` is the only path to a capability |
 | record | `domain/evidence.rs`, `infrastructure/chain.rs` (hash chain); an intent before the call, a result after |
 | require | `domain/accept.rs`; `Core::accept`, `decline`, `confirm_criterion`, `settle_by_policy` |
-| recover | `Core::recover_interrupted` and `settle_stranded_auto_observe`, called at the start of `run-due`; an item a live process runs is left alone (`Store::adopt`, `infrastructure/holders.rs`) |
+| recover | `Core::recover_interrupted` and `settle_stranded_auto_observe`, called at the start of `run-due`; an item a live process runs is left alone (`Store::adopt`, `infrastructure/holders.rs`); `Core::reconcile_responsibilities` closes a missed or unknown occurrence as a record only (no effect; not called by `run-due` yet) |
 
 ## The crates as they are
 
