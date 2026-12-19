@@ -347,6 +347,7 @@ of an existing record and take the next number.
 | [0155](0155-the-desk-a-read-only-window-on-core.md) | The Desk: a read-only window on Core; Core writes a `desk-v1` snapshot file, a separate loopback-only GET/HEAD binary reads it, and a shadow advisor outside Core reuses the diagnosis checks; adds the adapter exit-code reasons | - |
 | [0156](0156-a-proposal-is-facts-plus-a-fixed-block-never-model-text.md) | A proposal is facts plus a fixed block, never model text; `registry.pin` and `FilePages` in Core, read-only proposal cards in the Desk | - |
 | [0157](0157-a-task-receipt-is-facts-plus-a-fixed-block-the-verifier-is-the-authority.md) | A task receipt is facts plus a fixed block and the verifier is the authority; `task.receipt` in Core, read-only bounded-task cards in the Desk | - |
+| [0159](0159-explicit-owner-authorized-peer-pairing-and-revocation.md) | Explicit owner-authorized peer pairing and revocation: pure rules first (`domain/pairing/`, std only, the certified vectors as tests), unilateral final revocation, one endpoint grammar; default off, nothing reachable at runtime yet. **Proposed** | - |
 
 The forty-nine decisions these consolidate are in [archive/](archive/) — kept in full,
 because the reasoning that produced a rule is the reason it survives an argument later.

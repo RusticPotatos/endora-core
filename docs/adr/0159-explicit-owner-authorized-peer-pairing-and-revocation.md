@@ -1,0 +1,85 @@
+# 0159 - Explicit owner-authorized peer pairing and revocation; pure rules first, default off
+
+## Status
+
+Proposed, 2026-12-18, EXPERIMENTAL. AI-assisted (Claude). Builds on
+[0150](0150-current-architecture-the-foundation.md) (where code goes),
+[0155](0155-the-desk-a-read-only-window-on-core.md) (loopback-only surfaces) and 0158 (responsibilities, the two node
+labels; drafted in work #292). The design is the certified research of work #286, distribution and pairing
+specification `sha256:464eb76fbca2f6a8c0ceeb1604b734b3f985b3858922fd499e6ded62a07a03bd`, and work #287, wire contract
+`sha256:c0d93c929220ef4e31b3cf003437746c6cdf26f22efc0dda8b7259200ac75bec` with 58 golden vectors
+`sha256:cc59cca9b4cb45a042a83b159a413ff981c3e613330442d54895f5b82c7c4c71`. The node-label bridge builds on the work
+#292 specification `sha256:c6e151c01493afed3fb648f53d7a3dde00f2081f41ccbde5c22d9e85c750f3c6`. Nothing here is enabled
+on a live host by this change.
+
+## Context
+
+A second machine can make Endora's watch more honest: each node reports the other's silence, and a responsibility can
+name a watchdog that is not the machine it watches. The unsafe way to get there is a system that copies itself onto
+other machines; that is the shape of a worm, it carries credentials nobody approved, and nobody can say afterwards who
+allowed it. The safe way is an explicit ceremony that the owner runs on both machines, a fixed wire format with no
+negotiation, pinned keys, and authority granted per responsibility, never by a node's own description of itself.
+
+Work #287 left two notes open. N3: the reference refuses a revocation notice that names the receiving node, so a
+revoked joiner never learns it was dropped, and nothing said what revocation means on the joiner side or how a
+machine comes back. N4: the endpoint a joiner dials had no grammar (bracketed IPv6 in particular), and three sentences
+of the release specification were imprecise.
+
+Core's dependency tree has no Ed25519 or HMAC crate. `sha2` is already a dependency of the foundation crate; `ring` is
+in the lock file but only the legacy node and the TLS stack use it.
+
+## Decision
+
+1. **Pure rules in the domain.** The module `domain/pairing/` holds the closed message types, the six states, the fixed
+   check order (forbidden keys anywhere, known type, negotiation keys, version, exact shapes, then the handler), the
+   state machine and its 24 refusal codes; its `endpoint.rs` holds the endpoint grammar. All of it imports `std`
+   only: no clock, file, socket, random source, JSON crate or crypto crate, and a purity test enforces it. Bytes enter
+   as a domain-owned decoded value, time as seconds, and cryptography as verified facts (proof verdicts, key
+   fingerprints, a signature verdict) that the application computes through a `PairingCrypto` port. The one-time code
+   never enters the domain.
+2. **The certified vectors are the contract.** All 58 #287 vectors and 76 supplemental vectors (N3, N4 and signature
+   cases) replay in the domain's tests from repository fixtures. The fixtures group long hexadecimal values in blocks
+   of sixteen so the repository privacy scan stays at zero findings; the test decodes them and pins their hash.
+3. **Revocation is unilateral, immediate and final (N3).** `pair revoke PEER_ID` on either machine needs only the
+   owner on that machine. It takes effect at once, without the peer, while partitioned or offline, and drops every
+   grant tied to that peer in the same transaction. A signed notice to the peer is best effort and advisory; a notice
+   that names the receiver and comes from its pinned peer is honoured, because it can only remove trust. A revoked
+   key is never pinned again on either side (a unique index is the second wall), and a returning machine needs a new
+   `pair start` ceremony and a new key.
+4. **One endpoint grammar (N4).** A peer endpoint is scheme, host and port: `https`, or `http` only for a loopback
+   literal while no TLS is required; a bracketed IPv6, a strict dotted IPv4 or a lowercase hostname; port 1 to 65535
+   without leading zeros; a host that spells a number any other way (octal, hexadecimal, shorthand) is refused.
+   Userinfo, zone ids, paths, queries, fragments, percent-encoding and non-ASCII are refused, each with its own fixed
+   code, checked in a fixed order and never echoed. IP literals must be loopback or private;
+   every address a hostname resolves to must pass the same scope check; redirects are never followed.
+5. **Real node identities without a rebuild.** `node-primary` and `node-watchdog` stay as logical slots. Schema step 14
+   adds `pairings`, `pairing_offers`, `pairing_grants` and `node_slots`, which binds a slot to an active pairing over
+   time; no step 13 table, CHECK, trigger or row changes. Grants reference a responsibility and, in wire version 1,
+   cover only `read_only` and `idempotent_informational`.
+6. **Three slices.** 8a ships the pure rules, the fixtures and the purity test with no change to `Cargo.toml`,
+   `Cargo.lock` or the schema, and nothing reachable at runtime. 8b adds schema step 14, the application service and
+   the commands behind the config line `pairing on` (default off; the ceremony on loopback only), and one new
+   dependency edge, `ring`, for Ed25519 (no new package), which needs an independent review. 8c adds the
+   authenticated transport and the heartbeat loop; enabling it on real machines is the owner's decision.
+7. **Release-specification errata (N4).** The action pins and release image digests are placeholders, but the base
+   image digests are real pins; the Desk refuses every non-loopback listen address and has no override; the release
+   hygiene URL pattern must also see a bracketed IPv6 host. The certified specification is not edited; the next
+   release step applies these readings.
+
+## Consequences
+
+- Wire version 1 keeps every certified outcome. The two additions (a received notice naming the receiver, and the
+  revoked-key refusal) change no message shape, so no version bump is needed; the strict reading is kept as a
+  recorded expectation in the vectors.
+- An invalid signature is refused as an unpinned peer: no new wire code is introduced for it.
+- Schema 14 (8b) is refused by older binaries, as for every step. A third node, or two watchdogs for one
+  responsibility, still needs a table rebuild and its own decision.
+- `pair list` and `pair revoke` are never gated by the config line: turning pairing off must never prevent removing
+  trust.
+- Heartbeat constants stay provisional until the responsibility contract of work #272 is certified.
+
+## Not built
+
+The transport, TLS with pinned keys, a LAN listener, heartbeats between real machines, revocation notice delivery,
+key rotation for a live pairing, grants for consequential effects, and any discovery. No message type installs, starts
+or upgrades software, and none will.
