@@ -14,3 +14,4 @@ values-compat|personal-values compatibility tests passed|sh scripts/test-values-
 image-privacy|image-privacy tests passed|sh scripts/test-image-privacy.sh
 gen-third-party-notices|gen-third-party-notices tests passed|sh scripts/test-gen-third-party-notices.sh
 owner-value-exceptions|owner-value exceptions tests passed|sh scripts/test-owner-value-exceptions.sh
+gate-failset|gate-failset tests passed|sh scripts/test-gate-failset.sh
