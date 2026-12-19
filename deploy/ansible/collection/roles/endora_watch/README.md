@@ -56,7 +56,7 @@ newest 20 are kept.
 | `endora_watch_lan_cidr` | `""`, required | Your LAN as an IPv4 CIDR: where SSH and DNS may come from |
 | `endora_watch_ssh_extra_cidrs` | `[]` | More places SSH may come from |
 | `endora_watch_alert_url` | `""`, required | The ntfy topic, `https://ntfy.sh/<topic>`. A secret: from your inventory |
-| `endora_watch_heartbeat_url` | `""` | Fetched after every run, so something outside notices this machine stop |
+| `endora_watch_heartbeat_url` | `""` | Fetched after every run, so something outside notices this machine stop. Empty means none; otherwise a plain-ASCII `https://` address with a host (a non-ASCII host in its `xn--` form), a port of 1 to 65535 if any, no spaces and no user name or password, or `watch.py --check` refuses the settings. A redirect is not followed (it counts as down). A secret: a failed fetch prints only a status or a kind of failure, never the address |
 | `endora_watch_grace_minutes` | `10` | How long a check may fail before it is said |
 | `endora_watch_checks` | `[]`, required | What is checked (kinds in `defaults/main.yml`) |
 | `endora_watch_ca_cert` | `""` | Your CA's public certificate on the controller, for https checks |

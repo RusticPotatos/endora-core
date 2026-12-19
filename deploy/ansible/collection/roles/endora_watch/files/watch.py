@@ -8,6 +8,7 @@ Run by core-watch.timer as a oneshot. The settings come as a systemd credential
 memory, so a reboot of this Pi starts afresh and says so. Standard library only.
 """
 import concurrent.futures
+import http.client
 import json
 import os
 import random
@@ -16,6 +17,8 @@ import ssl
 import struct
 import sys
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 
 KINDS = ("tcp", "https", "dns")
@@ -30,6 +33,7 @@ def check_config(config):
     url = config.get("alert_url") or ""
     if not url.startswith("https://"):
         raise ValueError("alert_url must be an https:// address (the ntfy topic)")
+    check_heartbeat_url(config.get("heartbeat_url"))
     checks = config.get("checks") or []
     if not checks:
         raise ValueError("no checks: nothing to watch")
@@ -55,6 +59,35 @@ def check_config(config):
                 if not check["https"].get(key):
                     raise ValueError("%s: https needs %s" % (name, key))
     return config
+
+
+def check_heartbeat_url(url):
+    """Refuse a heartbeat address urlopen could not fetch safely. None or "" means no heartbeat.
+    The address is a secret (anyone who knows it can fake a heartbeat), so no message here, and
+    nothing raised from here, ever repeats any of it."""
+    if url is None or url == "":
+        return
+    if not isinstance(url, str):
+        raise ValueError("heartbeat_url must be text")
+    if not url.isascii():
+        # http.client sends the address as ASCII: a pasted dash or quote would pass --check and
+        # then fail every ping. A host outside ASCII is written in its punycode form (xn--...).
+        raise ValueError("heartbeat_url must be plain ASCII (no accents, no curly quotes or dashes)")
+    if any(not char.isprintable() or char.isspace() for char in url):
+        raise ValueError("heartbeat_url must not hold spaces or control characters")
+    try:
+        parts = urllib.parse.urlsplit(url)
+        port = parts.port  # a bad port raises ValueError on access
+    except ValueError:
+        raise ValueError("heartbeat_url is not a valid address") from None
+    if port == 0:
+        raise ValueError("heartbeat_url is not a valid address")
+    if parts.scheme != "https":
+        raise ValueError("heartbeat_url must be an https:// address (the outside check)")
+    if not parts.hostname:
+        raise ValueError("heartbeat_url has no host")
+    if "@" in parts.netloc:
+        raise ValueError("heartbeat_url must not carry a user name or password")
 
 
 def load_config(path):
@@ -238,6 +271,60 @@ def ntfy(url):
     return send
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Answer a redirect (301, 302, 303, 307, 308) as the error it is. The default would follow
+    it, even from https to http or to ftp, sending the secret address in clear to wherever it
+    points, and up to ten times over (ten timeouts)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, msg, headers, fp)
+
+
+def heartbeat_opener():
+    """An opener that follows no redirect. Built per ping (once a minute) so the proxy settings
+    of the environment are read as they are then."""
+    return urllib.request.build_opener(_NoRedirectHandler)
+
+
+def ping(url):
+    """(up, what was seen) for the outside check. Never raises, and never says the address (it
+    is a secret, and the errors urllib raises can repeat it): only a status or a kind of failure.
+    A redirect is not followed: it is an answer that is not 2xx, so down."""
+    try:
+        response = heartbeat_opener().open(url, timeout=TIMEOUT)
+    except urllib.error.HTTPError as error:
+        try:
+            return False, "HTTP %d" % error.code
+        finally:
+            error.close()
+    except (OSError, ValueError, http.client.HTTPException) as error:
+        return False, describe_ping_failure(error)
+    try:
+        status = getattr(response, "status", None)
+        if isinstance(status, int) and not 200 <= status < 300:
+            return False, "HTTP %d" % status
+        return True, "sent"
+    finally:
+        response.close()
+
+
+def describe_ping_failure(error):
+    """A kind of failure, in a few words that cannot hold the address or the host."""
+    if isinstance(error, urllib.error.URLError) and not isinstance(error.reason, str):
+        error = error.reason
+    if isinstance(error, (socket.timeout, TimeoutError)):
+        return "timed out"
+    if isinstance(error, ConnectionRefusedError):
+        return "refused"
+    if isinstance(error, ssl.SSLError):
+        return "TLS failed"
+    if isinstance(error, socket.gaierror):
+        return "name not found"
+    if isinstance(error, (OSError, urllib.error.URLError)):
+        return "could not connect"
+    return "could not be fetched"
+
+
 # The state
 
 def read_state(path):
@@ -291,10 +378,9 @@ def main(argv):
 
     heartbeat = config.get("heartbeat_url")
     if heartbeat:
-        try:
-            urllib.request.urlopen(heartbeat, timeout=TIMEOUT).close()
-        except OSError as error:
-            print("heartbeat: %s" % describe(error))
+        up, detail = ping(heartbeat)
+        if not up:
+            print("heartbeat: %s" % detail)
     return 0
 
 

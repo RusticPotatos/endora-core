@@ -386,6 +386,32 @@ also the house's second Pi-hole. The role is `endora_watch`; its README has the 
 6. **The second DNS server.** In the router's DHCP settings, add the Pi's address as DNS server
    2, after the NAS's Pi-hole.
 
+### The watch on another Linux host
+
+The watch is one Python file and a systemd timer, so any always-on Linux host with systemd and
+Python 3 can run it, for example a desktop or laptop server that is not the Pi. Use
+`deploy/ansible/watch-host.yml` there instead of `watch.yml`. It runs only the role's watch tasks
+(the script, its root-only settings, the service and the timer) and none of the Pi's: no firewall,
+no SD card care (which would put `/tmp` in memory), no unattended upgrades or reboots, and no
+second Pi-hole. Set `endora_watch_pihole: false`, leave out any check that asks a Pi-hole on the
+watch host, and keep the inventory git-ignored, as above:
+
+```sh
+ansible-playbook -i INVENTORY watch-host.yml --check --diff --ask-become-pass
+ansible-playbook -i INVENTORY watch-host.yml --diff --ask-become-pass
+```
+
+Both tasks are guarded by `endora_watch_enabled`; left out, it means off and nothing changes. Roll
+back with `systemctl disable --now core-watch.timer`, then remove the two unit files, the script
+folder and the two files in `/etc/endora` that the watch wrote.
+
+A host that is busy with other work, or that restarts for updates, will say "House watch started"
+after each boot and will forget how long something was down. So set `endora_watch_heartbeat_url`
+to an outside check (healthchecks.io or similar) on any watch host: it is what tells you when the
+watch itself, or the whole house, goes quiet. It is a secret and must be an `https://` address with
+a host, no spaces and no user name or password; the watch refuses anything else when it checks its
+settings, and never prints it, even when the fetch fails.
+
 ## Docker boundary
 
 For the supplied Compose deployment, enable the optional `homelab` profile after

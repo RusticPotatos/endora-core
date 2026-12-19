@@ -1,0 +1,34 @@
+---
+# The house watch (ADR 0148) on a host that is not the Pi it was written for: any Linux host with
+# systemd and Python 3 (an always-on desktop, laptop or small server). It runs only the role's
+# watch tasks (the script, its settings, a service and a timer) and none of the Pi's: no firewall,
+# no SD card care, no unattended upgrades or reboots, no second Pi-hole. watch.yml, the whole role
+# for the Pi, is unchanged.
+#
+# From deploy/ansible, with your own git-ignored inventory (copy inventory.watch.example.yml, set
+# endora_watch_pihole to false and drop the check that asks the second Pi-hole):
+#
+#   ansible-playbook -i INVENTORY watch-host.yml --check --diff --ask-become-pass
+#   ansible-playbook -i INVENTORY watch-host.yml --diff --ask-become-pass
+#
+# Both tasks are guarded by endora_watch_enabled, and an omitted flag means off: nothing is
+# changed, and nothing fails on an undefined variable (the role's default is not loaded until the
+# role is, so the guard supplies its own).
+- name: The house watch, watch only
+  hosts: endora_watch
+  become: true
+  pre_tasks:
+    - name: Endora's folder
+      ansible.builtin.file:
+        path: /etc/endora
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: endora_watch_enabled | default(false) | bool
+  tasks:
+    - name: The watch
+      ansible.builtin.include_role:
+        name: endora.homelab.endora_watch
+        tasks_from: watch.yml
+      when: endora_watch_enabled | default(false) | bool
