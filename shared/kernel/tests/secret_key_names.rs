@@ -133,3 +133,89 @@ fn every_name_the_free_text_scrubber_hides_is_a_secret_key() {
     }
     assert!(hidden >= 15, "the free-text rule hid {hidden} names");
 }
+
+/// The certified Slice 7d egress names (work #304, audit B1 and recheck R-N1): the 32 names the
+/// tiered packet scrubber must refuse, the oracle's extra words (`bearer`, `sessionid`,
+/// `passwords`, `privatekey`, `secretkey`), a word with a trailing number, and a key whose
+/// letters joined end in a long secret word. One shared rule (work #306 S2 and CF6).
+#[test]
+fn the_slice_7d_egress_names_are_secret_keys() {
+    for key in [
+        "api_token",
+        "github_token",
+        "refresh_token",
+        "bearer_token",
+        "session_token",
+        "x_auth_token",
+        "ssh_key",
+        "client_secret_id",
+        "db_pass",
+        "secret_1",
+        "password_hash",
+        "x_api_key_v2",
+        "auth_header",
+        "passwd",
+        "credential",
+        "credentials",
+        "db-pass",
+        "db.pwd",
+        "x_cookie",
+        "user_auth",
+        "authorization",
+        "apiKey",
+        "accessToken",
+        "PRIVATE_KEY",
+        "my.key",
+        "token",
+        "pass",
+        "key",
+        "auth",
+        "cookie",
+        "pwd",
+        "x-authorization",
+        "bearer",
+        "sessionId",
+        "session_id",
+        "passwords",
+        "privatekey",
+        "secretkey",
+        "secret1",
+        "access_tokens",
+        "api_tokens",
+        "oauth_tokens",
+        "pass_word",
+    ] {
+        assert!(names_a_secret_key(key, &[]), "{key} names a secret");
+    }
+}
+
+#[test]
+fn the_slice_7d_ordinary_names_stay_ordinary() {
+    for key in [
+        "title",
+        "published",
+        "pub_date",
+        "entity_id",
+        "state",
+        "temp_c",
+        "hdr",
+        "header",
+        "passenger",
+        "compass",
+        "authority",
+        "case",
+        "check",
+        "area",
+        "age_ms",
+        "n",
+        "max_cloud_units",
+        "max_wall_ms",
+        "class_sig",
+        "evidence_ids",
+        "contract_diff",
+        "session",
+        "sessions",
+    ] {
+        assert!(!names_a_secret_key(key, &[]), "{key} is not a secret");
+    }
+}

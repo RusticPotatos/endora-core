@@ -21,7 +21,6 @@
 use std::collections::BTreeMap;
 
 use endora_kernel::Clock;
-use endora_kernel::secrets::scrub_secrets;
 use serde_json::{Value, json};
 
 pub use super::owner_token::{OsTokenSource, TokenSource};
@@ -30,6 +29,7 @@ use super::ports::{
     ArtifactScrubber, FencedTarget, PayloadStore, TargetFault, TargetReply, TargetState,
     TargetStateKind, WorldFactProbe,
 };
+use crate::domain::egress_scrub::redact_text;
 use crate::domain::fenced_policy::{
     FactCheck, FencedPolicy, PolicyCode, RequiredFact, canonical_bytes, classify_facts,
     prepare_jobs,
@@ -490,38 +490,10 @@ fn raw_of(v: &Value) -> Raw {
 }
 
 /// A target's own words for a fault, safe to keep: bounded first, every credential shape the
-/// kernel knows hidden (and any run of 32 or more hex characters), then ASCII and bounded.
+/// kernel knows hidden (and any run of 32 or more hex characters), then ASCII and bounded. The
+/// one redaction of the egress walk (work #306 S2), shared with tiered escalation.
 fn fault_text(text: &str) -> String {
-    let bounded: String = text.chars().take(SCAN_TEXT_MAX).collect();
-    let scrubbed = hide_hex_runs(&scrub_secrets(&bounded));
-    scrubbed
-        .chars()
-        .map(|c| if (' '..='~').contains(&c) { c } else { '?' })
-        .take(DETAIL_TEXT_MAX)
-        .collect()
-}
-
-fn hide_hex_runs(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut run = String::new();
-    let flush = |run: &mut String, out: &mut String| {
-        if run.len() >= 32 && run.bytes().all(|b| b.is_ascii_hexdigit()) {
-            out.push_str("[redacted]");
-        } else {
-            out.push_str(run);
-        }
-        run.clear();
-    };
-    for c in text.chars() {
-        if c.is_ascii_alphanumeric() {
-            run.push(c);
-            continue;
-        }
-        flush(&mut run, &mut out);
-        out.push(c);
-    }
-    flush(&mut run, &mut out);
-    out
+    redact_text(text, SCAN_TEXT_MAX, DETAIL_TEXT_MAX)
 }
 
 // ---------------------------------------------------------------------------------- the runtime

@@ -148,11 +148,16 @@ fn a_schema_13_file_gains_the_four_tables_empty_and_keeps_its_state() {
             "# peer_log_cursors",
             "# fenced_previews",
             "# fenced_authorizations",
+            "# tier_guards",
+            "# tier_authorizations",
+            "# tier_calls",
+            "# tier_outcomes",
+            "# tier_fenced_jobs",
         ],
-        "20 tables in DUMPED order (step 16 adds the last two)"
+        "25 tables in DUMPED order (step 16 adds the fenced two, step 17 the five tier tables)"
     );
     assert!(dump.ends_with(
-        "# pairings\n# pairing_grants\n# revoked_peer_keys\n# node_slots\n# peer_log_cursors\n# fenced_previews\n# fenced_authorizations\n"
+        "# pairings\n# pairing_grants\n# revoked_peer_keys\n# node_slots\n# peer_log_cursors\n# fenced_previews\n# fenced_authorizations\n# tier_guards\n# tier_authorizations\n# tier_calls\n# tier_outcomes\n# tier_fenced_jobs\n"
     ));
     drop(core);
 

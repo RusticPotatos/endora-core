@@ -5,6 +5,7 @@ pub mod actor;
 pub mod contract;
 pub mod decide;
 pub mod diagnosis;
+pub mod egress_scrub;
 pub mod evidence;
 pub mod fenced_policy;
 pub mod hold;
@@ -13,6 +14,7 @@ pub mod pairing;
 pub mod repair;
 pub mod responsibility;
 pub mod source_url;
+pub mod tiered_policy;
 
 pub use accept::{AUTO_ACCEPT, AUTO_OBSERVE, AcceptFacts, AcceptRefusal, authorise};
 pub use actor::{Actor, ActorError, ActorKind, is_reserved};

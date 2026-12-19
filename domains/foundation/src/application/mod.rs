@@ -12,6 +12,7 @@ pub mod ports;
 mod responsibility;
 mod responsibility_runtime;
 mod snapshot;
+pub mod tiered;
 
 pub use core::{
     Acceptance, Advice, Core, Delivery, Fired, ItemListing, NewGoal, NewItem, Outcome, Ran,

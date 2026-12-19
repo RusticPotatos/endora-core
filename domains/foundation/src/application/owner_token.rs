@@ -56,3 +56,16 @@ pub fn token_hash(token: &str) -> Option<String> {
 pub const fn before_expiry(now_ms: i64, expires_ms: i64) -> bool {
     now_ms < expires_ms
 }
+
+/// Whether an instant is still within an INCLUSIVE expiry: the expiry instant itself is valid.
+/// The frontier authorizations of tiered escalation (work #304) use this reading, as their
+/// table's trigger does (`consumed_ms > expires_ms` is refused); work #306 note N4 keeps the two
+/// readings apart on purpose.
+#[must_use]
+pub const fn not_after_expiry(now_ms: i64, expires_ms: i64) -> bool {
+    now_ms <= expires_ms
+}
+
+/// The acknowledgement recorded with a frontier authorization (its column holds 1 to 40
+/// characters).
+pub const TIER_OWNER_ACK: &str = "owner";
