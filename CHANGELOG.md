@@ -7,6 +7,27 @@ tagged release.
 
 ## [Unreleased]
 
+### Added (core: peer pairing store and service, work #296, Slice 8b, EXPERIMENTAL, default off, schema 14)
+
+- Schema 14 adds `pairings`, `pairing_grants`, `revoked_peer_keys` and `node_slots`, with 3 indexes and 25
+  triggers: a record is never removed or replaced, a key is pinned once, a revocation records the key first and
+  drops the record's grants and slot bindings in the same transaction, a revoked key is never pinned again,
+  grants name a live responsibility and only the two wire version 1 classes, and a slot binds only to an active
+  pairing (one live binding per slot and per node).
+- The crypto adapter `infrastructure/pairing_crypto.rs`: Ed25519 identities and signatures and HMAC-SHA256
+  proofs through `ring` (an edge to 0.17.14, already in the lock file: 0 new packages), the six-digit SAS, the
+  Crockford one-time code, canonical base64url, and private key files (0600 in a 0700 `DB.pairing-keys/`,
+  never overwritten, never followed through a link). The strict wire adapter `infrastructure/pairing_wire.rs`.
+- The Core service (ADR 0159): `pair_start`, `join_begin`, `process_pairing_message`, `pair_confirm`,
+  `pair_list`, `pair_revoke`, `bind_node_slot` and `node_slots`; owner proof for every owner step, one evidence
+  row in the same transaction as its change, a decision that changes nothing writes nothing.
+- A config line `pairing on` and four commands: `pair start` and `join` (exit 2 without the line before the
+  database opens; with it, exit 2 after every check, writing nothing: there is no transport yet), `pair list`
+  and `pair revoke` (always available; revoking works offline). Every other command, `run-due`, `serve` and the
+  snapshot are unchanged either way.
+- Not built (8c): the transport, heartbeats between real machines, delivery of the revoke notice, grants issued
+  by the owner node.
+
 ### Added (core: responsibilities, work #292, Slice 7b.2, EXPERIMENTAL, default off, schema 13)
 
 - Schema 13 adds two tables, `responsibilities` and the append-only `responsibility_log`, with one index and

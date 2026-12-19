@@ -1,0 +1,124 @@
+//! Boundaries of Slice 8b (ADR 0159): zero network in the three new pairing files (no socket, no
+//! name resolution, no process, no HTTP or async crate), and `ring` used in
+//! `infrastructure/pairing_crypto.rs` only (never in `domain/`, never elsewhere in the crate).
+//! Each scan has its own teeth test (the 8a purity pattern).
+
+use std::path::{Path, PathBuf};
+
+const NETWORK_TOKENS: [&str; 8] = [
+    "TcpListener",
+    "TcpStream",
+    "UdpSocket",
+    "ToSocketAddrs",
+    "std::process",
+    "reqwest",
+    "ureq",
+    "tokio",
+];
+
+const PAIRING_FILES: [&str; 3] = [
+    "src/application/pairing.rs",
+    "src/infrastructure/pairing_crypto.rs",
+    "src/infrastructure/pairing_wire.rs",
+];
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+/// Whether `token` starts a word somewhere in `line` (so `ring::` is not found in `String::`).
+fn has_word(line: &str, token: &str) -> bool {
+    line.match_indices(token).any(|(at, _)| {
+        line[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_'))
+    })
+}
+
+/// The tokens of `tokens` found in `text` as words, outside `//` comment lines.
+fn hits(text: &str, tokens: &[&str]) -> Vec<String> {
+    text.lines()
+        .filter(|l| !l.trim_start().starts_with("//"))
+        .flat_map(|l| {
+            tokens
+                .iter()
+                .filter(move |t| has_word(l, t))
+                .map(|t| (*t).to_owned())
+        })
+        .collect()
+}
+
+fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let p = entry.unwrap().path();
+        if p.is_dir() {
+            rust_files(&p, out);
+        } else if p.extension().is_some_and(|e| e == "rs") {
+            out.push(p);
+        }
+    }
+}
+
+#[test]
+fn the_three_pairing_files_open_no_network_and_spawn_nothing() {
+    for f in PAIRING_FILES {
+        let text = std::fs::read_to_string(root().join(f)).unwrap();
+        assert!(text.len() > 1000, "{f} is real code");
+        assert_eq!(hits(&text, &NETWORK_TOKENS), Vec::<String>::new(), "{f}");
+    }
+}
+
+#[test]
+fn the_network_scan_has_teeth() {
+    let planted = "fn f() {\n    let s = std::net::TcpStream::connect(\"x\");\n}\n";
+    assert_eq!(hits(planted, &NETWORK_TOKENS), ["TcpStream"]);
+    assert_eq!(hits("use tokio::spawn;", &NETWORK_TOKENS), ["tokio"]);
+    assert!(hits("// TcpListener in a comment only", &NETWORK_TOKENS).is_empty());
+}
+
+#[test]
+fn ring_is_used_only_in_the_crypto_adapter() {
+    let mut files = Vec::new();
+    rust_files(&root().join("src"), &mut files);
+    let users: Vec<String> = files
+        .iter()
+        .filter(|p| !hits(&std::fs::read_to_string(p).unwrap(), &["ring::"]).is_empty())
+        .map(|p| {
+            p.strip_prefix(root())
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    assert_eq!(users, ["src/infrastructure/pairing_crypto.rs"]);
+}
+
+#[test]
+fn the_ring_scan_has_teeth() {
+    assert_eq!(hits("use ring::hmac;", &["ring::"]), ["ring::"]);
+    assert!(hits("let string = 1;", &["ring::"]).is_empty());
+    assert!(hits("let s = String::new();", &["ring::"]).is_empty());
+    assert_eq!(
+        hits("let k = (ring::hmac::HMAC_SHA256);", &["ring::"]),
+        ["ring::"]
+    );
+}
+
+#[test]
+fn the_domain_stays_free_of_ring_and_of_the_new_adapters() {
+    let mut files = Vec::new();
+    rust_files(&root().join("src/domain"), &mut files);
+    for p in files {
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert!(
+            hits(
+                &text,
+                &["ring::", "pairing_crypto", "pairing_wire", "infrastructure"]
+            )
+            .is_empty(),
+            "{}",
+            p.display()
+        );
+    }
+}

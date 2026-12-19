@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 use super::chain;
 use super::holders::{Held, Holders};
 use super::legacy_evidence;
+use crate::domain::pairing::{self, Label, Nonce, OfferId, PairingState, PeerId, PublicKey, Role};
 use crate::domain::responsibility::{
     ClosureState, EffectClass, Node, Params, Reason, RecordKind, Responsibility, ResponsibilityId,
     SloTarget,
@@ -82,7 +83,7 @@ CREATE TRIGGER IF NOT EXISTS firings_no_replace BEFORE INSERT ON firings
 type Migration = fn(&Connection) -> Res<()>;
 
 /// The ordered history: step `n` takes a file from version `n-1` to `n`.
-const MIGRATIONS: [Migration; 13] = [
+const MIGRATIONS: [Migration; 14] = [
     migrate_to_slice4_shape,
     migrate_slice5a_watch_columns,
     migrate_actor_kind,
@@ -96,6 +97,7 @@ const MIGRATIONS: [Migration; 13] = [
     migrate_notices,
     migrate_diagnoses,
     migrate_responsibilities,
+    migrate_pairing,
 ];
 
 /// The first schema version that has the hash chain (see [`refuse_laundering`]).
@@ -290,6 +292,21 @@ fn migrate_responsibilities(c: &Connection) -> Res<()> {
 /// `tests/responsibility_schema.rs`).
 const RESPONSIBILITY_SCHEMA: &str = include_str!("responsibility_schema.sql");
 
+/// Version 14: peer pairing (ADR 0159). Four new tables, their indexes and triggers, and nothing else:
+/// no existing table or row is touched. The tables exist whatever the config says and stay empty until
+/// an owner pairs a machine. No private key, one-time code or token is ever stored here. Not on the
+/// evidence hash chain (owner decisions about pairings are: each writes one evidence row in the same
+/// transaction). An older build refuses a file at this version, so a rollback restores the backup
+/// taken before the upgrade. The one-shot triggers name every column: a later step that adds a
+/// column to one of these tables must recreate that table's triggers in the same step.
+fn migrate_pairing(c: &Connection) -> Res<()> {
+    c.execute_batch(PAIRING_SCHEMA).map_err(backend)
+}
+
+/// The step 14 DDL: a byte copy of the certified research artifact (its SHA-256 is pinned by
+/// `tests/pairing_schema.rs`).
+const PAIRING_SCHEMA: &str = include_str!("pairing_schema.sql");
+
 /// The schema version this build writes.
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
 
@@ -350,7 +367,7 @@ fn refuse_laundering(c: &Connection, found: i64) -> Res<()> {
 }
 
 /// The tables, in the order the canonical dump reads them.
-const DUMPED: [&str; 13] = [
+const DUMPED: [&str; 17] = [
     "goals",
     "goal_scope",
     "routines",
@@ -364,6 +381,10 @@ const DUMPED: [&str; 13] = [
     "evidence",
     "responsibilities",
     "responsibility_log",
+    "pairings",
+    "pairing_grants",
+    "revoked_peer_keys",
+    "node_slots",
 ];
 
 /// One criterion of an item as stored, with how it was met.
@@ -2486,4 +2507,823 @@ fn log_row(r: &Row<'_>) -> rusqlite::Result<Res<LogEntry>> {
         })
     };
     Ok(built())
+}
+
+// ---- pairing (ADR 0159) ---------------------------------------------------------------------
+
+const PAIRING_SELECT: &str = "SELECT id, role, state, own_id, own_pub, own_nonce, offer_id, issuer_pub, code_sha256, expires_ms, consumed, failed_attempts, peer_id, peer_pub, peer_label, endpoint, last_counter, last_seq, created_ms, pinned_ms, activated_ms, ended_ms, revoked_ms, revoke_origin FROM pairings";
+const GRANT_SELECT: &str = "SELECT id, pairing_id, direction, grant_id, responsibility_id, effect_class, not_after_ms, seq, created_ms FROM pairing_grants";
+const SLOT_SELECT: &str = "SELECT seq, slot, pairing_id, bound_ms, unbound_ms FROM node_slots";
+/// How long after pinning the first heartbeat may come before the sweep ends the pairing (the
+/// domain's `activation_window_s`, in milliseconds).
+const ACTIVATION_WINDOW_MS: i64 = pairing::PairingRules::V1.activation_window_s * 1000;
+
+/// Where a revocation came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RevokeOrigin {
+    /// The owner of this node revoked it (`pair revoke`).
+    LocalOwner,
+    /// The pinned peer's signed `revoke` notice was accepted.
+    PeerNotice,
+}
+
+impl RevokeOrigin {
+    /// The stored word.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::LocalOwner => "local_owner",
+            Self::PeerNotice => "peer_notice",
+        }
+    }
+
+    fn from_word(word: &str) -> Option<Self> {
+        [Self::LocalOwner, Self::PeerNotice]
+            .into_iter()
+            .find(|o| o.as_str() == word)
+    }
+}
+
+/// Which way a grant went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GrantDirection {
+    /// A grant this node received from the owner node (a joiner's row; the only kind 8b writes).
+    Received,
+    /// A grant this node issued (reserved for a later slice).
+    Issued,
+}
+
+impl GrantDirection {
+    /// The stored word.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Received => "received",
+            Self::Issued => "issued",
+        }
+    }
+
+    fn from_word(word: &str) -> Option<Self> {
+        [Self::Received, Self::Issued]
+            .into_iter()
+            .find(|d| d.as_str() == word)
+    }
+}
+
+/// The peer a pairing pinned, once.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PinnedPeer {
+    /// The peer's id (the fingerprint of its key).
+    pub peer_id: PeerId,
+    /// The peer's public key.
+    pub peer_pub: PublicKey,
+    /// The owner's name for the peer.
+    pub label: Option<Label>,
+    /// When it was pinned (milliseconds).
+    pub pinned_ms: i64,
+}
+
+/// One pairing record as stored. It holds public values only: keys, ids and the SHA-256 of the
+/// one-time code, never the code or a private key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredPairing {
+    /// The record's id.
+    pub id: i64,
+    /// Which side this node played.
+    pub role: Role,
+    /// Where it stands (never `unpaired`: that state lives only in memory).
+    pub state: PairingState,
+    /// This node's id for this pairing.
+    pub own_id: PeerId,
+    /// This node's public key for this pairing.
+    pub own_pub: PublicKey,
+    /// The joiner's ceremony nonce (joiner only).
+    pub own_nonce: Option<Nonce>,
+    /// The offer's id.
+    pub offer_id: OfferId,
+    /// The issuer's public key the offer was made under.
+    pub issuer_pub: PublicKey,
+    /// Lowercase hex SHA-256 of the one-time code.
+    pub code_sha256: String,
+    /// When the offer ends (milliseconds, a whole second).
+    pub expires_ms: i64,
+    /// Whether the one-time code was used.
+    pub consumed: bool,
+    /// Failed proofs so far.
+    pub failed_attempts: u32,
+    /// The pinned peer, once pinned.
+    pub peer: Option<PinnedPeer>,
+    /// The issuer's endpoint (joiner only), canonical.
+    pub endpoint: Option<String>,
+    /// The highest heartbeat counter accepted.
+    pub last_counter: i64,
+    /// The highest sequence number accepted.
+    pub last_seq: i64,
+    /// When the record was opened (milliseconds).
+    pub created_ms: i64,
+    /// When the first heartbeat made it active.
+    pub activated_ms: Option<i64>,
+    /// When it ended (revoked or expired).
+    pub ended_ms: Option<i64>,
+    /// Where a revocation came from and when.
+    pub revoked: Option<(RevokeOrigin, i64)>,
+}
+
+impl StoredPairing {
+    /// Whether the pairing ended (`revoked` or `expired`: terminal).
+    #[must_use]
+    pub fn ended(&self) -> bool {
+        matches!(self.state, PairingState::Revoked | PairingState::Expired)
+    }
+
+    /// The end time for a pairing ending at `now_ms` (D18): never before any time it already
+    /// holds, so a clock that stepped back cannot make an ending fail a CHECK.
+    #[must_use]
+    pub fn end_time(&self, now_ms: i64) -> i64 {
+        now_ms
+            .max(self.created_ms)
+            .max(self.peer.as_ref().map_or(0, |p| p.pinned_ms))
+            .max(self.activated_ms.unwrap_or(0))
+    }
+}
+
+/// The columns a new pairing record is born with (always `code_issued`, nothing used).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewPairing {
+    /// Which side this node plays.
+    pub role: Role,
+    /// This node's id for this pairing.
+    pub own_id: PeerId,
+    /// This node's public key for this pairing.
+    pub own_pub: PublicKey,
+    /// The joiner's nonce (joiner only).
+    pub own_nonce: Option<Nonce>,
+    /// The offer's id.
+    pub offer_id: OfferId,
+    /// The issuer's key (the own key at the issuer).
+    pub issuer_pub: PublicKey,
+    /// Lowercase hex SHA-256 of the one-time code.
+    pub code_sha256: String,
+    /// When the offer ends (milliseconds, a whole second).
+    pub expires_ms: i64,
+    /// The issuer's canonical endpoint (joiner only).
+    pub endpoint: Option<String>,
+    /// When the record is opened (milliseconds).
+    pub created_ms: i64,
+}
+
+/// A grant to record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewGrant {
+    /// Which way it went.
+    pub direction: GrantDirection,
+    /// The grant's id.
+    pub grant_id: OfferId,
+    /// The responsibility it is for (a step-13 row).
+    pub responsibility_id: String,
+    /// The one effect class this row grants.
+    pub effect_class: pairing::EffectClass,
+    /// When it ends (milliseconds, a whole second).
+    pub not_after_ms: i64,
+    /// Its sequence number.
+    pub seq: i64,
+    /// Lowercase hex of the owner proof reference.
+    pub owner_proof_ref: String,
+    /// When it was recorded (milliseconds).
+    pub created_ms: i64,
+}
+
+/// A grant as stored (its owner proof reference stays in the row; only the dump reads it).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredGrant {
+    /// The row's id.
+    pub id: i64,
+    /// The pairing it belongs to.
+    pub pairing_id: i64,
+    /// Which way it went.
+    pub direction: GrantDirection,
+    /// The grant's id.
+    pub grant_id: OfferId,
+    /// The responsibility it is for.
+    pub responsibility_id: String,
+    /// The effect class it grants.
+    pub effect_class: pairing::EffectClass,
+    /// When it ends (milliseconds).
+    pub not_after_ms: i64,
+    /// Its sequence number.
+    pub seq: i64,
+    /// When it was recorded (milliseconds).
+    pub created_ms: i64,
+}
+
+/// One slot binding, live or past.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SlotBinding {
+    /// Its position in the history.
+    pub seq: i64,
+    /// The slot.
+    pub slot: Node,
+    /// The pairing bound (`None`: this machine).
+    pub pairing_id: Option<i64>,
+    /// When it was bound (milliseconds).
+    pub bound_ms: i64,
+    /// When it was unbound, if it was.
+    pub unbound_ms: Option<i64>,
+}
+
+/// One decision's changes to a pairing record, applied in one transaction.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PairingWrite {
+    /// The state afterwards.
+    pub state: PairingState,
+    /// Whether the code is used afterwards.
+    pub consumed: bool,
+    /// Failed proofs afterwards.
+    pub failed_attempts: u32,
+    /// The peer pinned by this decision.
+    pub pin: Option<PinnedPeer>,
+    /// Set when the first heartbeat makes the pairing active.
+    pub activated_ms: Option<i64>,
+    /// Set when the pairing ends.
+    pub ended_ms: Option<i64>,
+    /// The highest heartbeat counter afterwards.
+    pub last_counter: i64,
+    /// The highest sequence number afterwards.
+    pub last_seq: i64,
+    /// Grants to record.
+    pub grants: Vec<NewGrant>,
+    /// Set when the decision revokes the pairing (needs `ended_ms`).
+    pub revoke: Option<RevokeOrigin>,
+    /// The evidence row of an owner-relevant decision.
+    pub note: Option<Evidence>,
+}
+
+/// What [`Store::apply_pairing_decision`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ApplyDecisionOutcome<T, E> {
+    /// No pairing with that id; nothing written.
+    NotFound,
+    /// The write was applied and committed.
+    Applied(T),
+    /// The decision changes nothing; zero SQL writes ran.
+    Unchanged(T),
+    /// A grant names a responsibility this store does not hold, or holds revoked; nothing written.
+    UnknownResponsibility(String),
+    /// The decision function refused; nothing written.
+    Refused(E),
+}
+
+/// What one revocation removed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RevokeCounts {
+    /// Grants dropped with the pairing.
+    pub grants_dropped: u32,
+    /// Live slot bindings unbound.
+    pub slots_unbound: u32,
+}
+
+/// What [`Store::revoke_pairing`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RevokeStoreOutcome {
+    /// Revoked; the counts of what it removed.
+    Revoked(RevokeCounts),
+    /// No pairing with that id.
+    NotFound,
+    /// It already ended at this time; nothing written.
+    AlreadyEnded(i64),
+    /// No peer is pinned yet (`code_issued`); nothing written.
+    NotPinned,
+}
+
+impl Store {
+    /// Opens a pairing record and writes its evidence row in one immediate transaction: both or
+    /// neither. `make_note` receives the new record's id.
+    ///
+    /// # Errors
+    /// [`RepositoryError::Backend`] (a database guard refusing the row rolls both back).
+    pub(crate) fn insert_pairing(
+        &self,
+        row: &NewPairing,
+        make_note: impl FnOnce(i64) -> Evidence,
+    ) -> Res<i64> {
+        let c = self.db.lock()?;
+        c.execute_batch("BEGIN IMMEDIATE").map_err(backend)?;
+        let done = (|| -> Res<i64> {
+            c.execute(
+                "INSERT INTO pairings (role, state, own_id, own_pub, own_nonce, offer_id, issuer_pub, code_sha256, expires_ms, endpoint, created_ms) VALUES (?1, 'code_issued', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                params![
+                    row.role.as_str(),
+                    row.own_id.to_string(),
+                    row.own_pub.as_str(),
+                    row.own_nonce.as_ref().map(Nonce::as_str),
+                    row.offer_id.as_str(),
+                    row.issuer_pub.as_str(),
+                    row.code_sha256,
+                    row.expires_ms,
+                    row.endpoint,
+                    row.created_ms
+                ],
+            )
+            .map_err(backend)?;
+            let id = c.last_insert_rowid();
+            append_in(&c, &make_note(id))?;
+            Ok(id)
+        })();
+        commit_or_rollback(&c, done)
+    }
+
+    /// Applies one decision to one pairing in one immediate transaction. `decide` is pure (no
+    /// connection reaches it): it sees the stored record and every revoked peer id, and returns
+    /// its result with the write to make, if any. `Ok(None)` writes nothing (zero SQL writes, so
+    /// an ended record is never touched); a write first checks every granted responsibility
+    /// (D14), then records a revocation, updates the record (the AFTER trigger drops grants and
+    /// unbinds slots when it ends), records the grants and appends the evidence row.
+    ///
+    /// # Errors
+    /// [`RepositoryError`] (a database guard refusing any row rolls everything back).
+    pub(crate) fn apply_pairing_decision<T, E>(
+        &self,
+        id: i64,
+        decide: impl FnOnce(&StoredPairing, &[PeerId]) -> Result<(T, Option<PairingWrite>), E>,
+    ) -> Res<ApplyDecisionOutcome<T, E>> {
+        let c = self.db.lock()?;
+        c.execute_batch("BEGIN IMMEDIATE").map_err(backend)?;
+        let done = (|| -> Res<(bool, ApplyDecisionOutcome<T, E>)> {
+            let Some(stored) = read_pairing(&c, id)? else {
+                return Ok((false, ApplyDecisionOutcome::NotFound));
+            };
+            let revoked = revoked_ids_in(&c)?;
+            let (t, write) = match decide(&stored, &revoked) {
+                Err(e) => return Ok((false, ApplyDecisionOutcome::Refused(e))),
+                Ok(pair) => pair,
+            };
+            let Some(write) = write else {
+                return Ok((false, ApplyDecisionOutcome::Unchanged(t)));
+            };
+            for g in &write.grants {
+                let live: Option<i64> = c
+                    .query_row(
+                        "SELECT 1 FROM responsibilities WHERE id = ?1 AND revoked_ms IS NULL",
+                        [&g.responsibility_id],
+                        |r| r.get(0),
+                    )
+                    .optional()
+                    .map_err(backend)?;
+                if live.is_none() {
+                    return Ok((
+                        false,
+                        ApplyDecisionOutcome::UnknownResponsibility(g.responsibility_id.clone()),
+                    ));
+                }
+            }
+            write_pairing(&c, &stored, &write)?;
+            Ok((true, ApplyDecisionOutcome::Applied(t)))
+        })();
+        match done {
+            Ok((true, outcome)) => c.execute_batch("COMMIT").map(|()| outcome).map_err(backend),
+            Ok((false, outcome)) => {
+                let _ = c.execute_batch("ROLLBACK");
+                Ok(outcome)
+            }
+            Err(e) => {
+                let _ = c.execute_batch("ROLLBACK");
+                Err(e)
+            }
+        }
+    }
+
+    /// Revokes a pinned or active pairing at `ended_ms` (raised to the record's own times, D18)
+    /// in ONE immediate transaction: the key goes into `revoked_peer_keys`, the record becomes
+    /// `revoked` (the trigger drops its grants and unbinds its slots) and the evidence row built
+    /// from the counts is appended. Nothing is written for a missing, unpinned or ended record.
+    ///
+    /// # Errors
+    /// [`RepositoryError`] (any failure rolls everything back).
+    pub(crate) fn revoke_pairing(
+        &self,
+        id: i64,
+        ended_ms: i64,
+        origin: RevokeOrigin,
+        make_note: impl FnOnce(RevokeCounts) -> Evidence,
+    ) -> Res<RevokeStoreOutcome> {
+        let c = self.db.lock()?;
+        c.execute_batch("BEGIN IMMEDIATE").map_err(backend)?;
+        let done = (|| -> Res<(bool, RevokeStoreOutcome)> {
+            let Some(stored) = read_pairing(&c, id)? else {
+                return Ok((false, RevokeStoreOutcome::NotFound));
+            };
+            if stored.ended() {
+                return Ok((
+                    false,
+                    RevokeStoreOutcome::AlreadyEnded(stored.ended_ms.unwrap_or(0)),
+                ));
+            }
+            let Some(peer) = stored.peer.as_ref() else {
+                return Ok((false, RevokeStoreOutcome::NotPinned));
+            };
+            let at = stored.end_time(ended_ms);
+            let grants: i64 = c
+                .query_row(
+                    "SELECT COUNT(*) FROM pairing_grants WHERE pairing_id = ?1",
+                    [id],
+                    |r| r.get(0),
+                )
+                .map_err(backend)?;
+            let slots: i64 = c
+                .query_row(
+                    "SELECT COUNT(*) FROM node_slots WHERE pairing_id = ?1 AND unbound_ms IS NULL",
+                    [id],
+                    |r| r.get(0),
+                )
+                .map_err(backend)?;
+            let counts = RevokeCounts {
+                grants_dropped: u32_of(grants),
+                slots_unbound: u32_of(slots),
+            };
+            insert_revoked_key(&c, id, peer, at, origin)?;
+            c.execute(
+                "UPDATE pairings SET state = 'revoked', ended_ms = ?1, revoked_ms = ?1, revoke_origin = ?2 WHERE id = ?3 AND state IN ('key_pinned','active')",
+                params![at, origin.as_str(), id],
+            )
+            .map_err(backend)?;
+            append_in(&c, &make_note(counts))?;
+            Ok((true, RevokeStoreOutcome::Revoked(counts)))
+        })();
+        match done {
+            Ok((true, outcome)) => c.execute_batch("COMMIT").map(|()| outcome).map_err(backend),
+            Ok((false, outcome)) => {
+                let _ = c.execute_batch("ROLLBACK");
+                Ok(outcome)
+            }
+            Err(e) => {
+                let _ = c.execute_batch("ROLLBACK");
+                Err(e)
+            }
+        }
+    }
+
+    /// Ends every offer whose time passed and every pinned pairing whose activation window
+    /// passed (D17), in one immediate transaction, and returns their own ids so the caller can
+    /// unlink their key files. No evidence: no decision was made. Reads first, so a store with
+    /// nothing due takes no write lock.
+    ///
+    /// # Errors
+    /// [`RepositoryError`].
+    pub(crate) fn expire_due_pairings(&self, now_ms: i64) -> Res<Vec<PeerId>> {
+        const DUE: &str = " WHERE (state = 'code_issued' AND expires_ms <= ?1) OR (state = 'key_pinned' AND pinned_ms + ?2 <= ?1) ORDER BY id";
+        let c = self.db.lock()?;
+        let due = |c: &Connection| -> Res<Vec<StoredPairing>> {
+            col(
+                c,
+                &format!("{PAIRING_SELECT}{DUE}"),
+                params![now_ms, ACTIVATION_WINDOW_MS],
+                pairing_row,
+            )?
+            .into_iter()
+            .collect()
+        };
+        if due(&c)?.is_empty() {
+            return Ok(Vec::new());
+        }
+        c.execute_batch("BEGIN IMMEDIATE").map_err(backend)?;
+        let done = (|| -> Res<Vec<PeerId>> {
+            let rows = due(&c)?;
+            for p in &rows {
+                c.execute(
+                    "UPDATE pairings SET state = 'expired', ended_ms = ?1 WHERE id = ?2",
+                    params![p.end_time(now_ms), p.id],
+                )
+                .map_err(backend)?;
+            }
+            Ok(rows.into_iter().map(|p| p.own_id).collect())
+        })();
+        commit_or_rollback(&c, done)
+    }
+
+    /// Binds `slot` to a pairing (or to this machine) at `now_ms` with its evidence row, in one
+    /// immediate transaction: the slot's live binding and the node's live binding, if any, are
+    /// unbound first. Returns the new binding's `seq`.
+    ///
+    /// # Errors
+    /// [`RepositoryError`] (the database refuses a pairing that is not active and unrevoked).
+    pub(crate) fn bind_slot(
+        &self,
+        slot: Node,
+        pairing_id: Option<i64>,
+        now_ms: i64,
+        note: &Evidence,
+    ) -> Res<i64> {
+        let c = self.db.lock()?;
+        c.execute_batch("BEGIN IMMEDIATE").map_err(backend)?;
+        let done = (|| -> Res<i64> {
+            c.execute(
+                "UPDATE node_slots SET unbound_ms = max(?1, bound_ms) WHERE unbound_ms IS NULL AND (slot = ?2 OR ifnull(pairing_id, 0) = ifnull(?3, 0))",
+                params![now_ms, slot.name(), pairing_id],
+            )
+            .map_err(backend)?;
+            c.execute(
+                "INSERT INTO node_slots (slot, pairing_id, bound_ms) VALUES (?1, ?2, ?3)",
+                params![slot.name(), pairing_id, now_ms],
+            )
+            .map_err(backend)?;
+            let seq = c.last_insert_rowid();
+            append_in(&c, note)?;
+            Ok(seq)
+        })();
+        commit_or_rollback(&c, done)
+    }
+
+    /// Every pairing record, in the order they were opened.
+    ///
+    /// # Errors
+    /// [`RepositoryError`].
+    pub fn pairings(&self) -> Res<Vec<StoredPairing>> {
+        let c = self.db.lock()?;
+        col(
+            &c,
+            &format!("{PAIRING_SELECT} ORDER BY id"),
+            [],
+            pairing_row,
+        )?
+        .into_iter()
+        .collect()
+    }
+
+    /// One pairing record.
+    ///
+    /// # Errors
+    /// [`RepositoryError`].
+    pub fn pairing(&self, id: i64) -> Res<Option<StoredPairing>> {
+        let c = self.db.lock()?;
+        read_pairing(&c, id)
+    }
+
+    /// The record that pinned this peer, if any (a key is pinned once, by one record).
+    ///
+    /// # Errors
+    /// [`RepositoryError`].
+    pub fn pairing_by_peer(&self, peer: &PeerId) -> Res<Option<StoredPairing>> {
+        let c = self.db.lock()?;
+        let mut rows = col(
+            &c,
+            &format!("{PAIRING_SELECT} WHERE peer_id = ?1"),
+            [peer.to_string()],
+            pairing_row,
+        )?;
+        rows.pop().transpose()
+    }
+
+    /// Every peer id ever revoked on this node, in the order they were revoked.
+    ///
+    /// # Errors
+    /// [`RepositoryError`].
+    pub fn revoked_peer_ids(&self) -> Res<Vec<PeerId>> {
+        let c = self.db.lock()?;
+        revoked_ids_in(&c)
+    }
+
+    /// One pairing's grants, in the order they were recorded.
+    ///
+    /// # Errors
+    /// [`RepositoryError`].
+    pub fn pairing_grants(&self, pairing_id: i64) -> Res<Vec<StoredGrant>> {
+        let c = self.db.lock()?;
+        col(
+            &c,
+            &format!("{GRANT_SELECT} WHERE pairing_id = ?1 ORDER BY id"),
+            [pairing_id],
+            grant_row,
+        )?
+        .into_iter()
+        .collect()
+    }
+
+    /// Every slot binding, history included, in `seq` order.
+    ///
+    /// # Errors
+    /// [`RepositoryError`].
+    pub fn node_slots(&self) -> Res<Vec<SlotBinding>> {
+        let c = self.db.lock()?;
+        col(&c, &format!("{SLOT_SELECT} ORDER BY seq"), [], slot_row)?
+            .into_iter()
+            .collect()
+    }
+
+    /// How many pairing records are stored.
+    ///
+    /// # Errors
+    /// [`RepositoryError::Backend`].
+    pub fn pairing_count(&self) -> Res<i64> {
+        let c = self.db.lock()?;
+        c.query_row("SELECT COUNT(*) FROM pairings", [], |r| r.get(0))
+            .map_err(backend)
+    }
+}
+
+fn read_pairing(c: &Connection, id: i64) -> Res<Option<StoredPairing>> {
+    let mut rows = col(
+        c,
+        &format!("{PAIRING_SELECT} WHERE id = ?1"),
+        [id],
+        pairing_row,
+    )?;
+    rows.pop().transpose()
+}
+
+fn revoked_ids_in(c: &Connection) -> Res<Vec<PeerId>> {
+    col(
+        c,
+        "SELECT peer_id FROM revoked_peer_keys ORDER BY rowid",
+        [],
+        |r| r.get::<_, String>(0),
+    )?
+    .into_iter()
+    .map(|t| PeerId::from_hex(&t).ok_or_else(|| corrupt("a revoked peer id".to_owned())))
+    .collect()
+}
+
+fn insert_revoked_key(
+    c: &Connection,
+    pairing_id: i64,
+    peer: &PinnedPeer,
+    at: i64,
+    origin: RevokeOrigin,
+) -> Res<()> {
+    c.execute(
+        "INSERT INTO revoked_peer_keys (peer_id, peer_pub, pairing_id, revoked_ms, origin) VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![
+            peer.peer_id.to_string(),
+            peer.peer_pub.as_str(),
+            pairing_id,
+            at,
+            origin.as_str()
+        ],
+    )
+    .map_err(backend)?;
+    Ok(())
+}
+
+/// One decision's write, inside the caller's open transaction.
+fn write_pairing(c: &Connection, stored: &StoredPairing, w: &PairingWrite) -> Res<()> {
+    if let Some(origin) = w.revoke {
+        let peer = stored
+            .peer
+            .as_ref()
+            .ok_or_else(|| corrupt(format!("pairing {} revoked without a peer", stored.id)))?;
+        let at = w
+            .ended_ms
+            .ok_or_else(|| corrupt(format!("pairing {} revoked without an end", stored.id)))?;
+        insert_revoked_key(c, stored.id, peer, at, origin)?;
+    }
+    let pin = w.pin.as_ref();
+    c.execute(
+        "UPDATE pairings SET state = ?1, consumed = ?2, failed_attempts = ?3, peer_id = COALESCE(?4, peer_id), peer_pub = COALESCE(?5, peer_pub), peer_label = CASE WHEN ?4 IS NULL THEN peer_label ELSE ?6 END, pinned_ms = COALESCE(?7, pinned_ms), activated_ms = COALESCE(?8, activated_ms), ended_ms = COALESCE(?9, ended_ms), last_counter = ?10, last_seq = ?11, revoked_ms = CASE WHEN ?12 IS NULL THEN revoked_ms ELSE ?9 END, revoke_origin = COALESCE(?12, revoke_origin) WHERE id = ?13",
+        params![
+            w.state.as_str(),
+            i64::from(w.consumed),
+            i64::from(w.failed_attempts),
+            pin.map(|p| p.peer_id.to_string()),
+            pin.map(|p| p.peer_pub.as_str().to_owned()),
+            pin.and_then(|p| p.label.as_ref().map(|l| l.as_str().to_owned())),
+            pin.map(|p| p.pinned_ms),
+            w.activated_ms,
+            w.ended_ms,
+            w.last_counter,
+            w.last_seq,
+            w.revoke.map(RevokeOrigin::as_str),
+            stored.id
+        ],
+    )
+    .map_err(backend)?;
+    for g in &w.grants {
+        c.execute(
+            "INSERT INTO pairing_grants (pairing_id, direction, grant_id, responsibility_id, effect_class, not_after_ms, seq, owner_proof_ref, created_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                stored.id,
+                g.direction.as_str(),
+                g.grant_id.as_str(),
+                g.responsibility_id,
+                g.effect_class.as_str(),
+                g.not_after_ms,
+                g.seq,
+                g.owner_proof_ref,
+                g.created_ms
+            ],
+        )
+        .map_err(backend)?;
+    }
+    if let Some(note) = &w.note {
+        append_in(c, note)?;
+    }
+    Ok(())
+}
+
+fn pairing_row(r: &Row<'_>) -> rusqlite::Result<Res<StoredPairing>> {
+    let id: i64 = r.get(0)?;
+    let text = |n: usize| r.get::<_, String>(n);
+    let opt = |n: usize| r.get::<_, Option<String>>(n);
+    let bad = move |what: &str| corrupt(format!("pairing {id} has an unreadable {what}"));
+    let (role, state, own_id, own_pub) = (text(1)?, text(2)?, text(3)?, text(4)?);
+    let (own_nonce, offer_id, issuer_pub, code) = (opt(5)?, text(6)?, text(7)?, text(8)?);
+    let (expires_ms, consumed, failed): (i64, i64, i64) = (r.get(9)?, r.get(10)?, r.get(11)?);
+    let (peer_id, peer_pub, peer_label, endpoint) = (opt(12)?, opt(13)?, opt(14)?, opt(15)?);
+    let (last_counter, last_seq, created_ms): (i64, i64, i64) =
+        (r.get(16)?, r.get(17)?, r.get(18)?);
+    let pinned_ms: Option<i64> = r.get(19)?;
+    let (activated_ms, ended_ms, revoked_ms): (Option<i64>, Option<i64>, Option<i64>) =
+        (r.get(20)?, r.get(21)?, r.get(22)?);
+    let origin = opt(23)?;
+    Ok((|| -> Res<StoredPairing> {
+        let peer = match (peer_id, peer_pub, pinned_ms) {
+            (None, None, None) => None,
+            (Some(pid), Some(key), Some(at)) => Some(PinnedPeer {
+                peer_id: PeerId::from_hex(&pid).ok_or_else(|| bad("peer id"))?,
+                peer_pub: PublicKey::from_wire(&key).ok_or_else(|| bad("peer key"))?,
+                label: match peer_label {
+                    None => None,
+                    Some(l) => Some(Label::from_wire(&l).ok_or_else(|| bad("peer label"))?),
+                },
+                pinned_ms: at,
+            }),
+            _ => return Err(bad("pin")),
+        };
+        let revoked = match (origin, revoked_ms) {
+            (None, None) => None,
+            (Some(o), Some(at)) => Some((
+                RevokeOrigin::from_word(&o).ok_or_else(|| bad("revoke origin"))?,
+                at,
+            )),
+            _ => return Err(bad("revocation")),
+        };
+        Ok(StoredPairing {
+            id,
+            role: Role::from_wire(&role).ok_or_else(|| bad("role"))?,
+            state: PairingState::from_wire(&state)
+                .filter(|s| *s != PairingState::Unpaired)
+                .ok_or_else(|| bad("state"))?,
+            own_id: PeerId::from_hex(&own_id).ok_or_else(|| bad("own id"))?,
+            own_pub: PublicKey::from_wire(&own_pub).ok_or_else(|| bad("own key"))?,
+            own_nonce: match own_nonce {
+                None => None,
+                Some(n) => Some(Nonce::from_wire(&n).ok_or_else(|| bad("nonce"))?),
+            },
+            offer_id: OfferId::from_wire(&offer_id).ok_or_else(|| bad("offer id"))?,
+            issuer_pub: PublicKey::from_wire(&issuer_pub).ok_or_else(|| bad("issuer key"))?,
+            code_sha256: code,
+            expires_ms,
+            consumed: match consumed {
+                0 => false,
+                1 => true,
+                _ => return Err(bad("consumed flag")),
+            },
+            failed_attempts: u32::try_from(failed).map_err(|_| bad("attempt count"))?,
+            peer,
+            endpoint,
+            last_counter,
+            last_seq,
+            created_ms,
+            activated_ms,
+            ended_ms,
+            revoked,
+        })
+    })())
+}
+
+fn grant_row(r: &Row<'_>) -> rusqlite::Result<Res<StoredGrant>> {
+    let id: i64 = r.get(0)?;
+    let (pairing_id, direction, grant_id): (i64, String, String) =
+        (r.get(1)?, r.get(2)?, r.get(3)?);
+    let (responsibility_id, class): (String, String) = (r.get(4)?, r.get(5)?);
+    let (not_after_ms, seq, created_ms): (i64, i64, i64) = (r.get(6)?, r.get(7)?, r.get(8)?);
+    let bad = |what: &str| corrupt(format!("grant {id} has an unreadable {what}"));
+    Ok((|| -> Res<StoredGrant> {
+        Ok(StoredGrant {
+            id,
+            pairing_id,
+            direction: GrantDirection::from_word(&direction).ok_or_else(|| bad("direction"))?,
+            grant_id: OfferId::from_wire(&grant_id).ok_or_else(|| bad("grant id"))?,
+            responsibility_id,
+            effect_class: pairing::EffectClass::from_wire(&class)
+                .ok_or_else(|| bad("effect class"))?,
+            not_after_ms,
+            seq,
+            created_ms,
+        })
+    })())
+}
+
+fn slot_row(r: &Row<'_>) -> rusqlite::Result<Res<SlotBinding>> {
+    let seq: i64 = r.get(0)?;
+    let slot: String = r.get(1)?;
+    let (pairing_id, bound_ms, unbound_ms): (Option<i64>, i64, Option<i64>) =
+        (r.get(2)?, r.get(3)?, r.get(4)?);
+    Ok(Node::from_name(&slot)
+        .map(|slot| SlotBinding {
+            seq,
+            slot,
+            pairing_id,
+            bound_ms,
+            unbound_ms,
+        })
+        .ok_or_else(|| corrupt(format!("slot binding {seq} names an unknown slot"))))
 }

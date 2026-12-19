@@ -78,6 +78,24 @@ in the lock file but only the legacy node and the TLS stack use it.
   trust.
 - Heartbeat constants stay provisional until the responsibility contract of work #272 is certified.
 
+## Slice 8b
+
+Built in work #313 (specification of work #296, schema DDL
+`sha256:f538fdfe3e2e030cef61065fc157159bafcb78b8ee02bb75e7dfdef3e1b8d935`). Schema step 14 adds `pairings`,
+`pairing_grants`, `revoked_peer_keys` and `node_slots` with 3 indexes and 25 triggers, copied verbatim; no step 13
+object changes. D3: one transaction revokes (the key is recorded first, then the record ends, and an AFTER trigger
+drops its grants and unbinds its slots), and a revoked key is never pinned again (the application refuses it, and so
+does the database). D4: the one-time code lives in memory only; the store holds its SHA-256. D5: `pair start` and
+`join` exit 2 with the line off before the database opens, and with it on after every local check, writing
+nothing, because there is no transport yet; the code is never asked for. D8: the joiner checks the issuer's key
+(canonical, not revoked) and the offer's time before it makes a key or a row. D19: `ring` 0.17.14 is an edge in
+`domains/foundation` only (the lock file gains one line, 0 new packages) and is named only in
+`infrastructure/pairing_crypto.rs`. Keys are PKCS#8 files, mode 0600 in a 0700 `DB.pairing-keys/` beside the
+database, never in the store, the snapshot, evidence or `backup`. `pair revoke` returns the signed revoke notice
+for 8c to deliver; it is signed before the key is unlinked. The Rust tests mirror `verify_schema14.py` (68 checks,
+60 single and 10 layered planted defects): every one of the 25 triggers removed alone is caught by its named check,
+and 10 layered pairs are each masked alone and caught together.
+
 ## Not built
 
 The transport, TLS with pinned keys, a LAN listener, heartbeats between real machines, revocation notice delivery,

@@ -51,14 +51,19 @@ use signal_hook::consts::{SIGINT, SIGTERM};
 
 use endora_foundation::application::core::ITEM_TAKEN;
 use endora_foundation::application::{
-    Acceptance, Core, ItemListing, NewGoal, NewItem, Outcome, OwnerProof, WatchEnd,
+    Acceptance, Core, ItemListing, NewGoal, NewItem, Outcome, OwnerProof, PAIRING_NOT_LIVE,
+    WatchEnd,
 };
+use endora_foundation::domain::pairing::endpoint::{self, TlsRequirement};
+use endora_foundation::domain::pairing::{Label, PairingRules, PeerId};
 use endora_foundation::domain::responsibility::ResponsibilityId;
 use endora_foundation::domain::{
     AcceptancePolicy, Actor, Check, Criterion, DEFAULT_MAX_FAILURES, GoalId, ItemId, ItemState,
     PolicyRow, RoutineId,
 };
-use endora_foundation::infrastructure::{FileSink, SystemClock, write_snapshot_file};
+use endora_foundation::infrastructure::{
+    FileSink, RingPairingCrypto, SystemClock, write_snapshot_file,
+};
 use endora_foundation_git::{
     AgentExecutor, ClaudeCode, ClaudeLimits, Config as GitConfig, Confinement, GitChange, Options,
     canonical_deny_paths, mac_profile_can_read,
@@ -139,6 +144,8 @@ struct Settings {
     diagnosis_model: Option<diagnosis::Ollama>,
     /// `responsibilities on`: enables the two read-only responsibility commands (ADR 0158). Absent: off.
     responsibilities: bool,
+    /// `pairing on`: enables `pair start` and `join` (ADR 0159). Absent: off.
+    pairing: bool,
 }
 
 /// Reads the line-based config: `probe <name> <tcp|http|command> <target...> <interval-seconds>`
@@ -316,6 +323,15 @@ fn read_config(path: &Path) -> Result<Settings, String> {
                     ));
                 }
                 s.responsibilities = true;
+            }
+            Some("pairing") if t.len() == 2 => {
+                if s.pairing {
+                    return Err(at("pairing is given twice"));
+                }
+                if t[1] != "on" {
+                    return Err(at("pairing takes only `on` (leave the line out for off)"));
+                }
+                s.pairing = true;
             }
             Some(other) => return Err(at(&format!("cannot read `{other}`"))),
         }
@@ -543,10 +559,19 @@ const SPECS: &[Spec] = &[
     spec("capabilities", &[], &[], &[]),
     spec("responsibilities", &[], &[], &[]),
     spec("responsibility show", &[], &[], &["ID"]),
+    spec(
+        "pair start",
+        &[("--role", 1), ("--ttl", 1), ("--label", 1)],
+        &["--role"],
+        &[],
+    ),
+    spec("pair list", &[], &[], &[]),
+    spec("pair revoke", &[], &[], &["PEER_ID"]),
+    spec("join", &[("--label", 1)], &[], &["ENDPOINT"]),
 ];
 
 /// The one-line usage an unknown command is answered with.
-const USAGE_LINE: &str = "usage: endora-foundation [--db F] [--config F] [--token-file F] goal add|routine add|routine pause|routine resume|routine retire|repair add|notices|notices ack|git-task|publish|run-due|serve|status|init|accept|decline|confirm-criterion|stop|resume|resume-goal|overall-cap|evidence|verify-evidence|backup|capabilities|responsibilities|responsibility show (amounts are micro-USD: 1 USD = 1,000,000; --cap and overall-cap take them; see --help)";
+const USAGE_LINE: &str = "usage: endora-foundation [--db F] [--config F] [--token-file F] goal add|routine add|routine pause|routine resume|routine retire|repair add|notices|notices ack|git-task|publish|run-due|serve|status|init|accept|decline|confirm-criterion|stop|resume|resume-goal|overall-cap|evidence|verify-evidence|backup|capabilities|responsibilities|responsibility show|pair start|pair list|pair revoke|join (amounts are micro-USD: 1 USD = 1,000,000; --cap and overall-cap take them; see --help)";
 
 /// What `--help`, `-h` and `help` print (to stdout, exit 0, no database opened).
 const HELP: &str = "endora-foundation: the foundation's command line (plain text over one SQLite file)
@@ -597,11 +622,17 @@ commands (OWNER = needs the owner token file; without it, or with a wrong one: e
   evidence --item ID  every record about an item, in full
   verify-evidence     recompute the evidence hash chain; exit 1 naming the first broken row
   backup --to FILE    consistent copy (mode 600; an existing FILE is never overwritten)
+                      (pairing keys are not included)
   capabilities        every registered call with its band, tier and maximum cost
   responsibilities    the recorded responsibilities, one line each (needs the config line
                       `responsibilities on`; without it: exit 2 and nothing is opened)
   responsibility show ID   one responsibility: its record, SLO report and newest occurrences
                       (same config line)
+  pair start --role watch [--ttl SECONDS] [--label NAME]   OWNER: open a pairing offer (needs the
+                      config line `pairing on`; without it: exit 2 and nothing is opened)
+  join ENDPOINT [--label NAME]   OWNER: answer an offer from another machine (same config line)
+  pair list           every pairing, its state, peer, slot and grants (read-only; never needs the line)
+  pair revoke PEER_ID OWNER: end a pairing now, offline, on this machine (never needs the line)
 
 amounts are micro-USD: 1 USD = 1,000,000.
 
@@ -628,6 +659,12 @@ said and retried next run; it never fails the run.
 responsibilities: a config line `responsibilities on` enables the two read-only commands above (ADR 0158,
 EXPERIMENTAL). Any other value refuses the config before the database opens. Nothing here runs a
 responsibility: no command adds, revokes or reconciles one yet, and run-due and serve do not look at them.
+
+pairing: a config line `pairing on` enables `pair start` and `join` (ADR 0159, EXPERIMENTAL). Any
+other value refuses the config before the database opens. This build has no pairing transport: both
+commands check everything, then exit 2 and write nothing. `pair list` and `pair revoke` always work,
+because revoking only removes trust. Pairing keys live beside the database in DB.pairing-keys/ and
+are not included by `backup`.
 
 exit codes: 0 ok, 1 error (a mistake in the command line, an unknown id, a failed run),
             2 refused by authority (the reason is printed).
@@ -658,7 +695,7 @@ fn wants_help(w: &[String]) -> bool {
         // `goal --help` and `routine -h`: the first word of a two-word command.
         return matches!(
             w.first().map(String::as_str),
-            Some("goal" | "routine" | "notices" | "responsibility")
+            Some("goal" | "routine" | "notices" | "responsibility" | "pair")
         ) && w.len() == 2
             && is_help(&w[1]);
     };
@@ -689,7 +726,7 @@ fn check_words(w: &[String]) -> Result<(), Fail> {
                     .take(
                         if matches!(
                             w[0].as_str(),
-                            "goal" | "routine" | "notices" | "responsibility"
+                            "goal" | "routine" | "notices" | "responsibility" | "pair"
                         ) && !w[1..].is_empty()
                             && !w[1].starts_with('-')
                         {
@@ -2007,8 +2044,133 @@ fn dispatch(core: &Core, auth: &Auth, s: &Settings, db: &Path, w: &[String]) -> 
         }
         (Some("responsibilities"), _) => responsibilities_list(core),
         (Some("responsibility"), Some("show")) => responsibility_show(core, w),
+        (Some("pair"), Some("start")) | (Some("join"), _) => {
+            // Every local check passed before the database opened; the owner is proved; there
+            // is no transport to carry the ceremony (8c), so nothing is made or written.
+            auth.prove(core)?;
+            Err(Fail::Refused(PAIRING_TRANSPORT_ABSENT.into()))
+        }
+        (Some("pair"), Some("list")) => pair_list(core, db),
+        (Some("pair"), Some("revoke")) => pair_revoke(core, auth, db, w),
         _ => Err(Fail::Error(USAGE_LINE.into())),
     }
+}
+
+/// The pairing key directory beside the database (`DB.pairing-keys`).
+fn pairing_keys(db: &Path) -> PathBuf {
+    PathBuf::from(format!("{}.pairing-keys", db.display()))
+}
+
+/// `pair list`: one line per pairing (read-only, no owner token, never gated, never makes the
+/// key directory).
+fn pair_list(core: &Core, db: &Path) -> Out {
+    let crypto = RingPairingCrypto::open_read_only(pairing_keys(db)).map_err(err)?;
+    let rows = core.pair_list(&crypto).map_err(err)?;
+    if rows.is_empty() {
+        println!("no pairings");
+        return Ok(());
+    }
+    for row in rows {
+        let p = &row.stored;
+        let peer = p.peer.as_ref();
+        let dash = || "-".to_owned();
+        let live = !p.ended();
+        println!(
+            "{}  {}  {}  peer {}  label {}  slot {}  grants {}  since at_ms {}{}",
+            p.id,
+            p.role.as_str(),
+            p.state.as_str(),
+            peer.map_or_else(dash, |x| x.peer_id.to_string()),
+            peer.and_then(|x| x.label.as_ref())
+                .map_or_else(dash, |l| l.as_str().to_owned()),
+            row.slot.map_or_else(dash, |n| n.name().to_owned()),
+            row.live_grants,
+            p.created_ms,
+            if live && !row.key_present {
+                "  key missing"
+            } else {
+                ""
+            }
+        );
+    }
+    Ok(())
+}
+
+/// `pair revoke PEER_ID`: ends the pairing now, offline, on this machine (owner; never gated).
+fn pair_revoke(core: &Core, auth: &Auth, db: &Path, w: &[String]) -> Out {
+    let proof = auth.prove(core)?;
+    let peer = w
+        .get(2)
+        .and_then(|t| PeerId::from_hex(t))
+        .ok_or_else(|| Fail::Error("not a peer id (32 lowercase hex characters)".into()))?;
+    let crypto = RingPairingCrypto::open_read_only(pairing_keys(db)).map_err(err)?;
+    let done = core
+        .pair_revoke(&proof, &crypto, peer)
+        .map_err(|e| match e {
+            AppError::NotFound { .. } => Fail::Error("no pairing with that peer".into()),
+            AppError::Conflict { code, message } if code == PAIRING_NOT_LIVE => {
+                Fail::Error(message)
+            }
+            other => err(other),
+        })?;
+    println!(
+        "pairing {} revoked at_ms {}; {} grants dropped, {} slots unbound",
+        done.pairing_id, done.ended_ms, done.grants_dropped, done.slots_unbound
+    );
+    if !done.key_forgotten {
+        eprintln!("warning: the pairing's key file could not be removed; remove it by hand");
+    }
+    Ok(())
+}
+
+/// Checks `pair start` and `join` before anything is opened: the config line, then every value,
+/// refused (exit 1) without echoing it.
+fn check_pairing_words(settings: &Settings, w: &[String]) -> Out {
+    let starts = w.first().map(String::as_str) == Some("pair")
+        && w.get(1).map(String::as_str) == Some("start");
+    let joins = w.first().map(String::as_str) == Some("join");
+    if !(starts || joins) {
+        return Ok(());
+    }
+    if !settings.pairing {
+        return Err(Fail::Refused(PAIRING_OFF.into()));
+    }
+    if let Some(label) = flag(w, "--label") {
+        if Label::from_wire(label).is_none() {
+            return Err(Fail::Error(
+                "--label is 1 to 32 of a to z, 0 to 9 and -".into(),
+            ));
+        }
+    }
+    if starts {
+        if flag(w, "--role") != Some("watch") {
+            return Err(Fail::Error(
+                "--role takes only `watch` in this build".into(),
+            ));
+        }
+        let rules = PairingRules::V1;
+        if let Some(ttl) = flag(w, "--ttl") {
+            let ok = ttl
+                .parse::<i64>()
+                .is_ok_and(|n| (rules.ttl_min_s..=rules.ttl_max_s).contains(&n));
+            if !ok {
+                return Err(Fail::Error(format!(
+                    "--ttl is a whole number of seconds from {} to {}",
+                    rules.ttl_min_s, rules.ttl_max_s
+                )));
+            }
+        }
+        return Ok(());
+    }
+    // The one plain word of `join` (its only option, `--label`, takes one value).
+    let mut i = 1;
+    while w.get(i).is_some_and(|x| x == "--label") {
+        i += 2;
+    }
+    let text = w.get(i).map_or("", String::as_str);
+    endpoint::parse(text, TlsRequirement::Required)
+        .map(|_| ())
+        .map_err(|r| Fail::Error(format!("the endpoint is refused: {}", r.code())))
 }
 
 /// `responsibilities`: one line per recorded responsibility (read-only, no owner token).
@@ -2144,6 +2306,13 @@ fn responsibility_show(core: &Core, w: &[String]) -> Out {
     Ok(())
 }
 
+/// What `pair start` and `join` answer when the config has no `pairing on` line.
+const PAIRING_OFF: &str =
+    "refused: pairing is off (no `pairing on` line in the config); nothing was opened";
+/// What `pair start` and `join` answer once every check passed: this build cannot carry them.
+const PAIRING_TRANSPORT_ABSENT: &str =
+    "refused: the pairing transport is not in this build (Slice 8c); nothing was written";
+
 /// What the responsibility commands answer when the config has no `responsibilities on` line.
 const RESPONSIBILITIES_OFF: &str = "refused: responsibilities are off (no `responsibilities on` line in the config); nothing was opened";
 
@@ -2193,6 +2362,7 @@ fn run() -> Out {
     {
         return Err(Fail::Refused(RESPONSIBILITIES_OFF.into()));
     }
+    check_pairing_words(&settings, &a.words)?;
     let mut core = Core::open(
         db.to_str()
             .ok_or_else(|| Fail::Error("the path is not UTF-8".into()))?,
