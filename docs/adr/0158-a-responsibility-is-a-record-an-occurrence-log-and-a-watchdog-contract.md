@@ -203,3 +203,30 @@ command, config line, Desk card or real host reaches it, and its only network te
   descriptor: a swap of the name between a check and the open cannot change the file read; review R320 N1), and the
   intent transaction of the transition arm judges the raw instant for expiry and revocation (review R320 N2).
   Owner-reserved and not built: any live wiring (CLI, Desk, a real host or token) and an https handshake.
+
+## Asset purchase prep (Slice 7g)
+
+Work #322 builds the asset purchase-prep preview certified by #308 (`APPROVE_SLICE7G_SPEC`) as library code in
+`endora-foundation`, with no command, config line, Desk key, adapter wiring or schema step.
+
+- **One generic mechanism.** `domain::asset` (pure `std` plus the kernel) holds a generalized asset book: assets with a
+  consumable kind and structured requirements, a shared spare stock, and a hash-chained replacement log that only an
+  owner-confirmed `record_install` extends. `verify_candidate` decides fit from structured fields alone (free text is
+  never read for a decision and never copied onto a card); `assess_asset` combines live readings with the age clock;
+  `evaluate` batches due assets by exact spec (requirements sorted by attribute and operator, `one_of` values in
+  canonical order) and by maintenance visit, and shares ONE pool of verified spares between every line of a poll.
+- **Informational only.** Every card and event carries the effect class `idempotent_informational`. There is no cart,
+  checkout, payment, order or network call: the owner buys. Purchases, vendor checkout, live sensor and hardware
+  queries, and the CLI and Desk wiring stay owner-reserved.
+- **The compiled contract, unchanged.** The event document passes the compiled `check_source` (six keys,
+  `MAX_SOURCE_EVENTS`, `MAX_EVENT_TEXT`, a future `generated_at` is stale) and its dedupe key is the compiled
+  `event_key`. `CompiledWatch` applies the venue and city filter of `read_source`, and a revocation in milliseconds
+  holds from the Epoch second `ceil(revoked_ms / 1000)`, which is exactly `revoked_ms <= now_s * 1000`.
+- **The book file.** It is read and written only through `Beneath` (`O_NOFOLLOW` at every step, `O_NONBLOCK` on the
+  last, `O_EXCL` to create): a plain file owned by the caller with mode `0600`, never followed through a link, never
+  overwritten. Its spares and replacements are scrubbed before it is loaded or dumped.
+- **Scrubber hardening.** The kernel's `names_a_secret_name` checks secret endings per word as well as on the whole
+  name (with digit suffixes), and `structured_secret_rules` splits a bearer word glued by `=` and scans every link of a
+  text for credentials. `scrub_secrets` is unchanged.
+- **No schema step.** The replacement history lives in the owner's book file; revisit when the owner wants it inside
+  `core.db` backups or replicated to a peer node.

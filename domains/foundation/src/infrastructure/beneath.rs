@@ -117,6 +117,118 @@ impl Beneath {
     }
 }
 
+impl Beneath {
+    /// Walks every part but the last as a real directory (never a link) and returns the directory
+    /// that holds the last part.
+    #[cfg(unix)]
+    fn parent_of<'p>(
+        &self,
+        parts: &[&'p str],
+    ) -> io::Result<(Option<rustix::fd::OwnedFd>, &'p str)> {
+        use rustix::fd::AsFd;
+        use rustix::fs::{Mode, OFlags, openat};
+        let invalid = || io::Error::new(io::ErrorKind::InvalidInput, "not a plain path part");
+        let Some((last, dirs)) = parts.split_last() else {
+            return Err(invalid());
+        };
+        if !parts.iter().all(|p| part_ok(p)) {
+            return Err(invalid());
+        }
+        let walk = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+        let mut held: Option<rustix::fd::OwnedFd> = None;
+        for part in dirs {
+            let at = held.as_ref().map_or_else(|| self.root.as_fd(), AsFd::as_fd);
+            held = Some(openat(at, *part, walk, Mode::empty())?);
+        }
+        Ok((held, last))
+    }
+
+    /// Creates the NEW file named by `parts` with `mode`, write only: every part but the last must
+    /// be a real directory, and the last must not exist at all (`O_CREAT | O_EXCL | O_NOFOLLOW`), so
+    /// an existing file, a link (even a dangling one) or a pipe is never opened or overwritten.
+    ///
+    /// # Errors
+    /// `InvalidInput` for a part that is not a plain name; `AlreadyExists` (or the operating
+    /// system's link error) when the entry exists; otherwise the operating system's error.
+    #[cfg(unix)]
+    pub fn create_new(&self, parts: &[&str], mode: u32) -> io::Result<File> {
+        use rustix::fd::AsFd;
+        use rustix::fs::{Mode, OFlags, RawMode, openat};
+        let (held, last) = self.parent_of(parts)?;
+        let at = held.as_ref().map_or_else(|| self.root.as_fd(), AsFd::as_fd);
+        let flags = OFlags::WRONLY
+            | OFlags::CREATE
+            | OFlags::EXCL
+            | OFlags::NOFOLLOW
+            | OFlags::NOCTTY
+            | OFlags::CLOEXEC;
+        // The permission bits only: `RawMode` is `u16` on macOS and `u32` on Linux, so the cast
+        // is how one signature builds on both (rustix drops bits it has no flag for).
+        let bits = (mode & 0o7777) as RawMode;
+        Ok(File::from(openat(
+            at,
+            last,
+            flags,
+            Mode::from_raw_mode(bits),
+        )?))
+    }
+
+    /// The same, without `openat`: each step is checked by name (best effort).
+    ///
+    /// # Errors
+    /// As the unix form.
+    #[cfg(not(unix))]
+    pub fn create_new(&self, parts: &[&str], _mode: u32) -> io::Result<File> {
+        let invalid = || io::Error::new(io::ErrorKind::InvalidInput, "not a plain path part");
+        let Some((last, dirs)) = parts.split_last() else {
+            return Err(invalid());
+        };
+        if !parts.iter().all(|p| part_ok(p)) {
+            return Err(invalid());
+        }
+        let mut path = self.root.clone();
+        for part in dirs {
+            path.push(part);
+            if !std::fs::symlink_metadata(&path)?.is_dir() {
+                return Err(io::Error::other("a link is not followed"));
+            }
+        }
+        path.push(last);
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+    }
+
+    /// Removes the entry named by `parts` (a file this process just created and failed to fill),
+    /// walking the directories as [`Beneath::create_new`] does.
+    ///
+    /// # Errors
+    /// As [`Beneath::create_new`].
+    #[cfg(unix)]
+    pub fn remove_file(&self, parts: &[&str]) -> io::Result<()> {
+        use rustix::fd::AsFd;
+        use rustix::fs::{AtFlags, unlinkat};
+        let (held, last) = self.parent_of(parts)?;
+        let at = held.as_ref().map_or_else(|| self.root.as_fd(), AsFd::as_fd);
+        unlinkat(at, last, AtFlags::empty())?;
+        Ok(())
+    }
+
+    /// The same, without `openat` (best effort).
+    ///
+    /// # Errors
+    /// The operating system's error.
+    #[cfg(not(unix))]
+    pub fn remove_file(&self, parts: &[&str]) -> io::Result<()> {
+        let mut path = self.root.clone();
+        for part in parts {
+            path.push(part);
+        }
+        std::fs::remove_file(path)
+    }
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;

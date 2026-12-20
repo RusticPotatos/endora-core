@@ -26,9 +26,10 @@ serde_json = "1"
 
 # Process-lifetime `flock` on the holder files (`infrastructure/holders.rs`), through rustix's safe
 # API (the workspace forbids `unsafe`). Already in the lock file at 0.38.44 (the terminal client
-# uses it): no new crate.
+# uses it): no new crate. `process` gives the caller's uid for the asset book owner check
+# (`infrastructure/asset_book.rs`); a feature, not a crate, so `Cargo.lock` does not change.
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "0.38", default-features = false, features = ["fs", "std"] }
+rustix = { version = "0.38", default-features = false, features = ["fs", "process", "std"] }
 
 [lints]
 workspace = true

@@ -158,86 +158,224 @@ fn names_a_secret(name: &str) -> bool {
 /// token cap. Callers pass it to [`names_a_secret_key`] when their documents may carry one.
 pub const BUDGET_MAX_TOKENS: &str = "budget.max_tokens";
 
+/// The words only a secret goes by: a key that holds one of them as a whole word (or the word and
+/// a digit suffix, `token2`) names a secret.
+const SECRET_WORDS: [&str; 21] = [
+    "password",
+    "passwd",
+    "passphrase",
+    "pwd",
+    "pass",
+    "secret",
+    "secrets",
+    "token",
+    "tokens",
+    "apikey",
+    "credential",
+    "credentials",
+    "auth",
+    "authorization",
+    "cookie",
+    "cookies",
+    "bearer",
+    "key",
+    "keys",
+    "privatekey",
+    "accesskey",
+];
+
+/// The long secret words a run-together name may end in (`dbpassword`, `clientsecret`).
+const SECRET_ENDINGS: [&str; 14] = [
+    "password",
+    "passwords",
+    "passwd",
+    "passphrase",
+    "secret",
+    "token",
+    "tokens",
+    "apikey",
+    "accesskey",
+    "secretkey",
+    "privatekey",
+    "sessionid",
+    "credential",
+    "credentials",
+];
+
 /// Whether a key of a structured document (a dotted path; its last segment is judged) names a
 /// secret, so its value must never be written or shown. A sibling of the free-text rule that
 /// [`scrub_secrets`] uses, never a change to it: a log line's `tokens=500` stays readable there,
-/// while here a key is judged by every word in it (split on punctuation and at camelCase), the
-/// plural `tokens` counts, and a word that ends in a long secret word (`dbpassword`) counts too.
-/// Trailing digits of a word are ignored (`secret1`), and the words of the segment are also judged
-/// run together (`pass_word`, `sessionId`, `private_key`).
-/// Only a path named exactly in `exempt_paths` (such as [`BUDGET_MAX_TOKENS`]) is let through.
+/// while here a key is judged by [`names_a_secret_name`]. Only a path named exactly in
+/// `exempt_paths` (such as [`BUDGET_MAX_TOKENS`]) is let through.
 #[must_use]
 pub fn names_a_secret_key(path: &str, exempt_paths: &[&str]) -> bool {
-    const LONG: [&str; 12] = [
-        "password",
-        "passwords",
-        "passwd",
-        "secret",
-        "token",
-        "tokens",
-        "apikey",
-        "credential",
-        "credentials",
-        "privatekey",
-        "secretkey",
-        "sessionid",
-    ];
-    const SHORT: [&str; 10] = [
-        "pass",
-        "pwd",
-        "key",
-        "keys",
-        "auth",
-        "authorization",
-        "cookie",
-        "cookies",
-        "secrets",
-        "bearer",
-    ];
     if exempt_paths.contains(&path) {
         return false;
     }
     let last = path.rsplit('.').next().unwrap_or(path);
-    let words: Vec<String> = key_words(last)
-        .into_iter()
-        .map(|word| {
-            word.trim_end_matches(|c: char| c.is_ascii_digit())
-                .to_owned()
-        })
-        .filter(|word| !word.is_empty())
-        .collect();
-    let joined = words.concat();
-    let long = |word: &str| LONG.iter().any(|long| word.ends_with(long));
-    words
-        .iter()
-        .any(|word| SHORT.contains(&word.as_str()) || long(word))
-        || long(&joined)
+    names_a_secret_name(last)
 }
 
-/// A key's words, lower-cased: split on every non-alphanumeric and where a lower-case letter or
-/// digit is followed by an upper-case one (`accessToken` is `access`, `token`).
-fn key_words(key: &str) -> Vec<String> {
+/// Whether one name (a whole key, not a path) names a secret. Its words are split on punctuation
+/// and at camelCase, and again with a split at the end of an upper-case run (`HTTPAuth` is `http`,
+/// `auth`; `OAuth2Key` is `o`, `auth2`, `key`); the name is judged by both word lists, so an
+/// upper-case run before a lower-case letter cannot hide a secret word (`API_KEYs`, `SESSIONId`).
+/// The name is secret when any word is a secret word, with or without a digit
+/// suffix (`tokens`, `token2`), or when any word, or the whole name run together, ends in a long
+/// secret word, with or without a digit suffix (`dbpassword`, `dbpassword2`, `dbpassword2_extra`,
+/// `my-client-secret3`); the words are also judged run together with the digits of each dropped
+/// (`pass_word`, `session_1_id`). `monkey`, `keyboard`, `bypass`, `author` and `passenger` are not secret.
+#[must_use]
+pub fn names_a_secret_name(name: &str) -> bool {
+    let flat: String = name
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    ends_in_secret(&flat)
+        || [true, false]
+            .into_iter()
+            .any(|split_acronyms| words_name_a_secret(&key_words(name, split_acronyms)))
+}
+
+/// Whether one word list of a name holds a secret word, or ends, run together, in a long secret word.
+fn words_name_a_secret(words: &[String]) -> bool {
+    let joined: String = words
+        .iter()
+        .map(|word| word.trim_end_matches(|c: char| c.is_ascii_digit()))
+        .collect();
+    ends_in_secret(&joined)
+        || words.iter().any(|word| {
+            let bare = word.trim_end_matches(|c: char| c.is_ascii_digit());
+            SECRET_WORDS.contains(&word.as_str())
+                || SECRET_WORDS.contains(&bare)
+                || ends_in_secret(word)
+        })
+}
+
+/// Whether `word` (lower-case), or `word` without its digit suffix, ends in a long secret word.
+fn ends_in_secret(word: &str) -> bool {
+    let bare = word.trim_end_matches(|c: char| c.is_ascii_digit());
+    SECRET_ENDINGS
+        .iter()
+        .any(|end| word.ends_with(end) || bare.ends_with(end))
+}
+
+/// A key's words, lower-cased: split on every non-alphanumeric, where a lower-case letter or digit
+/// is followed by an upper-case one (`accessToken` is `access`, `token`), and, with `split_acronyms`,
+/// where an upper-case run ends before an upper-case letter that starts a lower-case word
+/// (`HTTPAuth` is `http`, `auth`).
+fn key_words(key: &str, split_acronyms: bool) -> Vec<String> {
+    let chars: Vec<char> = key.chars().collect();
     let mut words = Vec::new();
     let mut word = String::new();
-    let mut prev_lower = false;
-    for c in key.chars() {
+    for (i, &c) in chars.iter().enumerate() {
         if !c.is_ascii_alphanumeric() {
             if !word.is_empty() {
                 words.push(std::mem::take(&mut word));
             }
-            prev_lower = false;
             continue;
         }
-        if c.is_ascii_uppercase() && prev_lower {
-            words.push(std::mem::take(&mut word));
+        if c.is_ascii_uppercase() && !word.is_empty() {
+            let before = chars[i - 1];
+            let after = chars.get(i + 1).copied().unwrap_or(' ');
+            if before.is_ascii_lowercase()
+                || before.is_ascii_digit()
+                || (split_acronyms && before.is_ascii_uppercase() && after.is_ascii_lowercase())
+            {
+                words.push(std::mem::take(&mut word));
+            }
         }
-        prev_lower = c.is_ascii_lowercase() || c.is_ascii_digit();
         word.push(c.to_ascii_lowercase());
     }
     if !word.is_empty() {
         words.push(word);
     }
     words
+}
+
+/// What ends a word when a structured value's text is scanned for a credential's shape.
+const STRUCTURED_ENDERS: &str = " \t\r\n\"'<>(){}[],;\\=?&:/#@|";
+
+/// The rule names a structured value's text (a string in a card, a book or a key) trips, sorted and
+/// unique; empty means clean. A sibling of [`scrub_secrets`] for structured data, never a change to
+/// it. The rules: `pem_header` (a private key's armour line, any case), `url_credentials` (a link
+/// with `user:password@`, judged for every link in the text, not only the first),
+/// `bearer_token` (a word of 16 or more base64 or URL-safe characters after the word `Bearer`, also
+/// when `Bearer` is glued to a name by `=`, as in `token=Bearer ...`; the credential's own `/` and `=`
+/// padding stay inside it), and the shapes of [`classify_secret_token`] (`aws_key`,
+/// `api_key_shape`, `github_token`, `slack_token`, `stripe_key`, `google_key`, `jwt`). Pure `std`,
+/// no pattern language.
+#[must_use]
+pub fn structured_secret_rules(text: &str) -> Vec<&'static str> {
+    let mut found: Vec<&'static str> = Vec::new();
+    let lower = text.to_lowercase();
+    if lower.contains("-----begin")
+        || lower.contains("-----end")
+        || lower.contains("private key-----")
+    {
+        found.push("pem_header");
+    }
+    if link_has_credentials(text) {
+        found.push("url_credentials");
+    }
+    let enders = |c: char| STRUCTURED_ENDERS.contains(c);
+    for word in text.split(enders).filter(|w| !w.is_empty()) {
+        if let Some(rule) = classify_secret_token(word).map(rule_name) {
+            found.push(rule);
+        }
+    }
+    // A base64 bearer credential may hold `/` and end in `=` padding: here those two do not split.
+    let bearer_enders = |c: char| c != '/' && c != '=' && STRUCTURED_ENDERS.contains(c);
+    let mut previous = String::new();
+    for word in text.split(bearer_enders).filter(|w| !w.is_empty()) {
+        let shaped = word.chars().count() >= 16
+            && word
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "._~+-=/".contains(c));
+        if previous == "bearer" && shaped {
+            found.push("bearer_token");
+        }
+        // `token=Bearer` is one word here: the scheme is what follows the last `=`.
+        previous = word.rsplit('=').next().unwrap_or(word).to_lowercase();
+    }
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
+/// The structured rule name of a [`classify_secret_token`] label.
+fn rule_name(label: &'static str) -> &'static str {
+    match label {
+        "an AWS access key" => "aws_key",
+        "an API key" => "api_key_shape",
+        "a GitHub token" => "github_token",
+        "a Slack token" => "slack_token",
+        "a Stripe key" => "stripe_key",
+        "a Google API key" => "google_key",
+        _ => "jwt",
+    }
+}
+
+/// Whether any link in `text` carries credentials (`scheme://user:password@host`): every `://` is
+/// judged, so a clean link before it does not hide a later one.
+fn link_has_credentials(text: &str) -> bool {
+    let mut rest = text;
+    while let Some(at) = rest.find("://") {
+        let after = &rest[at + 3..];
+        let end = after
+            .find(|c: char| " \t\r\n/?#\"'<>".contains(c))
+            .unwrap_or(after.len());
+        let authority = &after[..end];
+        if authority
+            .rfind('@')
+            .is_some_and(|cut| cut > 0 && authority[..cut].contains(':'))
+        {
+            return true;
+        }
+        rest = &after[end..];
+    }
+    false
 }
 
 /// A line with the credentials of each link in it (`https://user:password@host`) replaced: what

@@ -2,6 +2,7 @@
 
 pub mod accept;
 pub mod actor;
+pub mod asset;
 pub mod contract;
 pub mod decide;
 pub mod diagnosis;
