@@ -3,7 +3,8 @@
 #   sh scripts/check-docs.sh [ROOT]            ROOT defaults to the repository root
 #   RUN_EXAMPLE=target/debug/endora-foundation sh scripts/check-docs.sh   also runs examples/a-observe/run.sh
 # Exit 0 if every check passes; otherwise prints one `FAIL ...` line per problem and exits 1.
-# Not wired into CI on purpose (a workflow change is a separate decision).
+# Not wired into CI on purpose (a workflow change is a separate decision); scripts/gate.sh requires it by name
+# (the check-docs row of scripts/required-checks.txt).
 #
 # What it checks
 #   1. status    every non-ADR doc (README.md, AGENTS.md, CONTRIBUTING.md, docs/**, examples/**, deploy/**) starts with

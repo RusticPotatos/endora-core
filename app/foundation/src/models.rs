@@ -853,32 +853,51 @@ mod tests {
         }
     }
 
-    /// A mock that answers one connection with `reply`, `pause` between bytes when given.
-    fn serve_once(reply: Vec<u8>, pause: Option<Duration>) -> u16 {
+    /// A mock that answers one connection with `reply` at once, then closes it.
+    fn serve_once(reply: Vec<u8>) -> u16 {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
         std::thread::spawn(move || {
             if let Ok((mut s, _)) = l.accept() {
                 let mut b = [0u8; 2048];
                 let _ = s.read(&mut b);
-                match pause {
-                    None => {
-                        let _ = s.write_all(&reply);
-                    }
-                    Some(p) => {
-                        for byte in reply {
-                            if s.write_all(&[byte]).is_err() {
-                                return;
-                            }
-                            std::thread::sleep(p);
+                let _ = s.write_all(&reply);
+            }
+        });
+        port
+    }
+
+    /// A mock that never finishes its reply and never closes on its own: after the request it sends
+    /// `trickle` one byte every `gap` and then repeats the last byte (nothing at all when `trickle` is
+    /// empty: a silent server), until the returned sender is dropped. Only the client's own limits can
+    /// end the exchange, so the outcome never depends on how either thread is scheduled.
+    fn serve_stalled(trickle: Vec<u8>, gap: Duration) -> (u16, std::sync::mpsc::Sender<()>) {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        std::thread::spawn(move || {
+            if let Ok((mut s, _)) = l.accept() {
+                let mut b = [0u8; 2048];
+                let _ = s.read(&mut b);
+                let last = trickle.last().copied();
+                let mut bytes = trickle.into_iter().chain(std::iter::from_fn(move || last));
+                loop {
+                    if let Some(byte) = bytes.next() {
+                        if s.write_all(&[byte]).is_err() {
+                            return;
                         }
-                        // Hold the connection open: a silent server never closes on its own.
-                        std::thread::sleep(Duration::from_secs(2));
+                    }
+                    // The wait between bytes is the release check: a drop ends it at once.
+                    if !matches!(
+                        held.recv_timeout(gap),
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                    ) {
+                        return;
                     }
                 }
             }
         });
-        port
+        (port, release)
     }
 
     fn ok_reply(server: &str, body: &str) -> Vec<u8> {
@@ -898,51 +917,83 @@ mod tests {
         }
     }
 
+    /// A 200 ms read timeout under a 30 s total budget: only the read timeout can cut a silent server.
+    fn read_timeout_cuts() -> Limits {
+        Limits {
+            connect: Duration::from_secs(5),
+            read: Duration::from_millis(200),
+            total: Duration::from_secs(30),
+            max_body: 1024,
+        }
+    }
+
+    /// A 600 ms total budget under a 30 s read timeout: only the deadline can cut a server that keeps
+    /// sending, however late a loaded runner wakes either thread (each read waits until the deadline).
+    fn deadline_cuts() -> Limits {
+        Limits {
+            connect: Duration::from_secs(5),
+            read: Duration::from_secs(30),
+            total: Duration::from_millis(600),
+            max_body: 1024,
+        }
+    }
+
+    /// Budgets no ready loopback reply can reach, so the size and header rules decide alone.
+    fn roomy() -> Limits {
+        Limits {
+            connect: Duration::from_secs(5),
+            read: Duration::from_secs(30),
+            total: Duration::from_secs(30),
+            max_body: 1024,
+        }
+    }
+
+    // Each case gets limits where only the limit under test can bind (a 50x margin or more) and a mock that
+    // waits for the client, never a race between a server sleep and a client timeout: with the old shared
+    // 200 ms read / 600 ms total, a 50 ms server sleep that overran 200 ms on a loaded macOS runner turned
+    // the dribble's DEADLINE_EXCEEDED into READ_TIMEOUT (PR #52 CI, first run).
     #[test]
     fn slow_silent_and_oversized_replies_are_cut() {
-        let silent = serve_once(Vec::new(), Some(Duration::from_secs(5)));
+        let (silent, _release_silent) = serve_stalled(Vec::new(), Duration::from_secs(1));
+        let lim = read_timeout_cuts();
         let started = Instant::now();
-        let e = http_get(silent, "/v1/models", &fast()).err().unwrap();
+        let e = http_get(silent, "/v1/models", &lim).err().unwrap();
         assert_eq!(e.1, "READ_TIMEOUT");
-        assert!(started.elapsed() < Duration::from_secs(2));
-        let dribble = serve_once(
-            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}".to_vec(),
-            Some(Duration::from_millis(50)),
+        assert!(started.elapsed() < lim.total);
+        let (dribble, _release_dribble) = serve_stalled(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nX-Pad: a".to_vec(),
+            Duration::from_millis(20),
         );
-        let e = http_get(dribble, "/v1/models", &fast()).err().unwrap();
+        let lim = deadline_cuts();
+        let started = Instant::now();
+        let e = http_get(dribble, "/v1/models", &lim).err().unwrap();
         assert_eq!(e.1, "DEADLINE_EXCEEDED");
-        let chunked_big = serve_once(
-            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n800\r\n".to_vec(),
-            None,
-        );
-        let e = http_get(chunked_big, "/v1/models", &fast()).err().unwrap();
+        assert!(started.elapsed() >= lim.total);
+        let chunked_big =
+            serve_once(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n800\r\n".to_vec());
+        let e = http_get(chunked_big, "/v1/models", &roomy()).err().unwrap();
         assert_eq!(e.1, "BODY_TOO_LARGE");
-        let streamed = serve_once(
-            [b"HTTP/1.1 200 OK\r\n\r\n".to_vec(), vec![b'x'; 4000]].concat(),
-            None,
-        );
-        let e = http_get(streamed, "/v1/models", &fast()).err().unwrap();
+        let streamed = serve_once([b"HTTP/1.1 200 OK\r\n\r\n".to_vec(), vec![b'x'; 4000]].concat());
+        let e = http_get(streamed, "/v1/models", &roomy()).err().unwrap();
         assert_eq!(e.1, "BODY_TOO_LARGE");
         let ok = serve_once(
             b"HTTP/1.1 200 OK\r\nServer: BaseHTTP/0.6\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n{}\r\n0\r\n\r\n".to_vec(),
-            None,
         );
-        let r = http_get(ok, "/v1/models", &fast()).ok().unwrap();
+        let r = http_get(ok, "/v1/models", &roomy()).ok().unwrap();
         assert_eq!(r.body, b"{}");
         assert_eq!(r.server, "BaseHTTP/0.6");
         let dup = serve_once(
             b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 2\r\n\r\n{}".to_vec(),
-            None,
         );
         assert_eq!(
-            http_get(dup, "/", &fast()).err().unwrap().1,
+            http_get(dup, "/", &roomy()).err().unwrap().1,
             "HEADER_INVALID"
         );
         let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = closed.local_addr().unwrap().port();
         drop(closed);
         assert_eq!(
-            http_get(port, "/", &fast()).err().unwrap().1,
+            http_get(port, "/", &roomy()).err().unwrap().1,
             "CONNECT_FAILED"
         );
     }
@@ -950,29 +1001,23 @@ mod tests {
     #[test]
     fn port_8080_names_both_candidates_unless_a_fingerprint_hints() {
         let lim = fast();
-        let both = serve_once(ok_reply("", r#"{"data":[{"id":"m"}]}"#), None);
+        let both = serve_once(ok_reply("", r#"{"data":[{"id":"m"}]}"#));
         let r = discover(
             &[("llama-or-mlx".into(), format!("127.0.0.1:{both}"))],
             &lim,
         );
         assert_eq!(r[0].identity, "ambiguous");
         assert_eq!(r[0].models[0].label.as_deref(), Some("openai-compat-1"));
-        let mlx = serve_once(
-            ok_reply(
-                "Server: BaseHTTP/0.6 Python\r\n",
-                r#"{"data":[{"id":"m"}]}"#,
-            ),
-            None,
-        );
+        let mlx = serve_once(ok_reply(
+            "Server: BaseHTTP/0.6 Python\r\n",
+            r#"{"data":[{"id":"m"}]}"#,
+        ));
         let r = discover(&[("llama-or-mlx".into(), format!("127.0.0.1:{mlx}"))], &lim);
         assert_eq!((r[0].identity, r[0].basis), ("mlx-lm", "fingerprint-hint"));
-        let conflict = serve_once(
-            ok_reply(
-                "Server: BaseHTTP/0.6\r\n",
-                r#"{"data":[{"id":"m","owned_by":"llamacpp"}]}"#,
-            ),
-            None,
-        );
+        let conflict = serve_once(ok_reply(
+            "Server: BaseHTTP/0.6\r\n",
+            r#"{"data":[{"id":"m","owned_by":"llamacpp"}]}"#,
+        ));
         let r = discover(
             &[("llama-or-mlx".into(), format!("127.0.0.1:{conflict}"))],
             &lim,

@@ -132,7 +132,7 @@ node scripts/check-nothing-personal.mjs >$L/personal.log 2>&1 && echo personal-o
 sh scripts/check-collection-parity.sh >$L/parity.log 2>&1 && echo parity-ok || { echo parity-FAIL; exit 1; }
 # The bundle's isolation check and its pins, run by name: a check missing from the manifest, a
 # script that is not there, or a stub that prints nothing fails here, never shrinks the gate.
-sh scripts/check-required.sh --require isolation --require isolation-self-test --require sources --require sources-self-test --require required-self-test --require core-origin --require core-origin-self-test --require image-workflow --require image-privacy --require gen-third-party-notices --require personal-values-guard --require owner-values-checker --require values-compat --require owner-value-exceptions --require gate-failset scripts/required-checks.txt >$L/required.log 2>&1; r=$?
+sh scripts/check-required.sh --require isolation --require isolation-self-test --require sources --require sources-self-test --require required-self-test --require core-origin --require core-origin-self-test --require image-workflow --require image-privacy --require gen-third-party-notices --require personal-values-guard --require owner-values-checker --require values-compat --require owner-value-exceptions --require gate-failset --require check-docs --require drift-check --require drift-check-self-test scripts/required-checks.txt >$L/required.log 2>&1; r=$?
 sed 's/^/required: /' $L/required.log; [ $r = 0 ] && echo required-ok || { echo required-FAIL; exit 1; }
 git diff --check && echo diff-ok
 [ $tst = 0 ] || exit 1
