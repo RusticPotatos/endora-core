@@ -5,6 +5,9 @@
 //! The one exception (work #267) is off by default: with `owner-submit on`, the owner routes are
 //! dispatched between the login check and the method gate (`owner_http`), and only they may read a
 //! body. With the flag off this module answers every request exactly as before.
+//!
+//! The other (work #343) is the stateless loopback trust seam under `/api/v1/trust/` (`trust_http`),
+//! dispatched first: it is the only other place a `POST` is read, and only from this host.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -18,6 +21,7 @@ use crate::owner_http::{self, OwnerStep};
 use crate::owner_wire;
 use crate::pages;
 use crate::ports::ReadError;
+use crate::trust_http::{self, TrustStep};
 
 /// What the one policy line says: no script, no frame, no form, nothing from elsewhere.
 pub const CSP: &str = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -77,6 +81,7 @@ impl Response {
             413 => "Content Too Large",
             414 => "URI Too Long",
             415 => "Unsupported Media Type",
+            422 => "Unprocessable Content",
             429 => "Too Many Requests",
             431 => "Request Header Fields Too Large",
             500 => "Internal Server Error",
@@ -317,6 +322,27 @@ fn read_body(
     Ok(body)
 }
 
+/// The trust seam's answer (work #343), if the request is in its namespace: loopback only, before
+/// the login list and the method gate, and it reads a body only after its own gate on the head.
+fn trust_answer(
+    s: &mut TcpStream,
+    arrived: &[u8],
+    head: &owner_wire::Head,
+    peer_loopback: bool,
+    started: std::time::Instant,
+    limits: ServerLimits,
+) -> Option<Response> {
+    match trust_http::before_body(head, peer_loopback) {
+        TrustStep::NotTrust => None,
+        TrustStep::Answer(r) => Some(r),
+        TrustStep::NeedBody(want) => Some(match read_body(s, arrived, want, started, limits) {
+            Ok(body) => trust_http::with_body(head, peer_loopback, &body),
+            Err(400) => trust_http::length_mismatch(),
+            Err(_) => trust_http::timeout(),
+        }),
+    }
+}
+
 fn handle(mut s: TcpStream, peer_loopback: bool, desk: &Desk, limits: ServerLimits) {
     let _ = s.set_nonblocking(false);
     let _ = s.set_read_timeout(Some(limits.read_timeout));
@@ -346,16 +372,20 @@ fn handle(mut s: TcpStream, peer_loopback: bool, desk: &Desk, limits: ServerLimi
     };
     let (resp, head_only) = match owner_wire::parse_head(head) {
         Ok(h) => {
-            let resp = match owner_http::before_body(desk, &h, peer_loopback) {
-                OwnerStep::NotOwner => respond(desk, &legacy_request(&h)),
-                OwnerStep::Answer(r) => r,
-                OwnerStep::NeedBody(want) => {
-                    match read_body(&mut s, &buf[end + 4..], want, started, limits) {
-                        Ok(body) => owner_http::with_body(desk, &h, peer_loopback, body),
-                        Err(400) => owner_http::length_mismatch(),
-                        Err(_) => Response::text(408, "request timeout\n"),
+            let trust = trust_answer(&mut s, &buf[end + 4..], &h, peer_loopback, started, limits);
+            let resp = match trust {
+                Some(r) => r,
+                None => match owner_http::before_body(desk, &h, peer_loopback) {
+                    OwnerStep::NotOwner => respond(desk, &legacy_request(&h)),
+                    OwnerStep::Answer(r) => r,
+                    OwnerStep::NeedBody(want) => {
+                        match read_body(&mut s, &buf[end + 4..], want, started, limits) {
+                            Ok(body) => owner_http::with_body(desk, &h, peer_loopback, body),
+                            Err(400) => owner_http::length_mismatch(),
+                            Err(_) => Response::text(408, "request timeout\n"),
+                        }
                     }
-                }
+                },
             };
             (resp, h.method == "HEAD")
         }

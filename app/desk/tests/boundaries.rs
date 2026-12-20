@@ -161,11 +161,13 @@ fn the_method_gate_comes_before_any_route_and_only_get_and_head_pass() {
         .expect("the route call");
     assert!(gate < route_call);
     // No other method word is handled anywhere, except `POST` in the owner gate's route table
-    // (work #267: `owner_policy.rs` says which owner route takes which method). `http.rs` keeps the
+    // (work #267: `owner_policy.rs` says which owner route takes which method) and in the trust seam's
+    // own route table (work #343: `trust_http.rs`). `http.rs` keeps the
     // single method gate and never names it.
     for (name, text) in src() {
         for m in ["\"POST\"", "\"PUT\"", "\"DELETE\"", "\"PATCH\""] {
-            let allowed = m == "\"POST\"" && name == "owner_policy.rs";
+            let allowed =
+                m == "\"POST\"" && ["owner_policy.rs", "trust_http.rs"].contains(&name.as_str());
             assert!(allowed || !text.contains(m), "{name} mentions {m}");
         }
     }

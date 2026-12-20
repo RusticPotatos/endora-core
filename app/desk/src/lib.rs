@@ -10,6 +10,9 @@
 //!   off by default (work #267, `owner-submit on`): the owner may preview, then confirm, one
 //!   bounded repair task, which the Desk writes into its own inbox for a host promoter to judge
 //!   again (`owner_*`, `spool_inbox`, `reader_receipt`, `entropy_urandom`);
+//! - the one other exception (work #343) is a stateless, loopback-only seam, `trust_http`: it takes
+//!   a trust record in the request, runs one of Core's pure trust rules on it and answers with the
+//!   decision or the updated record; it stores nothing and reaches nothing;
 //! - it never writes to Core: the advisor stores into its own `desk.db`, and nothing reads that
 //!   back into an action;
 //! - it adds no third-party crate.
@@ -49,4 +52,5 @@ pub mod responsibilities;
 pub mod spool_inbox;
 pub mod store;
 pub mod task_receipt;
+pub mod trust_http;
 pub mod view;
