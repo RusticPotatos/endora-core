@@ -16,6 +16,7 @@ pub mod repair;
 pub mod responsibility;
 pub mod source_url;
 pub mod tiered_policy;
+pub mod trust_progression;
 
 pub use accept::{AUTO_ACCEPT, AUTO_OBSERVE, AcceptFacts, AcceptRefusal, authorise};
 pub use actor::{Actor, ActorError, ActorKind, is_reserved};
