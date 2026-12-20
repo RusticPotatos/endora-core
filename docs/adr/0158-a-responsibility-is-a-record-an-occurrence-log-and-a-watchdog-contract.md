@@ -165,3 +165,41 @@ as library code with no command, provider client, key, adapter or Desk wiring (o
 - **Revocation is time aware** in `escalate`, `handoff_fenced` and the handoff trigger: no new effect from the
   revocation instant on, as in step 13.
 - **Restore is a page copy** (`VACUUM INTO` or an idle file copy): no row is replayed, so no restore order exists.
+
+## State-transition targets and the home-automation adapter (Slice 7e)
+
+Work #320 builds the state-transition arm and the home-automation REST adapter certified by #305 (verdict
+APPROVE_SLICE7E_SPEC), as compiled, inert library and adapter code. Nothing in the product constructs the adapter: no
+command, config line, Desk card or real host reaches it, and its only network test is an ephemeral `127.0.0.1:0` mock.
+
+- **An additive port, no schema step (B2).** `application::ports::StateTransitionTarget` (`acquire`, `submit`,
+  `read_state`) is for a target that stores a value, not a job ledger. `TargetPort` and `ReconcileStrategy` name the two
+  arms; `FencedTarget` and `FencedRuntime` are byte-identical. The new `application::fenced::TransitionRuntime` writes
+  only the existing schema step 16 tables and log, under the same guard triggers, so no migration is added.
+- **Confirmation needs a changed marker, the expected value and a trusted stamp (B4).** A job is confirmed only when the
+  target shows a new change marker (16 hex of the SHA-256 of its change id), the typed expected value, and a stamp at
+  or after the intent and at most `FUTURE_SKEW_MS` (5 s) past the runtime's clock. Such a target can never prove a call
+  unapplied, so this arm never closes `rejected_unapplied`: doubt closes `pending_or_unknown/started_unconfirmed`, and
+  a job still unsettled after the reconcile limit is escalated `reconcile_exhausted`. A started job is never resent.
+- **Revocation is time-aware (B3).** `request` and `submit` refuse at or after the revocation instant, and for a slot
+  at or after it; work before a future revocation still runs.
+- **The adapter lives in `foundation-observe/src/ha/`**, which already holds `ureq`, so the lock is unchanged and Core
+  never names the HTTP client. `EntityStateSource` (`SourceFetcher`), `EntityFactProbe` (`WorldFactProbe`) and
+  `EntityServiceTarget` (`StateTransitionTarget`) read and call one owner-configured base URL: `http://127.0.0.1:PORT`
+  or an owner-listed https host (validated, but its handshake is not modelled, so every https call is refused before a
+  socket). One fresh agent per call, no proxy, no redirect followed, a content-type check, a body cap, one total
+  deadline, no retry; the bearer token is read per call from a 0600 file of this user and no `Debug` shows it.
+  Every answer must name the entity asked for, and a `last_changed` after `last_updated` is malformed (`HA_TIME_ORDER`).
+- **Alerts land inside the compiled window (B1).** An alert event's `start_epoch` is the end of the current reminder
+  bucket counted from the transition, kept at least 60 s past the poll, so the compiled `in_window` filter keeps it
+  for every sensor age and a clock offset of up to 60 s (a 140-case sweep through the compiled tick); a source binding
+  needs a `lookahead_s` at least the source's.
+- **Hard denials.** Service domains that run code, restart the host or change automations (nine, `shell_command` to
+  `automation`) can never be allowlisted; a target is bound at construction to one entity and one allowlisted service
+  and re-checks the payload's binding before any call.
+- **Proof.** `app/foundation/tests/ha_loopback.rs` runs the 164 certified scenarios (seven groups, criteria H1 to H8)
+  against the real store and the compiled tick, the 140-case window sweep, and 11 doctored controls the scorer must
+  catch. The token file is opened through `Beneath` (no link followed, no block on a pipe, the file judged on the open
+  descriptor: a swap of the name between a check and the open cannot change the file read; review R320 N1), and the
+  intent transaction of the transition arm judges the raw instant for expiry and revocation (review R320 N2).
+  Owner-reserved and not built: any live wiring (CLI, Desk, a real host or token) and an https handshake.

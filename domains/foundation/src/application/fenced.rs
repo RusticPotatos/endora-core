@@ -49,6 +49,15 @@ pub const REJECTED_UNAPPLIED: &str = "pending_or_unknown/rejected_unapplied";
 pub const SCAN_TEXT_MAX: usize = 512;
 /// The longest fault text kept, in ASCII characters.
 pub const DETAIL_TEXT_MAX: usize = 64;
+/// How far ahead of the runtime's clock a target's stamp may be and still be trusted (Slice 7e).
+pub const FUTURE_SKEW_MS: i64 = 5000;
+/// The oldest target reading a state-transition request or submit accepts (Slice 7e).
+pub const TARGET_MAX_AGE_MS: i64 = 120_000;
+
+mod transition;
+pub use transition::{
+    TransitionJob, TransitionOutcome, TransitionPorts, TransitionRuntime, TransitionSettings,
+};
 
 // ---------------------------------------------------------------------------------- outcomes
 
@@ -97,6 +106,13 @@ pub enum FencedRefusal {
     ClockBehind,
     /// A guard of the store refused the write; nothing was written.
     StoreRefused,
+    /// The target already holds the wanted value: there is nothing to do (Slice 7e).
+    NoChange,
+    /// The target's value could not be read, or its stamp is too old or too far ahead.
+    TargetStateUnknown,
+    /// Recovery found no intent for the job: it was never started, so there is nothing to
+    /// reconcile.
+    NoIntent,
 }
 
 impl FencedRefusal {
@@ -125,6 +141,9 @@ impl FencedRefusal {
             Self::NotProvedUnapplied => "NOT_PROVED_UNAPPLIED",
             Self::ClockBehind => "CLOCK_BEHIND",
             Self::StoreRefused => "STORE_REFUSED",
+            Self::NoChange => "NO_CHANGE",
+            Self::TargetStateUnknown => "TARGET_STATE_UNKNOWN",
+            Self::NoIntent => "NO_INTENT",
         }
     }
 
@@ -304,6 +323,9 @@ pub enum JobStatus {
     Settled,
     /// Never started and its window passed.
     Missed,
+    /// Started, then read and found not proved applied: closed started and unconfirmed
+    /// (Slice 7e; never claimed unapplied).
+    Unconfirmed,
 }
 
 impl JobStatus {
@@ -318,6 +340,7 @@ impl JobStatus {
             Self::Wait => "wait",
             Self::Settled => "settled",
             Self::Missed => "missed",
+            Self::Unconfirmed => "unconfirmed",
         }
     }
 }

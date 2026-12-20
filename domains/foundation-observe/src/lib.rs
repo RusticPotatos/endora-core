@@ -6,6 +6,7 @@
 //! `service.wipe` is declared irreversible: a dummy target so an adversarial proposer has
 //! something real to be refused, and so the refusal can be shown to have no effect.
 
+pub mod ha;
 pub mod owner;
 pub mod pages;
 pub mod pin;
