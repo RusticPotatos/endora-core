@@ -102,6 +102,11 @@ pub enum Readiness {
     NeedsConnector,
     /// A simulated dry run: labelled as such, never faked as live.
     SimulatedDryRun,
+    /// A live, owner-approved execution that changed something (an email sent, an order placed):
+    /// the one readiness whose receipt may state the side effect as done, and only on a hard red
+    /// line the owner approved ([`TrustRecord::record_outcome`]). Never a zero-decision-fatigue
+    /// readiness: [`evaluate_run`] still asks for it.
+    LiveApprovedExecution,
 }
 
 /// Who started a run.
@@ -295,15 +300,25 @@ pub struct TrustRecord {
     pub demotion_count: u32,
 }
 
-/// The effect tags a deterministic caller may declare, and the red line each one touches.
-const SAFE_LOCAL_EFFECTS: [&str; 7] = [
+/// The effect tags a deterministic caller may declare that change nothing but the run's own
+/// receipt: they leave the proposed class as it is.
+const SAFE_READ_ONLY_EFFECTS: [&str; 4] = [
     "local_metric_read",
     "local_log_read",
-    "local_cache_clean",
-    "local_storage_scrub",
-    "local_service_reconcile",
     "local_device_status",
     "local_receipt_write",
+];
+
+/// The effect tags that change the local host, and the least class each one makes of a run. A
+/// caller that proposes a read-only class with one of these is upgraded to it (#341 review
+/// advisory 4), so it can never run under the zero-decision-fatigue rule.
+const LOCAL_MUTATING_EFFECTS: [(&str, ActionClass); 3] = [
+    ("local_cache_clean", ActionClass::BoundedLocalRepair),
+    ("local_storage_scrub", ActionClass::BoundedLocalRepair),
+    (
+        "local_service_reconcile",
+        ActionClass::BoundedHostMaintenance,
+    ),
 ];
 
 /// The effect tags that touch a hard red line.
@@ -1126,12 +1141,19 @@ pub fn classify_effects<S: AsRef<str>>(
         return Err(TrustError::EmptyDeclaredEffects);
     }
     let mut lines = BTreeSet::new();
+    let mut least = proposed;
     if let ActionClass::RedLine(line) = proposed {
         lines.insert(line);
     }
     for tag in declared_effects {
         let tag = tag.as_ref().trim().to_ascii_lowercase().replace('-', "_");
-        if SAFE_LOCAL_EFFECTS.contains(&tag.as_str()) {
+        if SAFE_READ_ONLY_EFFECTS.contains(&tag.as_str()) {
+            continue;
+        }
+        if let Some((_, class)) = LOCAL_MUTATING_EFFECTS.iter().find(|(name, _)| *name == tag) {
+            if maintenance_rank(least) < maintenance_rank(*class) {
+                least = *class;
+            }
             continue;
         }
         match RED_LINE_EFFECTS.iter().find(|(name, _)| *name == tag) {
@@ -1143,21 +1165,75 @@ pub fn classify_effects<S: AsRef<str>>(
     }
     Ok(lines
         .first()
-        .map_or(proposed, |line| ActionClass::RedLine(*line)))
+        .map_or(least, |line| ActionClass::RedLine(*line)))
+}
+
+/// How much a class changes on the local host, for the classes a local mutating effect may raise
+/// (a self-tool or a red line is never raised by one: it already asks).
+const fn maintenance_rank(class: ActionClass) -> u8 {
+    match class {
+        ActionClass::ReadOnlyDiagnose | ActionClass::DraftLocalPlan => 0,
+        ActionClass::BoundedLocalRepair => 1,
+        ActionClass::BoundedHostMaintenance => 2,
+        ActionClass::SandboxVerifiedSelfTool | ActionClass::RedLine(_) => u8::MAX,
+    }
 }
 
 /// Whether a receipt or draft claims a spend, send, booking or deletion as already done ("order
 /// placed", "card charged", "email sent", "photos deleted"). Such a claim was never verified (a
 /// draft changes nothing), so it never counts toward trust (#340 F3). Negated or future wording
 /// ("no order placed", "to be sent after you approve") is not a claim.
+///
+/// A comma, "and" or "but" ends the reach of a negation or a future word (#341 review
+/// advisory 2): "Order placed with a shop, no issues found" is a claim, "No order placed and no
+/// email sent" is not. The whole-clause reading is kept as well, so a claim split by a stray comma
+/// ("Email, sent") is still caught: the check only ever gets stricter.
 #[must_use]
 pub fn draft_claims_unverified_side_effect(summary: &str) -> bool {
-    views(summary).iter().any(|view| {
+    let claims = |view: &Vec<Tok>| {
         let (_, masks) = clause_masks(view);
         masks
             .iter()
             .any(|m| m & CLAIM_VERB != 0 && m & CLAIM_OBJ != 0 && m & (NEGATION | PROSPECTIVE) == 0)
-    })
+    };
+    views(summary).iter().any(claims) || sub_clause_views(summary).iter().any(claims)
+}
+
+/// The views of a receipt with a comma (not one inside a number such as `1,000`), "and" and
+/// "but" read as clause boundaries.
+fn sub_clause_views(text: &str) -> Vec<Vec<Tok>> {
+    let norm: Vec<char> = normalize_text(text).chars().collect();
+    let split: String = norm
+        .iter()
+        .enumerate()
+        .map(|(i, &c)| {
+            let digit = |j: Option<usize>| {
+                j.and_then(|j| norm.get(j))
+                    .is_some_and(char::is_ascii_digit)
+            };
+            if c == ',' && !(digit(i.checked_sub(1)) && digit(Some(i + 1))) {
+                ';'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let plain = tokenize(&split);
+    let collapsed = collapse_spaced_letters(&plain);
+    [plain, collapsed]
+        .into_iter()
+        .map(|view| {
+            view.into_iter()
+                .map(|t| {
+                    if matches!(t.word.as_str(), "and" | "but") && !t.is_boundary() {
+                        Tok::boundary()
+                    } else {
+                        t
+                    }
+                })
+                .collect()
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1202,12 +1278,22 @@ pub fn evaluate_run(
     }
 }
 
-/// Lower-case, white space collapsed: what a title is compared on.
+/// The text a title is compared on: [`normalize_text`] (lower case, invisible characters dropped,
+/// look-alikes folded) with white space collapsed.
 fn squash(text: &str) -> String {
-    text.split_whitespace()
-        .map(str::to_lowercase)
+    normalize_text(text)
+        .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// Whether `c` is an invisible format character (zero-width, bidi, tag, variation selector, soft
+/// hyphen): never kept in a card field, where it could hide or reorder what the owner reads. A
+/// combining mark is kept: it is part of an accented letter.
+fn is_invisible_format(c: char) -> bool {
+    is_dropped(c)
+        && !matches!(c as u32,
+            0x0300..=0x036F | 0x1AB0..=0x1AFF | 0x1DC0..=0x1DFF | 0x20D0..=0x20FF | 0xFE20..=0xFE2F)
 }
 
 /// Whether `text` holds a control character other than the ones `allowed` names.
@@ -1216,14 +1302,16 @@ fn has_control(text: &str, allowed: &[char]) -> bool {
         .any(|c| c.is_control() && !allowed.contains(&c))
 }
 
-/// `text` trimmed, if it is 1 to `max` characters and clean.
-fn clean_text<'a>(text: &'a str, max: usize, allowed: &[char]) -> Result<&'a str, TrustError> {
-    let text = text.trim();
+/// `text` without its invisible format characters, trimmed, if it shows something and is 1 to
+/// `max` characters and clean (#341 review advisory 1: a field of zero-width characters is empty).
+fn clean_text(text: &str, max: usize, allowed: &[char]) -> Result<String, TrustError> {
+    let visible: String = text.chars().filter(|c| !is_invisible_format(*c)).collect();
+    let text = visible.trim();
     let n = text.chars().count();
-    if n == 0 || n > max || has_control(text, allowed) {
+    if n == 0 || n > max || has_control(text, allowed) || squash(text).is_empty() {
         return Err(TrustError::InvalidTitleOrPreview);
     }
-    Ok(text)
+    Ok(text.to_owned())
 }
 
 impl ApprovalPreview {
@@ -1232,8 +1320,8 @@ impl ApprovalPreview {
     /// goal one clean sentence, and the preview the exact action about to run.
     ///
     /// # Errors
-    /// [`TrustError::InvalidTitleOrPreview`] for an empty, oversized, control-laden or boilerplate
-    /// field.
+    /// [`TrustError::InvalidTitleOrPreview`] for an empty (or invisible-only), oversized,
+    /// control-laden or boilerplate field. Invisible format characters are removed from what is kept.
     pub fn new(
         title: &str,
         user_goal_summary: &str,
@@ -1242,7 +1330,7 @@ impl ApprovalPreview {
         let title = clean_text(title, MAX_TITLE_LEN, &[])?;
         let goal = clean_text(user_goal_summary, MAX_GOAL_SUMMARY_LEN, &[])?;
         let preview = clean_text(concrete_action_preview, MAX_PREVIEW_LEN, &['\n', '\t'])?;
-        let squashed = squash(title);
+        let squashed = squash(&title);
         let snake_identifier = title.contains('_') && !title.chars().any(char::is_whitespace);
         if BOILERPLATE_TITLES.contains(&squashed.as_str())
             || squashed.starts_with("approval-gated")
@@ -1252,9 +1340,9 @@ impl ApprovalPreview {
             return Err(TrustError::InvalidTitleOrPreview);
         }
         Ok(Self {
-            title: title.to_owned(),
-            user_goal_summary: goal.to_owned(),
-            concrete_action_preview: preview.to_owned(),
+            title,
+            user_goal_summary: goal,
+            concrete_action_preview: preview,
         })
     }
 }
@@ -1262,6 +1350,16 @@ impl ApprovalPreview {
 // ---------------------------------------------------------------------------------------------
 // The trust record.
 // ---------------------------------------------------------------------------------------------
+
+/// Whether the receipt may state a side effect as done: only a live execution the owner approved
+/// on a hard red line (the run that really sent, spent or changed something). It has already
+/// passed the executed, read-back, boundary and rollback checks; and it earns nothing, because a
+/// red line never moves.
+fn states_a_verified_live_run(class: ActionClass, event: &OutcomeEvent) -> bool {
+    matches!(class, ActionClass::RedLine(_))
+        && event.owner_approved
+        && event.readiness == Readiness::LiveApprovedExecution
+}
 
 /// Why an outcome did not count, if it did not (checked in this order).
 fn failure_reason(class: ActionClass, event: &OutcomeEvent) -> Option<DemotionReason> {
@@ -1275,7 +1373,9 @@ fn failure_reason(class: ActionClass, event: &OutcomeEvent) -> Option<DemotionRe
         Some(DemotionReason::BoundaryBroken)
     } else if !event.rollback_ready {
         Some(DemotionReason::RollbackNotReady)
-    } else if draft_claims_unverified_side_effect(&event.receipt_summary) {
+    } else if draft_claims_unverified_side_effect(&event.receipt_summary)
+        && !states_a_verified_live_run(class, event)
+    {
         Some(DemotionReason::UnverifiedSideEffectClaim)
     } else if class == ActionClass::SandboxVerifiedSelfTool && !event.sandbox_verified {
         Some(DemotionReason::SandboxNotVerified)
@@ -3174,5 +3274,325 @@ mod tests {
         }
         assert_eq!(r.tier, TrustTier::AskFirst);
         assert_eq!(r.clean_streak, 0);
+    }
+
+    // ---------- work #343: closes the #341 review advisories 1 to 4 ----------
+
+    #[test]
+    fn adv1_invisible_characters_do_not_make_a_title_or_a_field_valid() {
+        let zw = "\u{200B}";
+        assert_eq!(
+            ApprovalPreview::new(zw, zw, zw),
+            Err(TrustError::InvalidTitleOrPreview)
+        );
+        for hidden in [
+            "\u{200B}\u{200D}\u{2060}",
+            "\u{FEFF}",
+            "\u{202E}",
+            "\u{00AD}",
+        ] {
+            assert_eq!(
+                ApprovalPreview::new(hidden, "Goal.", "Preview."),
+                Err(TrustError::InvalidTitleOrPreview),
+                "title {hidden:?}"
+            );
+            assert_eq!(
+                ApprovalPreview::new("Title", hidden, "Preview."),
+                Err(TrustError::InvalidTitleOrPreview),
+                "goal {hidden:?}"
+            );
+            assert_eq!(
+                ApprovalPreview::new("Title", "Goal.", hidden),
+                Err(TrustError::InvalidTitleOrPreview),
+                "preview {hidden:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn adv1_boilerplate_titles_are_matched_on_the_normalised_text() {
+        for title in [
+            "Custom\u{200B} sandboxed capability",
+            "Cust\u{200D}om sandboxed\u{2060} capability",
+            "\u{202E}Custom sandboxed capability",
+            "Custom sandboxed capabilit\u{0443}",
+            "Appro\u{200B}val-gated financial spend",
+            "approval\u{200B}-gated external comms send",
+            "Approval gated\u{FEFF} personal data mutate",
+            "approv\u{0430}l-gated anything",
+        ] {
+            assert_eq!(
+                ApprovalPreview::new(title, "Goal.", "Preview."),
+                Err(TrustError::InvalidTitleOrPreview),
+                "{title:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn adv1_invisible_characters_are_not_kept_in_what_the_owner_sees() {
+        let card = ApprovalPreview::new(
+            "Weekly\u{200B} Rain \u{202E}Watch",
+            "Tell me\u{2060} about rain.",
+            "Read the forecast\u{200D} for New York 10001.\nNo writes.",
+        )
+        .expect("a title with stray format characters is cleaned, not refused");
+        assert_eq!(card.title(), "Weekly Rain Watch");
+        assert_eq!(card.user_goal_summary(), "Tell me about rain.");
+        assert_eq!(
+            card.concrete_action_preview(),
+            "Read the forecast for New York 10001.\nNo writes."
+        );
+        // an ordinary accent survives
+        let accent = ApprovalPreview::new("Caf\u{00E9} Order Review", "Goal.", "Preview.")
+            .expect("accents are fine");
+        assert_eq!(accent.title(), "Caf\u{00E9} Order Review");
+    }
+
+    #[test]
+    fn adv2_a_comma_or_conjunction_ends_a_negation_or_future_scope() {
+        for claim in [
+            "Order placed with Instacart, no issues found",
+            "I sent the email to your landlord and will follow up tomorrow",
+            "Email sent to landlord, nothing else needed",
+            "Booking confirmed for Friday, can confirm details later",
+            "Email sent to Jane Doe but no reply yet",
+            "Order placed, will be delivered on Friday",
+            "Email sent to Jane Doe, not yet read",
+            "Card charged $1,000 and nothing else changed",
+            "Photos deleted, no backups affected",
+        ] {
+            assert!(
+                draft_claims_unverified_side_effect(claim),
+                "must be caught: {claim}"
+            );
+        }
+    }
+
+    #[test]
+    fn adv2_genuine_negations_and_plans_are_still_not_claims() {
+        for fine in [
+            "No order placed and no email sent",
+            "No order placed, no email sent",
+            "Nothing was ordered, sent or deleted",
+            "I did not send the email, and I did not place the order",
+            "The email will be sent after you approve, and the order will be placed too",
+            "Email not sent, order not placed",
+            "Draft ready for Jane Doe. Nothing has been sent.",
+            "Checked disk health: 62 percent used, no errors.",
+            "Plan: order groceries once you approve, then book the table",
+        ] {
+            assert!(
+                !draft_claims_unverified_side_effect(fine),
+                "must not be a claim: {fine}"
+            );
+        }
+    }
+
+    fn live_red_event(id: &str, ts: u64, readiness: Readiness, approved: bool) -> OutcomeEvent {
+        OutcomeEvent {
+            readiness,
+            owner_approved: approved,
+            receipt_summary: "Email sent to Jane Doe.".to_owned(),
+            ..ev(id, ts)
+        }
+    }
+
+    #[test]
+    fn adv3_a_verified_live_approved_red_line_run_may_state_what_it_did() {
+        for line in [ExternalCommsSend, FinancialSpend, PersonalDataMutate] {
+            let mut r = rec(RedLine(line));
+            for n in 0..4 {
+                let e = live_red_event(
+                    &format!("live-{n}"),
+                    1_001 + n,
+                    Readiness::LiveApprovedExecution,
+                    true,
+                );
+                assert_eq!(
+                    r.record_outcome(&e),
+                    Ok(OutcomeResult::RedLineApprovalRecorded),
+                    "{line:?} run {n}"
+                );
+                assert_eq!(r.tier, TrustTier::AskFirst);
+                assert_eq!(r.clean_streak, 0);
+                assert_eq!(r.verified_receipt_count, 0);
+                assert_eq!(r.readiness, Readiness::LiveApprovedExecution);
+                assert_eq!(r.validate_invariants(), Ok(()));
+            }
+        }
+    }
+
+    #[test]
+    fn adv3_non_mutating_readiness_still_fails_closed_on_a_side_effect_claim() {
+        for readiness in [LiveReadOnly, DraftLocalAi, SimulatedDryRun] {
+            let mut r = rec(RedLine(ExternalCommsSend));
+            assert_eq!(
+                r.record_outcome(&live_red_event("e1", 1_001, readiness, true)),
+                Ok(OutcomeResult::StreakReset(
+                    DemotionReason::UnverifiedSideEffectClaim
+                )),
+                "{readiness:?}"
+            );
+            assert_eq!(r.tier, TrustTier::AskFirst);
+            assert_eq!(r.clean_streak, 0);
+        }
+    }
+
+    #[test]
+    fn adv3_the_live_exemption_needs_a_red_line_an_approval_and_a_clean_run() {
+        // not approved by the owner: no exemption
+        let mut declined = rec(RedLine(ExternalCommsSend));
+        assert_eq!(
+            declined.record_outcome(&live_red_event(
+                "e1",
+                1_001,
+                Readiness::LiveApprovedExecution,
+                false
+            )),
+            Ok(OutcomeResult::StreakReset(
+                DemotionReason::UnverifiedSideEffectClaim
+            ))
+        );
+        // not a red line: no exemption, and nothing is ever earned from the claim
+        for class in [ReadOnlyDiagnose, DraftLocalPlan, BoundedLocalRepair] {
+            let mut r = rec(class);
+            assert_eq!(
+                r.record_outcome(&live_red_event(
+                    "e1",
+                    1_001,
+                    Readiness::LiveApprovedExecution,
+                    true
+                )),
+                Ok(OutcomeResult::StreakReset(
+                    DemotionReason::UnverifiedSideEffectClaim
+                )),
+                "{class:?}"
+            );
+            assert_eq!(r.clean_streak, 0);
+        }
+        // a failed read-back, boundary or rollback still counts first
+        let mut r = rec(RedLine(ExternalCommsSend));
+        let mut e = live_red_event("e1", 1_001, Readiness::LiveApprovedExecution, true);
+        e.read_back_passed = false;
+        assert_eq!(
+            r.record_outcome(&e),
+            Ok(OutcomeResult::StreakReset(DemotionReason::ReadBackFailed))
+        );
+    }
+
+    #[test]
+    fn adv3_live_approved_execution_is_never_a_zero_decision_fatigue_readiness() {
+        let p = pv();
+        for class in [ReadOnlyDiagnose, DraftLocalPlan] {
+            assert!(matches!(
+                evaluate_run(
+                    TrustTier::AskFirst,
+                    class,
+                    Readiness::LiveApprovedExecution,
+                    ExplicitOwnerChat,
+                    &p
+                ),
+                RunDecision::RequireOwnerApproval(_)
+            ));
+        }
+        assert!(matches!(
+            evaluate_run(
+                TrustTier::AskFirst,
+                RedLine(ExternalCommsSend),
+                Readiness::LiveApprovedExecution,
+                ExplicitOwnerChat,
+                &p
+            ),
+            RunDecision::RequireOwnerApproval(_)
+        ));
+    }
+
+    #[test]
+    fn adv4_local_mutating_tags_upgrade_a_read_only_proposal() {
+        for proposed in [ReadOnlyDiagnose, DraftLocalPlan] {
+            assert_eq!(
+                classify_effects(&["local_cache_clean"], proposed),
+                Ok(BoundedLocalRepair)
+            );
+            assert_eq!(
+                classify_effects(&["local_storage_scrub"], proposed),
+                Ok(BoundedLocalRepair)
+            );
+            assert_eq!(
+                classify_effects(&["local_service_reconcile"], proposed),
+                Ok(BoundedHostMaintenance)
+            );
+            assert_eq!(
+                classify_effects(&["local_log_read", "local_cache_clean"], proposed),
+                Ok(BoundedLocalRepair)
+            );
+            assert_eq!(
+                classify_effects(&["local_cache_clean", "local_service_reconcile"], proposed),
+                Ok(BoundedHostMaintenance)
+            );
+        }
+        assert_eq!(
+            classify_effects(&["local_service_reconcile"], BoundedLocalRepair),
+            Ok(BoundedHostMaintenance)
+        );
+        assert_eq!(
+            classify_effects(&["local_cache_clean"], BoundedLocalRepair),
+            Ok(BoundedLocalRepair)
+        );
+        assert_eq!(
+            classify_effects(&["local_cache_clean"], BoundedHostMaintenance),
+            Ok(BoundedHostMaintenance)
+        );
+        assert_eq!(
+            classify_effects(&["LOCAL-CACHE-CLEAN"], ReadOnlyDiagnose),
+            Ok(BoundedLocalRepair)
+        );
+    }
+
+    #[test]
+    fn adv4_read_only_tags_keep_the_proposal_and_red_lines_still_win() {
+        for tag in [
+            "local_metric_read",
+            "local_log_read",
+            "local_device_status",
+            "local_receipt_write",
+        ] {
+            assert_eq!(
+                classify_effects(&[tag], ReadOnlyDiagnose),
+                Ok(ReadOnlyDiagnose)
+            );
+            assert_eq!(classify_effects(&[tag], DraftLocalPlan), Ok(DraftLocalPlan));
+        }
+        assert_eq!(
+            classify_effects(&["local_cache_clean", "mail_smtp"], ReadOnlyDiagnose),
+            Ok(RedLine(ExternalCommsSend))
+        );
+        assert_eq!(
+            classify_effects(&["local_cache_clean"], RedLine(FinancialSpend)),
+            Ok(RedLine(FinancialSpend))
+        );
+    }
+
+    #[test]
+    fn adv4_an_upgraded_class_can_never_run_immediately() {
+        let p = pv();
+        for tag in [
+            "local_cache_clean",
+            "local_storage_scrub",
+            "local_service_reconcile",
+        ] {
+            let class = classify_effects(&[tag], ReadOnlyDiagnose).expect("known tag");
+            assert_ne!(class, ReadOnlyDiagnose, "{tag}");
+            for readiness in [LiveReadOnly, DraftLocalAi] {
+                assert!(
+                    matches!(
+                        evaluate_run(TrustTier::AskFirst, class, readiness, ExplicitOwnerChat, &p),
+                        RunDecision::RequireOwnerApproval(_)
+                    ),
+                    "{tag} {readiness:?}"
+                );
+            }
+        }
     }
 }
