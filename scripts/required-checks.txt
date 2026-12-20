@@ -15,3 +15,6 @@ image-privacy|image-privacy tests passed|sh scripts/test-image-privacy.sh
 gen-third-party-notices|gen-third-party-notices tests passed|sh scripts/test-gen-third-party-notices.sh
 owner-value-exceptions|owner-value exceptions tests passed|sh scripts/test-owner-value-exceptions.sh
 gate-failset|gate-failset tests passed|sh scripts/test-gate-failset.sh
+check-docs|check-docs OK|sh scripts/check-docs.sh
+drift-check|drift check: PASS|python3 scripts/check-drift.py
+drift-check-self-test|check-drift tests passed|python3 scripts/test-check-drift.py

@@ -1015,6 +1015,7 @@ scripts/check-collection-parity.sh
 scripts/check-console.mjs
 scripts/check-core-origin.sh
 scripts/check-docs.sh
+scripts/check-drift.py
 scripts/check-image-privacy.sh
 scripts/check-nothing-personal.mjs
 scripts/check-owner-values.mjs
@@ -1079,6 +1080,7 @@ scripts/sound-airplay2.sh
 scripts/sound-senders.sh
 scripts/test-agent-collaboration-baseline.py
 scripts/test-check-core-origin.sh
+scripts/test-check-drift.py
 scripts/test-check-required.sh
 scripts/test-data-dir.sh
 scripts/test-deploy-recipes.sh
