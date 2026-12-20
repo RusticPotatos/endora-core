@@ -9,6 +9,9 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
+# The fenced outreach desk (Slice 7f Part 2, work #331) composes the foundation's FencedRuntime and
+# its SHA-256 helper: an internal workspace edge the owner approved (20 Dec 2026), no new crate.
+endora-foundation = { path = "../foundation" }
 endora-kernel = { path = "../../shared/kernel" }
 endora-persistence = { path = "../../shared/persistence" }
 # MIME is large, old and adversarial; a maintained parser is the safer choice (ADR 0097).
