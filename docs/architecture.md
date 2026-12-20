@@ -130,6 +130,29 @@ An adapter that implements one of Core's ports over the network goes beside the 
 capability crate that already depends on it: the home-automation REST adapter is `foundation-observe/src/ha/`, one
 file per concern (address, token, client, policy, planner and one per port), so Core never names the client.
 
+### Placement: Slice 7f Part 1 (safe email and outreach)
+
+Slice 7f Part 1 is three pure modules in the mail library's domain (`domains/mail`, crate
+`endora-mail`), answer 2 above: one module each, no new crate, no new dependency and no change to
+`Cargo.lock`.
+
+- `domains/mail/src/domain/quarantine.rs` (with helpers in `domains/mail/src/domain/quarantine/`)
+  turns raw untrusted mail into a `QuarantinedMessage` that holds `Authority::None` and
+  `Trust::Untrusted`: typed risk, flags, authentication facts and attachments (never opened), and
+  neutralized reader text. Every header comes from the one `mail-parser` parse tree (ADR 0097); there
+  is no second header splitter. It holds no port to a sender, a recipient list or a policy write. Its
+  model router refuses the NAS 9B tier on untrusted input (`NAS_9B_FORBIDDEN_ON_UNTRUSTED_INPUT`).
+- `domains/mail/src/domain/availability.rs` is a read-only calendar availability probe: it reads one
+  RFC 5545 snapshot through a `CalendarSource` port with one `fetch` method and answers `Known`,
+  `Unknown` or `Stale`. Anything it cannot read safely (time-zone references, floating times, nested or
+  unclosed components) is `Unknown`, never free. `domains/mail/src/domain/calendar.rs` is unchanged.
+- `domains/mail/src/domain/outreach_scrub.rs` checks a drafted outreach message and returns refusal
+  codes only. It reuses the kernel secret and instruction scanners without changing `shared/kernel`.
+
+`domains/mail/tests/roca_purity.rs` keeps these modules free of HTTP, mail submission, file, database,
+process, clock and environment code. Part 2 (wiring an outreach desk to the fenced runtime, which needs
+a new dependency edge) is deferred until the owner approves that edge.
+
 ## The evidence for this architecture: the Git capability
 
 The architecture claims that a capability can be added and hardened without changing Core. The test of
