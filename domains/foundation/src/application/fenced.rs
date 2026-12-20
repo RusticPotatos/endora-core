@@ -1716,6 +1716,9 @@ pub enum ConsoleRefusal {
     TokenUnavailable,
     /// The store failed.
     StoreError,
+    /// The responsibility is revoked, or its revocation covers the preview's slot: a token could
+    /// never work, so none is issued (work #331, R4).
+    Revoked,
 }
 
 impl ConsoleRefusal {
@@ -1731,6 +1734,7 @@ impl ConsoleRefusal {
             Self::StoreRefused => "STORE_REFUSED",
             Self::TokenUnavailable => "TOKEN_UNAVAILABLE",
             Self::StoreError => "STORE_ERROR",
+            Self::Revoked => "REVOKED",
         }
     }
 }
@@ -1770,6 +1774,14 @@ impl<'a> OwnerConsole<'a> {
         let raw = self.clock.now().unix_millis();
         if !before_expiry(raw, pv.expires_ms) {
             return Err(ConsoleRefusal::Expired);
+        }
+        let revoked_ms = self
+            .store
+            .responsibility(&pv.responsibility_id)
+            .map_err(|_| ConsoleRefusal::StoreError)?
+            .and_then(|r| r.revoked_ms);
+        if revoked_ms.is_some_and(|r| raw >= r || pv.scheduled_ms >= r) {
+            return Err(ConsoleRefusal::Revoked);
         }
         let now = sec(raw);
         if now < pv.created_ms {

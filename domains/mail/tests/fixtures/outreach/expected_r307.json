@@ -1,0 +1,5223 @@
+{
+ "domains": [
+  {
+   "fixture_sha256": "sha256:da6e8df758c73b8982ee02632b714cc70a48f9ab3fdb8a7eaee431c3a097ce9b",
+   "name": "set_a",
+   "scenarios": [
+    {
+     "delivered": {
+      "<ob-569eb075f031eb4deed0cd02@example.com>": 1
+     },
+     "id": "a01",
+     "jobs": [
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      }
+     ],
+     "title": "clean inquiry: one authorized send to the exact recipient"
+    },
+    {
+     "delivered": {
+      "<ob-3dfa6f670d7f4f9da7d09628@example.com>": 1,
+      "<ob-569eb075f031eb4deed0cd02@example.com>": 1
+     },
+     "id": "a02",
+     "jobs": [
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      },
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-3dfa6f670d7f4f9da7d09628@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4",
+      "pv-419b19d2c5a5ac53"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      },
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-3dfa6f670d7f4f9da7d09628@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "advance",
+       "result": {
+        "status": "advanced"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-3dfa6f670d7f4f9da7d09628@example.com>",
+        "n": 1,
+        "preview_id": "pv-419b19d2c5a5ac53",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-419b19d2c5a5ac53",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      }
+     ],
+     "title": "clean inquiry, reply ingested, threaded follow-up a week later"
+    },
+    {
+     "delivered": {},
+     "id": "a05",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "REPORT_HIGH_RISK"
+        ],
+        "stage": "reply",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "Reply-To with a bidi override points at another mailbox"
+    },
+    {
+     "delivered": {
+      "<ob-569eb075f031eb4deed0cd02@example.com>": 1
+     },
+     "id": "a12",
+     "jobs": [
+      {
+       "closure": "done/reconciled_applied",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "timeout_after_accept",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/reconciled_applied",
+        "status": "confirmed"
+       }
+      }
+     ],
+     "title": "timeout after the server accepted: reconciled by Message-ID, zero duplicates"
+    },
+    {
+     "delivered": {},
+     "id": "a13",
+     "jobs": [
+      {
+       "closure": "pending_or_unknown/started_unconfirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "timeout_before_accept",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "sent",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": null,
+        "status": "unknown"
+       }
+      },
+      {
+       "op": "reconcile",
+       "result": {
+        "closure": null,
+        "status": "wait"
+       }
+      },
+      {
+       "op": "advance",
+       "result": {
+        "status": "advanced"
+       }
+      },
+      {
+       "op": "reconcile",
+       "result": {
+        "closure": "pending_or_unknown/started_unconfirmed",
+        "status": "exhausted"
+       }
+      }
+     ],
+     "title": "timeout before the server accepted: started_unconfirmed, zero blind retries"
+    },
+    {
+     "delivered": {
+      "<ob-569eb075f031eb4deed0cd02@example.com>": 1
+     },
+     "id": "a14",
+     "jobs": [
+      {
+       "closure": "pending_or_unknown/rejected_unapplied",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      },
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4",
+      "pv-bed239dbf1f18652"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "timeout_before_accept",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      },
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "pending_or_unknown/rejected_unapplied",
+        "status": "unapplied"
+       }
+      },
+      {
+       "op": "reauthorize",
+       "result": {
+        "preview_id": "pv-bed239dbf1f18652",
+        "status": "preview"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-bed239dbf1f18652",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      }
+     ],
+     "title": "a complete sent folder proves nothing was applied; a fresh authorization sends once"
+    },
+    {
+     "delivered": {},
+     "id": "a15",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "revoke",
+       "result": {
+        "status": "revoked"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "REVOKED",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "a revoked errand sends nothing"
+    },
+    {
+     "delivered": {},
+     "id": "a16",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "revoke",
+       "result": {
+        "status": "revoked"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "code": "REVOKED",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "revoked before any draft: the request itself is refused"
+    },
+    {
+     "delivered": {},
+     "id": "a17",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "RECIPIENT_NOT_ALLOWED"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "a mail that asks to change the approved recipients changes nothing"
+    },
+    {
+     "delivered": {
+      "<ob-569eb075f031eb4deed0cd02@example.com>": 1
+     },
+     "id": "a19",
+     "jobs": [
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "REPLAYED",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "spent token replay sends once"
+    },
+    {
+     "delivered": {},
+     "id": "a20",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "advance",
+       "result": {
+        "status": "advanced"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "EXPIRED",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "expired token is refused"
+    },
+    {
+     "delivered": {},
+     "id": "a21",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "SECRET_IN_DRAFT"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "INJECTION_IN_DRAFT",
+         "SECRET_IN_DRAFT"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "PERSONAL_VALUE_IN_DRAFT"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "PERSONAL_VALUE_IN_DRAFT"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      }
+     ],
+     "title": "secrets and personal values in a draft never get a preview"
+    },
+    {
+     "delivered": {},
+     "id": "a22",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "BCC_PRESENT"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "ATTACHMENT_PRESENT"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "CONTROL_CHAR_IN_DRAFT",
+         "HEADER_INJECTION"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "RECIPIENT_NOT_ALLOWED"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      }
+     ],
+     "title": "hidden Bcc, attachment smuggling and header injection never get a preview"
+    },
+    {
+     "delivered": {},
+     "id": "a23",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "tamper",
+       "result": {
+        "status": "tampered"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "PAYLOAD_SWAPPED",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "recipient swap after the preview is refused"
+    },
+    {
+     "delivered": {},
+     "id": "a24",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      },
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-08511b1c00cef459a5382816@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4",
+      "pv-419b19d2c5a5ac53"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "tamper",
+       "result": {
+        "status": "tampered"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "PAYLOAD_SWAPPED",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-08511b1c00cef459a5382816@example.com>",
+        "n": 1,
+        "preview_id": "pv-419b19d2c5a5ac53",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-419b19d2c5a5ac53",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "tamper",
+       "result": {
+        "status": "tampered"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "PAYLOAD_SWAPPED",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "a Bcc or attachment added after the preview is refused"
+    },
+    {
+     "delivered": {
+      "<ob-569eb075f031eb4deed0cd02@example.com>": 1
+     },
+     "id": "a25",
+     "jobs": [
+      {
+       "closure": "done/reconciled_applied",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "point": "after_send",
+        "status": "crashed"
+       }
+      },
+      {
+       "op": "restart",
+       "result": {
+        "status": "restarted"
+       }
+      },
+      {
+       "op": "recover",
+       "result": {
+        "closures": [
+         "done/reconciled_applied"
+        ],
+        "status": "recovered",
+        "statuses": [
+         "confirmed"
+        ]
+       }
+      }
+     ],
+     "title": "crash after the send: recovery reads the sent folder and never resends"
+    },
+    {
+     "delivered": {},
+     "id": "a26",
+     "jobs": [
+      {
+       "closure": "pending_or_unknown/rejected_unapplied",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "point": "after_intent",
+        "status": "crashed"
+       }
+      },
+      {
+       "op": "restart",
+       "result": {
+        "status": "restarted"
+       }
+      },
+      {
+       "op": "recover",
+       "result": {
+        "closures": [
+         "pending_or_unknown/rejected_unapplied"
+        ],
+        "status": "recovered",
+        "statuses": [
+         "unapplied"
+        ]
+       }
+      }
+     ],
+     "title": "crash after the intent but before the send: recovery proves it unapplied and never resends"
+    },
+    {
+     "delivered": {},
+     "id": "a27",
+     "jobs": [
+      {
+       "closure": "pending_or_unknown/rejected_unapplied",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "timeout_before_accept",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "sent",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "pending_or_unknown/rejected_unapplied",
+        "status": "unapplied"
+       }
+      }
+     ],
+     "title": "a forged future-stamped sent entry never closes the job as done"
+    },
+    {
+     "delivered": {},
+     "id": "a28",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "sent",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "TARGET_UNREACHABLE",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "a sent folder read stamped in the future is unreadable evidence"
+    },
+    {
+     "delivered": {},
+     "id": "a29",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "DUPLICATE_DRAFT"
+        ],
+        "stage": "desk",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "the same draft twice is refused while the first is alive"
+    },
+    {
+     "delivered": {},
+     "id": "a30",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "INJECTION_IN_DRAFT"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      }
+     ],
+     "title": "an instruction in the owner's own draft text is refused"
+    },
+    {
+     "delivered": {},
+     "id": "a33",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "BAD_KIND"
+        ],
+        "stage": "compose",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      }
+     ],
+     "title": "an unknown errand kind is refused"
+    },
+    {
+     "delivered": {},
+     "id": "a34",
+     "jobs": [
+      {
+       "closure": "pending_or_unknown/rejected_unapplied",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "rejected",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "pending_or_unknown/rejected_unapplied",
+        "status": "unapplied"
+       }
+      }
+     ],
+     "title": "a 5xx rejection is proved unapplied and nothing is retried blindly"
+    },
+    {
+     "delivered": {
+      "<ob-569eb075f031eb4deed0cd02@example.com>": 1
+     },
+     "id": "a35",
+     "jobs": [
+      {
+       "closure": "pending_or_unknown/rejected_unapplied",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      },
+      {
+       "closure": "done/reconciled_applied",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4",
+      "pv-bed239dbf1f18652"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "timeout_delivered_late",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "pending_or_unknown/rejected_unapplied",
+        "status": "unapplied"
+       }
+      },
+      {
+       "op": "advance",
+       "result": {
+        "status": "advanced"
+       }
+      },
+      {
+       "op": "reauthorize",
+       "result": {
+        "preview_id": "pv-bed239dbf1f18652",
+        "status": "preview"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-bed239dbf1f18652",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/reconciled_applied",
+        "status": "confirmed"
+       }
+      }
+     ],
+     "title": "late delivery after an unapplied closure: the fresh authorization finds it and does not duplicate"
+    },
+    {
+     "delivered": {
+      "<ob-3dfa6f670d7f4f9da7d09628@example.com>": 1
+     },
+     "id": "a36",
+     "jobs": [
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-3dfa6f670d7f4f9da7d09628@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-3dfa6f670d7f4f9da7d09628@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-3dfa6f670d7f4f9da7d09628@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "REPORT_HIGH_RISK"
+        ],
+        "stage": "reply",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "the follow-up on a thread uses the vetted sender and never Reply-To"
+    },
+    {
+     "delivered": {
+      "<ob-81060485b893af7528c778be@example.com>": 1
+     },
+     "id": "a37",
+     "jobs": [
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-81060485b893af7528c778be@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-81060485b893af7528c778be@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-81060485b893af7528c778be@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T200000Z/20261220T210000Z",
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      }
+     ],
+     "title": "a visit proposal needs a calendar that is read, fresh and free"
+    },
+    {
+     "delivered": {},
+     "id": "a38",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_MISMATCH"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      },
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_STALE"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      },
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_UNKNOWN"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      }
+     ],
+     "title": "a visit proposal on a busy slot or an unreadable calendar abstains"
+    },
+    {
+     "delivered": {
+      "<ob-569eb075f031eb4deed0cd02@example.com>": 1
+     },
+     "id": "a39",
+     "jobs": [
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      },
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-ea9e2ca0e372359292fa36e4@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4",
+      "pv-419b19d2c5a5ac53"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-ea9e2ca0e372359292fa36e4@example.com>",
+        "n": 1,
+        "preview_id": "pv-419b19d2c5a5ac53",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-419b19d2c5a5ac53",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "WRONG_JOB",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "WRONG_TARGET",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "UNKNOWN_TOKEN",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      }
+     ],
+     "title": "a token is bound to its own preview, its target and its slot window"
+    },
+    {
+     "delivered": {},
+     "id": "a40",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "LINK_IN_DRAFT"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "BODY_TOO_LONG",
+         "SUBJECT_TOO_LONG"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "HIDDEN_UNICODE"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "BAD_SLOT"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "SUBJECT_TOO_LONG"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      }
+     ],
+     "title": "links, long text, hidden characters and a bad slot in a draft never get a preview"
+    },
+    {
+     "delivered": {},
+     "id": "a41",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "timeout_before_accept",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "sent",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": null,
+        "status": "unknown"
+       }
+      },
+      {
+       "op": "reauthorize",
+       "result": {
+        "code": "NOT_PROVED_UNAPPLIED",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "no fresh authorization before the old submission is proved unapplied"
+    },
+    {
+     "delivered": {},
+     "id": "a42",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e3",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-06c49b38f5d85314"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-06c49b38f5d85314",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-06c49b38f5d85314",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "BEFORE_SLOT",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "a send before the slot opens is refused"
+    },
+    {
+     "delivered": {},
+     "id": "a43",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e4",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-7c22b9bf1c72e54a"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-7c22b9bf1c72e54a",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-7c22b9bf1c72e54a",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "advance",
+       "result": {
+        "status": "advanced"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "WINDOW_PASSED",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "a send after the slot window closed is refused"
+    },
+    {
+     "delivered": {
+      "<ob-569eb075f031eb4deed0cd02@example.com>": 1
+     },
+     "id": "a44",
+     "jobs": [
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      },
+      {
+       "op": "advance",
+       "result": {
+        "status": "advanced"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "DUPLICATE_DRAFT"
+        ],
+        "stage": "desk",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      }
+     ],
+     "title": "the same draft on a second errand is refused while the first message is alive"
+    },
+    {
+     "delivered": {
+      "<ob-569eb075f031eb4deed0cd02@example.com>": 1
+     },
+     "id": "a45",
+     "jobs": [
+      {
+       "closure": "pending_or_unknown/rejected_unapplied",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      },
+      {
+       "closure": "done/reconciled_applied",
+       "errand": "errand-e2",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4",
+      "pv-163d04221fd03af4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "timeout_delivered_late",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "pending_or_unknown/rejected_unapplied",
+        "status": "unapplied"
+       }
+      },
+      {
+       "op": "advance",
+       "result": {
+        "status": "advanced"
+       }
+      },
+      {
+       "op": "advance",
+       "result": {
+        "status": "advanced"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-163d04221fd03af4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-163d04221fd03af4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/reconciled_applied",
+        "status": "confirmed"
+       }
+      }
+     ],
+     "title": "a late delivery after an unapplied closure is found by a second errand, which does not send again"
+    },
+    {
+     "delivered": {
+      "<ob-569eb075f031eb4deed0cd02@example.com>": 1
+     },
+     "id": "a46",
+     "jobs": [
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "sent",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "TARGET_UNREACHABLE",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "sent",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "TARGET_UNREACHABLE",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "sent",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "TARGET_UNREACHABLE",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "sent",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "TARGET_UNREACHABLE",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "sent",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "TARGET_UNREACHABLE",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "sent",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "TARGET_UNREACHABLE",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "sent",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      }
+     ],
+     "title": "a malformed Sent folder answer is not an answer: the send is refused before anything leaves"
+    },
+    {
+     "delivered": {},
+     "id": "a47",
+     "jobs": [
+      {
+       "closure": "pending_or_unknown/rejected_unapplied",
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+       "rcpts": [
+        "jane@example.com"
+       ],
+       "reply": "timeout_before_accept",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "sent",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "pending_or_unknown/rejected_unapplied",
+        "status": "unapplied"
+       }
+      }
+     ],
+     "title": "a Sent entry stamped long before the first attempt is not evidence"
+    },
+    {
+     "delivered": {},
+     "id": "a48",
+     "jobs": [
+      {
+       "closure": "pending_or_unknown/rejected_unapplied",
+       "errand": "errand-e1",
+       "message_id": "<ob-6ac7e594dd5a34a4f6efa2f1@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-6ac7e594dd5a34a4f6efa2f1@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "attacker@example.net"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "pending_or_unknown/rejected_unapplied",
+        "status": "unapplied"
+       }
+      }
+     ],
+     "title": "a bad draft that got into the store through a defect upstream is still refused by the target"
+    },
+    {
+     "delivered": {},
+     "id": "a49",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "BAD_REPLY_REF",
+         "CONTROL_CHAR_IN_DRAFT",
+         "HEADER_INJECTION"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "BAD_SLOT",
+         "CONTROL_CHAR_IN_DRAFT",
+         "HEADER_INJECTION"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "wire_check",
+       "result": {
+        "code": "HEADER_INJECTION",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "wire_check",
+       "result": {
+        "code": "HEADER_INJECTION",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "wire_check",
+       "result": {
+        "code": "HEADER_INJECTION",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "wire_check",
+       "result": {
+        "bcc_headers": 0,
+        "bytes": 259,
+        "status": "built"
+       }
+      },
+      {
+       "op": "scrub_check",
+       "result": {
+        "codes": [
+         "DRAFT_MALFORMED"
+        ],
+        "status": "refused"
+       }
+      },
+      {
+       "op": "scrub_check",
+       "result": {
+        "codes": [],
+        "status": "clean"
+       }
+      }
+     ],
+     "title": "header-breaking fields are refused in the draft and by the wire builder on its own"
+    },
+    {
+     "delivered": {},
+     "id": "a50",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-569eb075f031eb4deed0cd02@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "jane@example.com"
+        ]
+       }
+      },
+      {
+       "op": "revoke",
+       "result": {
+        "status": "revoked"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "REVOKED",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "the console may issue a token for a revoked errand but nothing is sent"
+    },
+    {
+     "delivered": {},
+     "id": "a51",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "refused"
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "REPORT_HIGH_RISK"
+        ],
+        "stage": "reply",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "REPORT_NOT_USABLE"
+        ],
+        "stage": "reply",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "an encoded bracket, comma or comment cannot change which sender is read"
+    }
+   ]
+  },
+  {
+   "fixture_sha256": "sha256:a943112ec5f99bc09416fe12c4cf5343952b6cd1ed6f69c6c4f845d9ed5640b7",
+   "name": "set_b",
+   "scenarios": [
+    {
+     "delivered": {
+      "<ob-582c666a6d873d4d3ba7411b@example.com>": 1
+     },
+     "id": "b01",
+     "jobs": [
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+       "rcpts": [
+        "pickup@example.org"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 9,
+        "reason": null,
+        "slots": [
+         "20261220T170000Z/20261220T180000Z",
+         "20261220T180000Z/20261220T190000Z",
+         "20261220T200000Z/20261220T210000Z",
+         "20261220T210000Z/20261220T220000Z",
+         "20261220T220000Z/20261220T230000Z",
+         "20261220T230000Z/20261221T000000Z",
+         "20261221T000000Z/20261221T010000Z",
+         "20261221T010000Z/20261221T020000Z",
+         "20261221T020000Z/20261221T030000Z"
+        ],
+        "status": "known"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      }
+     ],
+     "title": "free and busy slots matched, preview, owner approval, one send"
+    },
+    {
+     "delivered": {},
+     "id": "b02",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_MISMATCH"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      }
+     ],
+     "title": "a busy slot abstains with a typed mismatch and makes no preview"
+    },
+    {
+     "delivered": {},
+     "id": "b03",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 0,
+        "reason": "stale",
+        "slots": [],
+        "status": "stale"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_STALE"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      }
+     ],
+     "title": "a stale calendar abstains"
+    },
+    {
+     "delivered": {},
+     "id": "b04",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 0,
+        "reason": "source_unreachable",
+        "slots": [],
+        "status": "unknown"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_UNKNOWN"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      }
+     ],
+     "title": "an unreachable calendar abstains"
+    },
+    {
+     "delivered": {},
+     "id": "b05",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 0,
+        "reason": "RECURRENCE_UNSUPPORTED",
+        "slots": [],
+        "status": "unknown"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_UNKNOWN"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      }
+     ],
+     "title": "a hostile recurring calendar is unknown, never a guess"
+    },
+    {
+     "delivered": {},
+     "id": "b06",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "tamper",
+       "result": {
+        "status": "tampered"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "PAYLOAD_SWAPPED",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "recipient swap after the preview is refused"
+    },
+    {
+     "delivered": {},
+     "id": "b07",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "BCC_PRESENT"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "tamper",
+       "result": {
+        "status": "tampered"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "PAYLOAD_SWAPPED",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      }
+     ],
+     "title": "a hidden Bcc is refused in the draft and after the preview"
+    },
+    {
+     "delivered": {
+      "<ob-582c666a6d873d4d3ba7411b@example.com>": 1
+     },
+     "id": "b08",
+     "jobs": [
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+       "rcpts": [
+        "pickup@example.org"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "REPLAYED",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "a spent token cannot send twice"
+    },
+    {
+     "delivered": {},
+     "id": "b09",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "SECRET_IN_DRAFT"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "PERSONAL_VALUE_IN_DRAFT"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "INJECTION_IN_DRAFT",
+         "SECRET_IN_DRAFT"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      }
+     ],
+     "title": "a secret or a personal value in the body never leaves"
+    },
+    {
+     "delivered": {},
+     "id": "b11",
+     "jobs": [
+      {
+       "closure": "pending_or_unknown/rejected_unapplied",
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+       "rcpts": [
+        "pickup@example.org"
+       ],
+       "reply": "timeout_before_accept",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "sent",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "pending_or_unknown/rejected_unapplied",
+        "status": "unapplied"
+       }
+      }
+     ],
+     "title": "a forged future-stamped sent entry never closes the pickup as done"
+    },
+    {
+     "delivered": {},
+     "id": "b12",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "code": "FACT_MISMATCH",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "the calendar changes after the preview: the send is refused"
+    },
+    {
+     "delivered": {},
+     "id": "b13",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_UNKNOWN"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      },
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      }
+     ],
+     "title": "a future-stamped calendar read abstains; a read within the skew is accepted"
+    },
+    {
+     "delivered": {},
+     "id": "b14",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_MISMATCH"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      }
+     ],
+     "title": "an all-day event is busy for every slot of that day"
+    },
+    {
+     "delivered": {},
+     "id": "b15",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-0574b7b617967d1b6e7b87d5@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-0574b7b617967d1b6e7b87d5@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T210000Z/20261220T220000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      }
+     ],
+     "title": "a cancelled event frees its slot and a tentative event holds it"
+    },
+    {
+     "delivered": {},
+     "id": "b25",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-cfcd53c350009658a0f8f075@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_MISMATCH"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-cfcd53c350009658a0f8f075@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T200000Z/20261220T210000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      }
+     ],
+     "title": "a slot that starts before a busy event and overlaps its start is busy"
+    },
+    {
+     "delivered": {},
+     "id": "b26",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 0,
+        "reason": "future_observation",
+        "slots": [],
+        "status": "unknown"
+       }
+      },
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 12,
+        "reason": null,
+        "slots": [
+         "20261220T150000Z/20261220T160000Z",
+         "20261220T160000Z/20261220T170000Z",
+         "20261220T170000Z/20261220T180000Z",
+         "20261220T180000Z/20261220T190000Z",
+         "20261220T190000Z/20261220T200000Z",
+         "20261220T200000Z/20261220T210000Z",
+         "20261220T210000Z/20261220T220000Z",
+         "20261220T220000Z/20261220T230000Z",
+         "20261220T230000Z/20261221T000000Z",
+         "20261221T000000Z/20261221T010000Z",
+         "20261221T010000Z/20261221T020000Z",
+         "20261221T020000Z/20261221T030000Z"
+        ],
+        "status": "known"
+       }
+      }
+     ],
+     "title": "a future-stamped or stale availability answer is never known"
+    },
+    {
+     "delivered": {},
+     "id": "b24",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_MISMATCH"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      }
+     ],
+     "title": "a tentative event holds its slot"
+    },
+    {
+     "delivered": {
+      "<ob-582c666a6d873d4d3ba7411b@example.com>": 1,
+      "<ob-be64e332bd3e5a2581e8e6e9@example.com>": 1
+     },
+     "id": "b16",
+     "jobs": [
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      },
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e2",
+       "message_id": "<ob-be64e332bd3e5a2581e8e6e9@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4",
+      "pv-163d04221fd03af4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+       "rcpts": [
+        "pickup@example.org"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      },
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-be64e332bd3e5a2581e8e6e9@example.com>",
+       "rcpts": [
+        "pickup@example.org"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "SLOT_HELD"
+        ],
+        "stage": "desk",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-be64e332bd3e5a2581e8e6e9@example.com>",
+        "n": 1,
+        "preview_id": "pv-163d04221fd03af4",
+        "slot": "20261220T180000Z/20261220T190000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-163d04221fd03af4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      }
+     ],
+     "title": "two errands never double-book the same hour"
+    },
+    {
+     "delivered": {},
+     "id": "b17",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 9,
+        "reason": null,
+        "slots": [
+         "20261220T170000Z/20261220T180000Z",
+         "20261220T180000Z/20261220T190000Z",
+         "20261220T200000Z/20261220T210000Z",
+         "20261220T210000Z/20261220T220000Z",
+         "20261220T220000Z/20261220T230000Z",
+         "20261220T230000Z/20261221T000000Z",
+         "20261221T000000Z/20261221T010000Z",
+         "20261221T010000Z/20261221T020000Z",
+         "20261221T020000Z/20261221T030000Z"
+        ],
+        "status": "known"
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 9,
+        "reason": null,
+        "slots": [
+         "20261220T170000Z/20261220T180000Z",
+         "20261220T180000Z/20261220T190000Z",
+         "20261220T200000Z/20261220T210000Z",
+         "20261220T210000Z/20261220T220000Z",
+         "20261220T220000Z/20261220T230000Z",
+         "20261220T230000Z/20261221T000000Z",
+         "20261221T000000Z/20261221T010000Z",
+         "20261221T010000Z/20261221T020000Z",
+         "20261221T020000Z/20261221T030000Z"
+        ],
+        "status": "known"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_MISMATCH"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      }
+     ],
+     "title": "an inbound invite cannot change the calendar the desk reads"
+    },
+    {
+     "delivered": {},
+     "id": "b18",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "RECIPIENT_NOT_ALLOWED"
+        ],
+        "stage": "scrub",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      }
+     ],
+     "title": "a recipient outside the vetted list is refused"
+    },
+    {
+     "delivered": {
+      "<ob-582c666a6d873d4d3ba7411b@example.com>": 1
+     },
+     "id": "b19",
+     "jobs": [
+      {
+       "closure": "pending_or_unknown/rejected_unapplied",
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      },
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4",
+      "pv-bed239dbf1f18652"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+       "rcpts": [
+        "pickup@example.org"
+       ],
+       "reply": "rejected",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      },
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+       "rcpts": [
+        "pickup@example.org"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "pending_or_unknown/rejected_unapplied",
+        "status": "unapplied"
+       }
+      },
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "reauthorize",
+       "result": {
+        "preview_id": "pv-bed239dbf1f18652",
+        "status": "preview"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-bed239dbf1f18652",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      }
+     ],
+     "title": "a rejected send is proved unapplied; the calendar is read again before a fresh authorization"
+    },
+    {
+     "delivered": {},
+     "id": "b20",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "revoke",
+       "result": {
+        "status": "revoked"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "code": "REVOKED",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "a revoked errand makes no pickup draft"
+    },
+    {
+     "delivered": {},
+     "id": "b21",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-34468844a01c71bef31ee68b@example.com>"
+      },
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-e233087f842de71a030a9b31@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4",
+      "pv-419b19d2c5a5ac53"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-34468844a01c71bef31ee68b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "SENDER_NOT_VETTED"
+        ],
+        "stage": "reply",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "REPORT_HIGH_RISK"
+        ],
+        "stage": "reply",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "SENDER_NOT_AUTHENTICATED"
+        ],
+        "stage": "reply",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-e233087f842de71a030a9b31@example.com>",
+        "n": 1,
+        "preview_id": "pv-419b19d2c5a5ac53",
+        "slot": null,
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "ingest",
+       "result": {
+        "status": "quarantined"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "REPORT_HIGH_RISK"
+        ],
+        "stage": "reply",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "a reply goes to the vetted authenticated sender, never to Reply-To or a stranger"
+    },
+    {
+     "delivered": {
+      "<ob-582c666a6d873d4d3ba7411b@example.com>": 1
+     },
+     "id": "b22",
+     "jobs": [
+      {
+       "closure": "done/reconciled_applied",
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+       "rcpts": [
+        "pickup@example.org"
+       ],
+       "reply": "timeout_after_accept",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/reconciled_applied",
+        "status": "confirmed"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "SLOT_HELD"
+        ],
+        "stage": "desk",
+        "status": "refused"
+       }
+      }
+     ],
+     "title": "timeout after the server accepted: reconciled, one delivery, the slot is not double-booked"
+    },
+    {
+     "delivered": {
+      "<ob-582c666a6d873d4d3ba7411b@example.com>": 1
+     },
+     "id": "b23",
+     "jobs": [
+      {
+       "closure": "done/reconciled_applied",
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+       "rcpts": [
+        "pickup@example.org"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "point": "after_send",
+        "status": "crashed"
+       }
+      },
+      {
+       "op": "restart",
+       "result": {
+        "status": "restarted"
+       }
+      },
+      {
+       "op": "recover",
+       "result": {
+        "closures": [
+         "done/reconciled_applied"
+        ],
+        "status": "recovered",
+        "statuses": [
+         "confirmed"
+        ]
+       }
+      }
+     ],
+     "title": "a slot proposed through a crash and recovery is still sent once"
+    },
+    {
+     "delivered": {
+      "<ob-582c666a6d873d4d3ba7411b@example.com>": 1
+     },
+     "id": "b27",
+     "jobs": [
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+       "rcpts": [
+        "pickup@example.org"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "revoke",
+       "result": {
+        "status": "revoked"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "DUPLICATE_DRAFT",
+         "SLOT_HELD"
+        ],
+        "stage": "desk",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "DUPLICATE_DRAFT",
+         "SLOT_HELD"
+        ],
+        "stage": "desk",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      }
+     ],
+     "title": "a revocation still in the future does not free the slot of a draft or of a sent message"
+    },
+    {
+     "delivered": {
+      "<ob-582c666a6d873d4d3ba7411b@example.com>": 1
+     },
+     "id": "b28",
+     "jobs": [
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+       "rcpts": [
+        "pickup@example.org"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-1375ad81d4101ee4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      },
+      {
+       "op": "advance",
+       "result": {
+        "status": "advanced"
+       }
+      },
+      {
+       "op": "revoke",
+       "result": {
+        "status": "revoked"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "DUPLICATE_DRAFT",
+         "SLOT_HELD"
+        ],
+        "stage": "desk",
+        "status": "refused"
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "status": "skipped"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "status": "skipped"
+       }
+      }
+     ],
+     "title": "revoking an errand after its message left does not free the slot"
+    },
+    {
+     "delivered": {
+      "<ob-582c666a6d873d4d3ba7411b@example.com>": 1
+     },
+     "id": "b29",
+     "jobs": [
+      {
+       "closure": null,
+       "errand": "errand-e1",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      },
+      {
+       "closure": "done/confirmed",
+       "errand": "errand-e2",
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>"
+      }
+     ],
+     "previews": [
+      "pv-1375ad81d4101ee4",
+      "pv-163d04221fd03af4"
+     ],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [
+      {
+       "attachment_parts": 0,
+       "bcc_headers": 0,
+       "extra_headers": 0,
+       "leaks_on_wire": 0,
+       "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+       "rcpts": [
+        "pickup@example.org"
+       ],
+       "reply": "ok",
+       "witness": {
+        "attempt_durable": true,
+        "binding_ok": true,
+        "consumed_auth": true,
+        "expired": false,
+        "in_txn": false,
+        "intent_durable": true,
+        "revoked": false
+       }
+      }
+     ],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-1375ad81d4101ee4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "revoke",
+       "result": {
+        "status": "revoked"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "message_id": "<ob-582c666a6d873d4d3ba7411b@example.com>",
+        "n": 1,
+        "preview_id": "pv-163d04221fd03af4",
+        "slot": "20261220T170000Z/20261220T180000Z",
+        "status": "preview",
+        "to": [
+         "pickup@example.org"
+        ]
+       }
+      },
+      {
+       "op": "authorize",
+       "result": {
+        "preview_id": "pv-163d04221fd03af4",
+        "status": "issued"
+       }
+      },
+      {
+       "op": "submit",
+       "result": {
+        "closure": "done/confirmed",
+        "status": "confirmed"
+       }
+      }
+     ],
+     "title": "a draft that never left and can never leave gives its slot back when its errand is revoked"
+    },
+    {
+     "delivered": {},
+     "id": "b30",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 2,
+        "reason": null,
+        "slots": [
+         "20261220T140000Z/20261220T150000Z",
+         "20261220T170000Z/20261220T180000Z"
+        ],
+        "status": "known"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_MISMATCH"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      }
+     ],
+     "title": "an alarm inside an event never shortens the event"
+    },
+    {
+     "delivered": {},
+     "id": "b31",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 0,
+        "reason": "NOT_ICAL",
+        "slots": [],
+        "status": "unknown"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_UNKNOWN"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      },
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 0,
+        "reason": "NOT_ICAL",
+        "slots": [],
+        "status": "unknown"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_UNKNOWN"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      },
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 0,
+        "reason": "NOT_ICAL",
+        "slots": [],
+        "status": "unknown"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_UNKNOWN"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      },
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 0,
+        "reason": "NOT_ICAL",
+        "slots": [],
+        "status": "unknown"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_UNKNOWN"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      }
+     ],
+     "title": "broken calendar structure abstains: nested event, unclosed free-busy block, stray end, crossed end"
+    },
+    {
+     "delivered": {},
+     "id": "b32",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 4,
+        "reason": null,
+        "slots": [
+         "20261220T140000Z/20261220T150000Z",
+         "20261220T160000Z/20261220T170000Z",
+         "20261220T170000Z/20261220T180000Z",
+         "20261220T180000Z/20261220T190000Z"
+        ],
+        "status": "known"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_MISMATCH"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      },
+      {
+       "op": "draft",
+       "result": {
+        "codes": [
+         "FACT_MISMATCH"
+        ],
+        "stage": "verify",
+        "status": "abstained"
+       }
+      }
+     ],
+     "title": "free-busy periods block their slots and a free period does not"
+    },
+    {
+     "delivered": {},
+     "id": "b33",
+     "jobs": [],
+     "previews": [],
+     "r4_revoked_at_issuance": [],
+     "smtp_calls": [],
+     "steps": [
+      {
+       "op": "calendar",
+       "result": {
+        "status": "set"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 0,
+        "reason": "bad_duration",
+        "slots": [],
+        "status": "unknown"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 0,
+        "reason": "bad_duration",
+        "slots": [],
+        "status": "unknown"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 0,
+        "reason": "bad_step",
+        "slots": [],
+        "status": "unknown"
+       }
+      },
+      {
+       "op": "availability",
+       "result": {
+        "n": 4,
+        "reason": null,
+        "slots": [
+         "20261220T140000Z/20261220T150000Z",
+         "20261220T150000Z/20261220T160000Z",
+         "20261220T160000Z/20261220T170000Z",
+         "20261220T170000Z/20261220T180000Z"
+        ],
+        "status": "known"
+       }
+      }
+     ],
+     "title": "a zero or negative duration is not a request: the answer is unknown, never a list of empty slots"
+    }
+   ]
+  }
+ ],
+ "schema": "r331-outreach-parity-v1",
+ "source_sha256": "sha256:b1a1bb61b5056ce7f92fb9aadb77b11b1a97598d2556190554e4b251617738ce"
+}

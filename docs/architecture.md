@@ -150,8 +150,39 @@ Slice 7f Part 1 is three pure modules in the mail library's domain (`domains/mai
   codes only. It reuses the kernel secret and instruction scanners without changing `shared/kernel`.
 
 `domains/mail/tests/roca_purity.rs` keeps these modules free of HTTP, mail submission, file, database,
-process, clock and environment code. Part 2 (wiring an outreach desk to the fenced runtime, which needs
-a new dependency edge) is deferred until the owner approves that edge.
+process, clock and environment code. Part 2 below adds the application layer that wires them to the
+fenced runtime.
+
+### Placement: Slice 7f Part 2 (the fenced outreach desk)
+
+Slice 7f Part 2 gives the mail library an application layer, `domains/mail/src/application/`, and one
+internal workspace edge, `endora-mail -> endora-foundation` (owner-approved on 20 Dec 2026; no new
+external crate, `Cargo.lock` still lists 384 packages). The domain stays pure and imports only
+`shared/kernel`; nothing in the mail crate holds a network transport.
+
+- `application/ports.rs` holds the two outside doors as traits: `SubmissionPort` (hand one finished
+  message over) and `SentFolder` (read the Sent folder), with `decode_sent_lookup`, which refuses any
+  answer it cannot read in full. The composition root supplies real adapters; tests supply fakes.
+- `application/compose.rs` builds drafts from the owner's templates. A draft's `Message-ID` is derived
+  from the draft itself, so the payload hash the owner authorizes also binds it. It also builds the one
+  wire form: a fixed header set and never a `Bcc` header.
+- `application/mail_target.rs` is `MailTarget`, the `FencedTarget` for mail. Before it submits, it reads
+  the Sent folder and refuses a message that is already there. To reconcile, it looks the message up by
+  `Message-ID`:
+  - found: the message is done;
+  - absent, and the folder read was complete: the message was not sent (rejected unapplied);
+  - absent, and the read was incomplete: the result stays unknown until the runtime's reconcile limit.
+
+  Sent entries and folder reads dated in the future are ignored. The target reads evidence across every
+  errand bound to the same mail target id, and only those errands.
+- `application/outreach.rs` is `OutreachDesk`. It composes `FencedRuntime` with one artifact per draft,
+  capacity 1, on a fenced errand with duplicate bound 0 and no takeover. Stage 1 is the Part 1 outreach
+  scrubber. Stage 2 is the Part 1 calendar probe for the proposed slot. The desk refuses a draft whose
+  `Message-ID` or slot is still held by a live draft on the same mail target (`DUPLICATE_DRAFT`,
+  `SLOT_HELD`).
+
+The foundation's `OwnerConsole::authorize` now refuses with `REVOKED` when the errand is already revoked
+or the revocation covers the preview's slot, so no token is issued that could never work.
 
 ## The evidence for this architecture: the Git capability
 

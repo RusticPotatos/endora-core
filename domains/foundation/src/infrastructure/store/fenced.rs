@@ -312,6 +312,20 @@ impl Store {
         )
     }
 
+    /// Every preview in the file, of every responsibility, in the order they were written.
+    ///
+    /// # Errors
+    /// [`RepositoryError`].
+    pub fn fenced_all_previews(&self) -> Res<Vec<FencedPreview>> {
+        let c = self.db.lock()?;
+        col(
+            &c,
+            &format!("{PREVIEW_SELECT} ORDER BY created_ms, rowid"),
+            [],
+            preview_row,
+        )
+    }
+
     /// Every preview of one occurrence of `rid`, oldest first.
     ///
     /// # Errors
