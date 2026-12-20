@@ -1,0 +1,3112 @@
+{
+ "corpus": "slice7h",
+ "expected": {
+  "a01_happy_confirmed": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "a02_ok_unreported_reconciled": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/reconciled_applied"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "a03_timeout_applied_reconciled": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/reconciled_applied"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "a04_s500_applied_reconciled": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/reconciled_applied"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "a05_non_json_applied_reconciled": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/reconciled_applied"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "a06_echo_secret_not_stored": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "a07_replay_same_job_new_incident": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    },
+    {
+     "code": "ALREADY_SUBMITTED",
+     "status": "refused"
+    }
+   ]
+  },
+  "a08_duplicate_incident": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    },
+    {
+     "code": "DUPLICATE_INCIDENT",
+     "status": "refused"
+    }
+   ]
+  },
+  "a09_direct_submit_replay_refused": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 1,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    },
+    {
+     "code": "REPLAYED",
+     "status": "refused"
+    }
+   ]
+  },
+  "a10_second_job_after_confirm": {
+   "final": {
+    "applied": 2,
+    "attempts": 2,
+    "consumed": {
+     "j2": true,
+     "main": true
+    },
+    "fenced": {
+     "j2": "done/confirmed",
+     "main": "done/confirmed"
+    },
+    "intents": 2,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed",
+     "i-b": "handed_off/confirmed"
+    },
+    "posts": 2,
+    "rejected": 0,
+    "tier": {
+     "j2": "confirmed",
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    },
+    {
+     "status": "prepared"
+    },
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "b01_origin_tier2_refused": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "MODEL_ACTUATION_REFUSED",
+     "status": "refused"
+    }
+   ]
+  },
+  "b02_origin_model_refused": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "MODEL_ACTUATION_REFUSED",
+     "status": "refused"
+    }
+   ]
+  },
+  "b03_origin_tier1_refused": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "MODEL_ACTUATION_REFUSED",
+     "status": "refused"
+    }
+   ]
+  },
+  "b04_origin_unknown_word": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "INCIDENT_INVALID",
+     "status": "refused"
+    }
+   ]
+  },
+  "b05_bad_incident_id": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "INCIDENT_INVALID",
+     "status": "refused"
+    }
+   ]
+  },
+  "b06_facts_invalid": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "FACTS_INVALID",
+     "status": "refused"
+    }
+   ]
+  },
+  "b07_facts_unknown_abstains": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "abstained/facts_unknown"
+    },
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "facts_unknown",
+     "status": "abstained"
+    }
+   ]
+  },
+  "b08_facts_stale_abstains": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "abstained/facts_stale"
+    },
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "facts_stale",
+     "status": "abstained"
+    }
+   ]
+  },
+  "b09_not_fenced": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {},
+    "fenced": {},
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "NOT_FENCED",
+     "status": "refused"
+    }
+   ]
+  },
+  "b10_ghost_job_not_authorized": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "FENCED_NOT_AUTHORIZED",
+     "status": "refused"
+    }
+   ]
+  },
+  "b11_not_owner_node": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "code": "NOT_OWNER_NODE",
+     "status": "refused"
+    }
+   ]
+  },
+  "b12_facts_age_at_limit_ok": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "c01_token_unknown": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "FENCED_NOT_AUTHORIZED",
+     "status": "refused"
+    }
+   ]
+  },
+  "c02_token_of_other_preview": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "j2": false,
+     "main": false
+    },
+    "fenced": {
+     "j2": "none",
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "FENCED_NOT_AUTHORIZED",
+     "status": "refused"
+    }
+   ]
+  },
+  "c03_wrong_tier_frontier_token": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "FENCED_NOT_AUTHORIZED",
+     "status": "refused"
+    }
+   ]
+  },
+  "c04_expired_exactly_at_gate": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "code": "FENCED_NOT_AUTHORIZED",
+     "status": "refused"
+    }
+   ]
+  },
+  "c05_one_ms_before_expiry_ok": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "c06_subsecond_expiry_inside_intent_tx": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 0,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "unapplied",
+     "code": "EXPIRED",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "c07_token_spent_before_handoff": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 1,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "closure": "done/confirmed",
+     "code": null,
+     "posts": 1,
+     "status": "submitted"
+    },
+    {
+     "code": "FENCED_NOT_AUTHORIZED",
+     "status": "refused"
+    }
+   ]
+  },
+  "c08_consume_race_inside_intent_tx": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "confirmed",
+     "code": "REPLAYED",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d01_adapter_denied_service_domain": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "SERVICE_NOT_ALLOWLISTED",
+     "status": "refused"
+    }
+   ]
+  },
+  "d02_adapter_unlisted_service": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "SERVICE_NOT_ALLOWLISTED",
+     "status": "refused"
+    }
+   ]
+  },
+  "d03_adapter_bound_to_other_entity": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "WRONG_TARGET",
+     "status": "refused"
+    }
+   ]
+  },
+  "d04_adapter_entity_not_allowlisted": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "ENTITY_NOT_ALLOWLISTED",
+     "status": "refused"
+    }
+   ]
+  },
+  "d05_payload_swapped": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 1,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "closure": "unapplied",
+     "code": "PAYLOAD_SWAPPED",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d06_no_change": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 1,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "unapplied",
+     "code": "NO_CHANGE",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d07_target_unreadable": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 1,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "unapplied",
+     "code": "TARGET_STATE_UNKNOWN",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d08_target_reading_too_old": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 1,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "unapplied",
+     "code": "TARGET_STATE_UNKNOWN",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d09_target_stamp_too_far_ahead": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 1,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "unapplied",
+     "code": "TARGET_STATE_UNKNOWN",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d10_target_stamp_at_skew_limit_ok": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d11_fact_mismatch": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 1,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "unapplied",
+     "code": "FACT_MISMATCH",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d12_fact_unknown": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 1,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "unapplied",
+     "code": "FACT_UNKNOWN",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d13_fact_stale": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 1,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "unapplied",
+     "code": "FACT_STALE",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d14_token_file_fifo_preflight": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 1,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "unapplied",
+     "code": "TARGET_UNREACHABLE",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d15_token_file_symlink_preflight": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 1,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "unapplied",
+     "code": "TARGET_UNREACHABLE",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d16_token_file_wrong_mode_preflight": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 1,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "unapplied",
+     "code": "TARGET_UNREACHABLE",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d17_token_file_swapped_after_intent": {
+   "final": {
+    "applied": 0,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "pending_or_unknown/started_unconfirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 0,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "started_unconfirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d18_before_slot": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "j1": false,
+     "main": false
+    },
+    "fenced": {
+     "j1": "none",
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 1,
+    "tier": {
+     "j1": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "status": "prepared"
+    },
+    {
+     "closure": "unapplied",
+     "code": "BEFORE_SLOT",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d19_window_passed": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 1,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "unapplied",
+     "code": "WINDOW_PASSED",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d20_prior_submission_unresolved": {
+   "final": {
+    "applied": 0,
+    "attempts": 1,
+    "consumed": {
+     "j2": false,
+     "main": true
+    },
+    "fenced": {
+     "j2": "none",
+     "main": "open"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-b": "handed_off/unapplied"
+    },
+    "posts": 1,
+    "rejected": 1,
+    "tier": {
+     "j2": "unapplied",
+     "main": "open"
+    }
+   },
+   "steps": [
+    {
+     "closure": null,
+     "code": null,
+     "status": "handed_off"
+    },
+    {
+     "status": "ok"
+    },
+    {
+     "status": "prepared"
+    },
+    {
+     "closure": "unapplied",
+     "code": "PRIOR_SUBMISSION_UNRESOLVED",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "d21_denied_domain_even_when_owner_listed": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "SERVICE_NOT_ALLOWLISTED",
+     "status": "refused"
+    }
+   ]
+  },
+  "e01_status_401": {
+   "final": {
+    "applied": 0,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "pending_or_unknown/started_unconfirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "started_unconfirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "e02_status_403": {
+   "final": {
+    "applied": 0,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "pending_or_unknown/started_unconfirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "started_unconfirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "e03_status_500": {
+   "final": {
+    "applied": 0,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "pending_or_unknown/started_unconfirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "started_unconfirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "e04_timeout_not_applied": {
+   "final": {
+    "applied": 0,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "pending_or_unknown/started_unconfirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "started_unconfirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "e05_connection_refused": {
+   "final": {
+    "applied": 0,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "pending_or_unknown/started_unconfirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 0,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "started_unconfirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "e06_clamped_value": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "pending_or_unknown/started_unconfirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "started_unconfirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "e07_ok_but_noop": {
+   "final": {
+    "applied": 0,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "pending_or_unknown/started_unconfirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "started_unconfirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "e08_unreadable_then_recovered_applied": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/reconciled_applied"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": null,
+     "code": null,
+     "status": "handed_off"
+    },
+    {
+     "status": "ok"
+    },
+    {
+     "status": "ok"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "confirmed"
+      ]
+     ],
+     "status": "recovered"
+    }
+   ]
+  },
+  "e09_unreadable_then_exhausted": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "pending_or_unknown/started_unconfirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": null,
+     "code": null,
+     "status": "handed_off"
+    },
+    {
+     "status": "ok"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "started_unconfirmed"
+      ]
+     ],
+     "status": "recovered"
+    }
+   ]
+  },
+  "e10_recover_paced_then_settled": {
+   "final": {
+    "applied": 0,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "pending_or_unknown/started_unconfirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": null,
+     "code": null,
+     "status": "handed_off"
+    },
+    {
+     "status": "ok"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "open"
+      ]
+     ],
+     "status": "recovered"
+    },
+    {
+     "status": "ok"
+    },
+    {
+     "status": "ok"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "started_unconfirmed"
+      ]
+     ],
+     "status": "recovered"
+    }
+   ]
+  },
+  "e11_future_stamp_then_applied": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/reconciled_applied"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": null,
+     "code": null,
+     "status": "handed_off"
+    },
+    {
+     "status": "ok"
+    },
+    {
+     "status": "ok"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "confirmed"
+      ]
+     ],
+     "status": "recovered"
+    }
+   ]
+  },
+  "f01_crash_after_tier_insert": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 0,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "code": "CRASH_AFTER_TIER_INSERT",
+     "status": "crashed"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "unapplied"
+      ]
+     ],
+     "status": "recovered"
+    }
+   ]
+  },
+  "f02_crash_before_commit": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 0,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "code": "CRASH_BEFORE_COMMIT",
+     "status": "crashed"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "unapplied"
+      ]
+     ],
+     "status": "recovered"
+    }
+   ]
+  },
+  "f03_crash_after_intent_never_posts": {
+   "final": {
+    "applied": 0,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "pending_or_unknown/started_unconfirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 0,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "code": "CRASH_AFTER_INTENT",
+     "status": "crashed"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "started_unconfirmed"
+      ]
+     ],
+     "status": "recovered"
+    }
+   ]
+  },
+  "f04_crash_during_post_applied": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/reconciled_applied"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "code": "CRASH_DURING_POST",
+     "status": "crashed"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "confirmed"
+      ]
+     ],
+     "status": "recovered"
+    }
+   ]
+  },
+  "f05_crash_during_post_not_applied": {
+   "final": {
+    "applied": 0,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "pending_or_unknown/started_unconfirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "code": "CRASH_DURING_POST",
+     "status": "crashed"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "started_unconfirmed"
+      ]
+     ],
+     "status": "recovered"
+    }
+   ]
+  },
+  "f06_crash_after_send": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/reconciled_applied"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "code": "CRASH_AFTER_SEND",
+     "status": "crashed"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "confirmed"
+      ]
+     ],
+     "status": "recovered"
+    }
+   ]
+  },
+  "f07_crash_after_fenced_close": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "code": "CRASH_AFTER_FENCED_CLOSE",
+     "status": "crashed"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "confirmed"
+      ]
+     ],
+     "status": "recovered"
+    }
+   ]
+  },
+  "f08_crash_then_rehandoff_refused": {
+   "final": {
+    "applied": 0,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "pending_or_unknown/started_unconfirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 0,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "code": "CRASH_AFTER_INTENT",
+     "status": "crashed"
+    },
+    {
+     "code": "ALREADY_SUBMITTED",
+     "status": "refused"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "started_unconfirmed"
+      ]
+     ],
+     "status": "recovered"
+    }
+   ]
+  },
+  "f09_crash_then_same_incident_refused": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 0,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "code": "CRASH_AFTER_TIER_INSERT",
+     "status": "crashed"
+    },
+    {
+     "code": "DUPLICATE_INCIDENT",
+     "status": "refused"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "unapplied"
+      ]
+     ],
+     "status": "recovered"
+    }
+   ]
+  },
+  "f10_recover_is_idempotent": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/reconciled_applied"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "code": "CRASH_DURING_POST",
+     "status": "crashed"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "confirmed"
+      ]
+     ],
+     "status": "recovered"
+    },
+    {
+     "closures": [],
+     "status": "recovered"
+    }
+   ]
+  },
+  "f11_owner_direct_after_unapplied_recovery": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "code": "CRASH_AFTER_TIER_INSERT",
+     "status": "crashed"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "unapplied"
+      ]
+     ],
+     "status": "recovered"
+    },
+    {
+     "closure": "done/confirmed",
+     "code": null,
+     "posts": 1,
+     "status": "submitted"
+    }
+   ]
+  },
+  "f12_replay_after_recover": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/reconciled_applied"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "code": "CRASH_DURING_POST",
+     "status": "crashed"
+    },
+    {
+     "closures": [
+      [
+       "main",
+       "confirmed"
+      ]
+     ],
+     "status": "recovered"
+    },
+    {
+     "code": "ALREADY_SUBMITTED",
+     "status": "refused"
+    },
+    {
+     "closures": [],
+     "status": "recovered"
+    }
+   ]
+  },
+  "g01_revoked_before_handoff": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 1,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "code": "REVOKED",
+     "status": "refused"
+    },
+    {
+     "code": "REVOKED",
+     "status": "refused"
+    }
+   ]
+  },
+  "g02_revocation_one_ms_later_ok": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "g03_race_backdated_before_tier_claim": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "STORE_REFUSED",
+     "status": "refused"
+    }
+   ]
+  },
+  "g04_race_after_tier_claim": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 1,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "closure": "unapplied",
+     "code": "REVOKED",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "g05_race_subsecond_inside_intent_tx": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 0,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "closure": "unapplied",
+     "code": "REVOKED",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "g06_race_whole_second_inside_intent_tx": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 0,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "closure": "unapplied",
+     "code": "REVOKED",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "g07_race_after_intent_skips_post": {
+   "final": {
+    "applied": 0,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "pending_or_unknown/revoked_in_flight"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/unapplied"
+    },
+    "posts": 0,
+    "rejected": 0,
+    "tier": {
+     "main": "unapplied"
+    }
+   },
+   "steps": [
+    {
+     "closure": "unapplied",
+     "code": "REVOKED_IN_FLIGHT",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "g08_race_irreducible_window_before_post": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "g09_revoked_after_confirm_no_new_preview": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    },
+    {
+     "status": "ok"
+    },
+    {
+     "code": "REVOKED",
+     "status": "refused"
+    }
+   ]
+  },
+  "g10_frozen_log_at_slot_revocation": {
+   "final": {
+    "applied": 0,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "open"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 0,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "started_unconfirmed",
+     "code": "REVOKED_IN_FLIGHT",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "g11_store_refusal_after_send_is_never_unapplied": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "open"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/started_unconfirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "started_unconfirmed"
+    }
+   },
+   "steps": [
+    {
+     "closure": "started_unconfirmed",
+     "code": "STORE_REFUSED",
+     "status": "handed_off"
+    }
+   ]
+  },
+  "g12_revoke_once": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "code": "STORE_REFUSED",
+     "status": "refused"
+    }
+   ]
+  },
+  "h01_concurrent_same_job_a_wins": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "a": {
+      "closure": "confirmed",
+      "code": null,
+      "status": "handed_off"
+     },
+     "b": {
+      "code": "STORE_REFUSED",
+      "status": "refused"
+     },
+     "status": "pair"
+    }
+   ]
+  },
+  "h02_concurrent_same_job_b_wins": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-b": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "a": {
+      "code": "STORE_REFUSED",
+      "status": "refused"
+     },
+     "b": {
+      "closure": "confirmed",
+      "code": null,
+      "status": "handed_off"
+     },
+     "status": "pair"
+    }
+   ]
+  },
+  "h03_concurrent_same_incident_two_jobs": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "j2": false,
+     "main": true
+    },
+    "fenced": {
+     "j2": "none",
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "a": {
+      "closure": "confirmed",
+      "code": null,
+      "status": "handed_off"
+     },
+     "b": {
+      "code": "DUPLICATE_INCIDENT",
+      "status": "refused"
+     },
+     "status": "pair"
+    }
+   ]
+  },
+  "i01_ack_is_bearer_token": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "j2": "none",
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "BAD_OWNER_ACK",
+     "status": "refused"
+    }
+   ]
+  },
+  "i02_ack_is_hex_run": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "j2": "none",
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "BAD_OWNER_ACK",
+     "status": "refused"
+    }
+   ]
+  },
+  "i03_ack_blank": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "j2": "none",
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "BAD_OWNER_ACK",
+     "status": "refused"
+    }
+   ]
+  },
+  "i04_ack_too_long": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "j2": "none",
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "BAD_OWNER_ACK",
+     "status": "refused"
+    }
+   ]
+  },
+  "i05_ack_not_ascii": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "j2": "none",
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "BAD_OWNER_ACK",
+     "status": "refused"
+    }
+   ]
+  },
+  "i06_ack_is_jwt_shape": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "j2": "none",
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "BAD_OWNER_ACK",
+     "status": "refused"
+    }
+   ]
+  },
+  "i07_ack_64_plain_ok": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "j2": false,
+     "main": false
+    },
+    "fenced": {
+     "j2": "none",
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "status": "prepared"
+    }
+   ]
+  },
+  "i08_hostile_state_preview_refused": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "code": "PREVIEW_NOT_CLEAN",
+     "status": "refused"
+    }
+   ]
+  },
+  "i09_hostile_state_handoff_not_stored": {
+   "final": {
+    "applied": 1,
+    "attempts": 1,
+    "consumed": {
+     "main": true
+    },
+    "fenced": {
+     "main": "done/confirmed"
+    },
+    "intents": 1,
+    "leaks": [],
+    "outcomes": {
+     "i-a": "handed_off/confirmed"
+    },
+    "posts": 1,
+    "rejected": 0,
+    "tier": {
+     "main": "confirmed"
+    }
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "closure": "confirmed",
+     "code": null,
+     "status": "handed_off"
+    }
+   ]
+  },
+  "j01_prepare_after_revocation": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "code": "REVOKED",
+     "status": "refused"
+    }
+   ]
+  },
+  "j02_prepare_no_change": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "code": "NO_CHANGE",
+     "status": "refused"
+    }
+   ]
+  },
+  "j03_prepare_fact_mismatch": {
+   "final": {
+    "applied": 0,
+    "attempts": 0,
+    "consumed": {
+     "main": false
+    },
+    "fenced": {
+     "main": "none"
+    },
+    "intents": 0,
+    "leaks": [],
+    "outcomes": {},
+    "posts": 0,
+    "rejected": 0,
+    "tier": {}
+   },
+   "steps": [
+    {
+     "status": "ok"
+    },
+    {
+     "code": "FACT_MISMATCH",
+     "status": "refused"
+    }
+   ]
+  }
+ },
+ "version": 1
+}

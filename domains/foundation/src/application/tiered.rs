@@ -33,12 +33,12 @@ use serde_json::{Value, json};
 use super::fenced::{FencedError, FencedRuntime, JobStatus, REJECTED_UNAPPLIED};
 use super::owner_token::{TIER_OWNER_ACK, TokenSource, mint, not_after_expiry, token_hash};
 use super::ports::{
-    FencedHandoffPort, FrontierPort, HandoffJobState, HandoffUncertain, LocalModelPort,
-    LocalRequest, PayloadStore, VerifierPort,
+    FencedHandoffPort, FrontierPort, HandoffJobState, HandoffRefusal, HandoffUncertain,
+    LocalModelPort, LocalRequest, PayloadStore, VerifierPort,
 };
 use crate::domain::egress_scrub::EgressScrubber;
 use crate::domain::fenced_policy::canonical_bytes;
-use crate::domain::responsibility::{EffectClass, Raw};
+use crate::domain::responsibility::{EffectClass, Node, Raw};
 use crate::domain::tiered_policy::{
     ChainState, GuardRule, INT_LIMIT, Incident, IncidentRefusal, PACKET_MAX_BYTES, TIER1_TIERS,
     TieredPolicy, chain, escalation_predicate, family_key, gate_proposal, gate_vectors, id_ok,
@@ -47,6 +47,11 @@ use crate::domain::tiered_policy::{
 use crate::infrastructure::{
     FencedStoreError, NewTierCall, NewTierGuard, NewTierOutcome, Store, TieredTx, decode_document,
     sha256_hex,
+};
+
+mod transition_handoff;
+pub use transition_handoff::{
+    HandoffTarget, REVOKED_IN_FLIGHT_CODE, TransitionRuntimeHandoff, closure_to_tier,
 };
 
 /// The latest instant the runtime accepts from its clock, in milliseconds.
@@ -117,6 +122,12 @@ pub enum TieredRefusal {
     TokenUnavailable,
     /// The clock is out of range.
     ClockInvalid,
+    /// The fenced adapter's service is denied or not allowlisted (Slice 7h, gate G8).
+    ServiceNotAllowlisted,
+    /// The fenced adapter's entity is not allowlisted (Slice 7h, gate G8).
+    EntityNotAllowlisted,
+    /// The fenced adapter is bound to another target than the preview's (Slice 7h, gate G8).
+    WrongTarget,
 }
 
 impl TieredRefusal {
@@ -154,6 +165,20 @@ impl TieredRefusal {
             Self::StoreRefused => "STORE_REFUSED",
             Self::TokenUnavailable => "TOKEN_UNAVAILABLE",
             Self::ClockInvalid => "CLOCK_INVALID",
+            Self::ServiceNotAllowlisted => "SERVICE_NOT_ALLOWLISTED",
+            Self::EntityNotAllowlisted => "ENTITY_NOT_ALLOWLISTED",
+            Self::WrongTarget => "WRONG_TARGET",
+        }
+    }
+
+    /// The tier's refusal for a fenced side's refusal (gates G7 and G8).
+    #[must_use]
+    pub const fn of_handoff(r: HandoffRefusal) -> Self {
+        match r {
+            HandoffRefusal::NotAuthorized => Self::FencedNotAuthorized,
+            HandoffRefusal::ServiceNotAllowlisted => Self::ServiceNotAllowlisted,
+            HandoffRefusal::EntityNotAllowlisted => Self::EntityNotAllowlisted,
+            HandoffRefusal::WrongTarget => Self::WrongTarget,
         }
     }
 }
@@ -232,8 +257,11 @@ pub struct TieredOutcome {
     pub guard_id: Option<String>,
     /// The packet digest the owner must authorize (awaiting the owner only).
     pub packet_sha256: Option<String>,
-    /// A handoff's closure.
+    /// A handoff's closure (`None` while its row stays open).
     pub closure: Option<&'static str>,
+    /// A handoff's fixed code from the fenced side (a refusal, a store refusal after the send,
+    /// `REVOKED_IN_FLIGHT`), if any (Slice 7h).
+    pub code: Option<&'static str>,
 }
 
 /// One issued authorization: the token goes to the owner and only its hash is stored.
@@ -329,6 +357,7 @@ pub struct TieredRuntime<'a> {
     tokens: &'a dyn TokenSource,
     scrubber: EgressScrubber,
     pending: RefCell<Vec<Pending>>,
+    node: Option<Node>,
 }
 
 fn hash_of(value: &Raw) -> Option<String> {
@@ -381,7 +410,16 @@ impl<'a> TieredRuntime<'a> {
             tokens,
             scrubber,
             pending: RefCell::new(Vec::new()),
+            node: None,
         }
+    }
+
+    /// The same runtime, told which node it runs on: a fenced handoff on a node that does not
+    /// own the responsibility is refused before any claim row (Slice 7h, gate G3).
+    #[must_use]
+    pub const fn with_node(mut self, node: Node) -> Self {
+        self.node = Some(node);
+        self
     }
 
     fn rid(&self) -> &str {
@@ -396,11 +434,17 @@ impl<'a> TieredRuntime<'a> {
         Ok(now)
     }
 
+    /// Whether `id` is already held: a packet awaiting the owner, a recorded outcome, or an open
+    /// handoff row (Slice 7h, N2), so `handle`, `prepare_escalation` and `handoff_fenced` all refuse
+    /// the same duplicates and no two paths write the same `tier_outcomes` key.
     fn known_incident(&self, id: &str) -> Res<bool> {
         if self.pending.borrow().iter().any(|p| p.incident_id == id) {
             return Ok(true);
         }
-        Ok(self.store.tier_outcome_exists(id)?)
+        Ok(
+            self.store.tier_outcome_exists(id)?
+                || self.store.tier_fenced_job_incident_exists(id)?,
+        )
     }
 
     fn validate(&self, raw: &Raw) -> Res<Incident> {
@@ -456,6 +500,7 @@ impl<'a> TieredRuntime<'a> {
             guard_id: None,
             packet_sha256: None,
             closure: None,
+            code: None,
         }
     }
 
@@ -1225,25 +1270,30 @@ impl<'a> TieredRuntime<'a> {
         if state != "known" && state != "unknown" {
             return refused(TieredRefusal::FactsInvalid);
         }
-        let fenced = self
-            .store
-            .responsibility(self.rid())?
+        let stored = self.store.responsibility(self.rid())?;
+        let fenced = stored
+            .as_ref()
             .is_some_and(|r| r.record.effect_class == EffectClass::Fenced);
         if !fenced {
             return refused(TieredRefusal::NotFenced);
+        }
+        // G3 (Slice 7h, review R3): a node that does not own the responsibility writes no claim.
+        let owner = stored.map(|r| r.record.owner);
+        if self.node.is_some_and(|n| Some(n) != owner) {
+            return refused(TieredRefusal::NotOwnerNode);
         }
         let now = self.now()?;
         if self.revoked_at(now)? {
             return refused(TieredRefusal::Revoked);
         }
+        // G5 (F4): an open handoff row makes its incident known to every handle.
         if self.known_incident(&iid)? {
             return refused(TieredRefusal::DuplicateIncident);
         }
         if self.store.tier_fenced_job_exists(&job)? {
             return refused(TieredRefusal::AlreadySubmitted);
         }
-        let sig = hash_of(&Raw::map(vec![("fenced_handoff", Raw::Bool(true))]))
-            .ok_or(TieredError::Refused(TieredRefusal::IncidentInvalid))?;
+        let sig = Self::handoff_sig()?;
         let abstain = |reason: &str| {
             self.close(&Close {
                 incident_id: &iid,
@@ -1262,28 +1312,85 @@ impl<'a> TieredRuntime<'a> {
         if age > self.policy.facts_max_age_ms {
             return abstain("facts_stale");
         }
-        if !self.ports.fenced.authorized(&job) {
-            return refused(TieredRefusal::FencedNotAuthorized);
+        // G7 and G8 (review R2): the fenced side's own reason, never a generic one.
+        if let Err(r) = self.ports.fenced.check(&job) {
+            return refused(TieredRefusal::of_handoff(r));
         }
+        // G9: the claim, one transaction; the incident is read again inside it.
         self.store.tiered_write(|tx| {
+            if tx.tier_outcome_exists(&iid)? || tx.tier_fenced_job_incident_exists(&iid)? {
+                return refused(TieredRefusal::DuplicateIncident);
+            }
             tx.insert_fenced_job(&job, self.rid(), &iid, now)
                 .map_err(TieredError::from)
         })?;
-        let closure = match self.ports.fenced.submit(&job) {
-            Ok(()) => "confirmed",
-            Err(HandoffUncertain) => match self.ports.fenced.query(&job) {
-                Ok(HandoffJobState::Applied) => "confirmed",
-                Ok(HandoffJobState::Unapplied) => "unapplied",
-                Ok(HandoffJobState::Unknown) | Err(HandoffUncertain) => "started_unconfirmed",
-            },
+        let (closure, code) = match self.ports.fenced.submit(&job) {
+            Ok(()) => (Some("confirmed"), None),
+            Err(HandoffUncertain) => {
+                let code = self.ports.fenced.last_code(&job);
+                let state = self.ports.fenced.query(&job);
+                (Self::tier_closure(state), code)
+            }
         };
-        let closed = self.now()?;
+        let mut out = Self::outcome(&Close {
+            incident_id: &iid,
+            sig: &sig,
+            tier: 0,
+            status: "handed_off",
+            reason: closure.unwrap_or("open"),
+            calls: 0,
+            units: 0,
+            verified: false,
+        });
+        out.code = code;
+        // Not settled yet: the row stays open for `recover_handoffs`.
+        let Some(closure) = closure else {
+            return Ok(out);
+        };
+        match self.close_handoff(&job, &iid, &sig, closure, now) {
+            Ok(()) => out.closure = Some(closure),
+            Err(TieredError::Refused(TieredRefusal::StoreRefused)) => {
+                out.code = Some(TieredRefusal::StoreRefused.code());
+            }
+            Err(e) => return Err(e),
+        }
+        Ok(out)
+    }
+
+    fn handoff_sig() -> Res<String> {
+        hash_of(&Raw::map(vec![("fenced_handoff", Raw::Bool(true))]))
+            .ok_or(TieredError::Refused(TieredRefusal::IncidentInvalid))
+    }
+
+    /// The tier closure of a fenced side's answer (`None`: not settled, the row stays open).
+    const fn tier_closure(
+        state: Result<HandoffJobState, HandoffUncertain>,
+    ) -> Option<&'static str> {
+        match state {
+            Ok(HandoffJobState::Applied) => Some("confirmed"),
+            Ok(HandoffJobState::Unapplied) => Some("unapplied"),
+            Ok(HandoffJobState::Unknown) | Err(HandoffUncertain) => Some("started_unconfirmed"),
+            Ok(HandoffJobState::Pending) => None,
+        }
+    }
+
+    /// Closes one handoff row and writes its outcome, one transaction. The close instant is
+    /// never before the claim (review R4: a clock stepped back cannot wedge the row open).
+    fn close_handoff(
+        &self,
+        job: &str,
+        iid: &str,
+        sig: &str,
+        closure: &str,
+        intent_ms: i64,
+    ) -> Res<()> {
+        let closed = self.now()?.max(intent_ms);
         self.store.tiered_write(|tx| {
-            tx.close_fenced_job(&job, closure, closed)?;
+            tx.close_fenced_job(job, closure, closed)?;
             tx.insert_outcome(&NewTierOutcome {
-                incident_id: &iid,
+                incident_id: iid,
                 responsibility_id: self.rid(),
-                class_sig: &sig,
+                class_sig: sig,
                 resolved_tier: 0,
                 status: "handed_off",
                 reason: closure,
@@ -1296,18 +1403,37 @@ impl<'a> TieredRuntime<'a> {
                 at_ms: closed,
             })
             .map_err(TieredError::from)
-        })?;
-        let mut out = Self::outcome(&Close {
-            incident_id: &iid,
-            sig: &sig,
-            tier: 0,
-            status: "handed_off",
-            reason: closure,
-            calls: 0,
-            units: 0,
-            verified: false,
-        });
-        out.closure = Some(closure);
+        })
+    }
+
+    /// Settles every open handoff of this responsibility after a crash, in claim order: reads
+    /// only (a paced reconcile at most), never sends, needs no owner token, idempotent. Each row
+    /// whose durable state gives a closure is closed with its outcome in one transaction; the
+    /// others stay open. Returns each open job id with the closure it got (`None`: still open).
+    /// Runs at start-up under the process-lifetime holder lock.
+    ///
+    /// # Errors
+    /// `NOT_OWNER_NODE` on a node that does not own the responsibility (nothing is closed), a
+    /// store failure or refusal.
+    pub fn recover_handoffs(&self) -> Res<Vec<(String, Option<&'static str>)>> {
+        // N4: the same owner-node check as G3, so a node that does not own the responsibility
+        // closes no row (a row with no intent here, a row in flight in the arm's own check).
+        let owner = self
+            .store
+            .responsibility(self.rid())?
+            .map(|r| r.record.owner);
+        if self.node.is_some_and(|n| Some(n) != owner) {
+            return refused(TieredRefusal::NotOwnerNode);
+        }
+        let sig = Self::handoff_sig()?;
+        let mut out = Vec::new();
+        for row in self.store.open_tier_fenced_jobs(self.rid())? {
+            let closure = Self::tier_closure(self.ports.fenced.recover(&row.job_id));
+            if let Some(c) = closure {
+                self.close_handoff(&row.job_id, &row.incident_id, &sig, c, row.intent_ms)?;
+            }
+            out.push((row.job_id, closure));
+        }
         Ok(out)
     }
 

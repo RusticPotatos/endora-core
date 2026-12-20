@@ -1006,3 +1006,68 @@ fn the_application_module_holds_no_sql_network_process_or_clock_and_one_fenced_p
         assert!(ports.contains(port), "{port}");
     }
 }
+
+// ------------------------------------------------------------ Slice 7h rev 2 (work #328, N2, N4)
+
+/// One open handoff row (a claim whose close never ran), written outside the runtime.
+fn open_handoff_row(env: &Env, job: &str, incident: &str) {
+    env.world
+        .outside
+        .conn()
+        .execute(
+            "INSERT INTO tier_fenced_jobs (job_id, responsibility_id, incident_id, intent_ms) VALUES (?1, 'resp-a', ?2, ?3)",
+            rusqlite::params![job, incident, env.world.now_ms()],
+        )
+        .unwrap();
+}
+
+/// N2: an incident that holds an open handoff row is known to `handle` and `prepare_escalation`
+/// too, so a Slice 7d escalation cannot collide with a Slice 7h claim on `tier_outcomes`.
+#[test]
+fn n2_an_open_handoff_row_makes_its_incident_known_to_handle_and_prepare_escalation() {
+    let env = Env::simple("n2-known", true, json!({}));
+    let rt = env.runtime();
+    open_handoff_row(&env, "job-n2", "inc-n2");
+    assert_eq!(
+        code(rt.handle(
+            &incident(json!({"incident_id": "inc-n2", "files_touched": 3})),
+            None
+        )),
+        "DUPLICATE_INCIDENT"
+    );
+    assert_eq!(
+        code(rt.prepare_escalation(&incident(
+            json!({"incident_id": "inc-n2", "files_touched": 3})
+        ))),
+        "DUPLICATE_INCIDENT"
+    );
+    assert_eq!(env.count("SELECT COUNT(*) FROM tier_outcomes"), 0);
+    assert_eq!(env.count("SELECT COUNT(*) FROM tier_authorizations"), 0);
+    // Control: another incident is not a duplicate.
+    let out = rt
+        .prepare_escalation(&incident(
+            json!({"incident_id": "inc-n2-b", "files_touched": 3}),
+        ))
+        .unwrap();
+    assert_eq!(out.status, "awaiting_owner");
+}
+
+/// N4: recovery on a node that does not own the responsibility fails closed for a row with no
+/// intent, as it does for one in flight; the owner's node then settles it.
+#[test]
+fn n4_a_non_owner_node_closes_no_handoff_row_on_recovery() {
+    use endora_foundation::domain::responsibility::NodeId;
+    let env = Env::simple("n4-owner", true, json!({}));
+    open_handoff_row(&env, "job-n4", "inc-n4");
+    let open = "SELECT COUNT(*) FROM tier_fenced_jobs WHERE closure IS NULL";
+    let watchdog = env.runtime().with_node(NodeId::Watchdog);
+    assert_eq!(code(watchdog.recover_handoffs()), "NOT_OWNER_NODE");
+    assert_eq!(env.count(open), 1, "the row stays open");
+    assert_eq!(env.count("SELECT COUNT(*) FROM tier_outcomes"), 0);
+    // Control: the owner's node settles the same row.
+    let owner = env.runtime().with_node(NodeId::Primary);
+    let list = owner.recover_handoffs().unwrap();
+    assert_eq!(list.len(), 1);
+    assert!(list[0].1.is_some(), "{list:?}");
+    assert_eq!(env.count(open), 0);
+}

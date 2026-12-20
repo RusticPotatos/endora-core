@@ -79,6 +79,20 @@ impl HaClient {
         self.url.scheme() == "https"
     }
 
+    /// The send path's preflight (Slice 7h, gate G11): the token file is opened through the
+    /// hardened reader and judged (no link, not a pipe, a regular file of the expected user,
+    /// mode 0600, one line), exactly as a call reads it, and the value is dropped at once. No
+    /// socket is opened.
+    ///
+    /// # Errors
+    /// `HTTP_TLS_NOT_MODELLED` (checked first, as a call does), or a token code.
+    pub fn check_token(&self) -> HaResult<()> {
+        if self.requires_tls() {
+            return Err(HaError("HTTP_TLS_NOT_MODELLED"));
+        }
+        self.token.read().map(drop)
+    }
+
     /// How many connections this client has tried to open.
     #[must_use]
     pub fn connects(&self) -> usize {

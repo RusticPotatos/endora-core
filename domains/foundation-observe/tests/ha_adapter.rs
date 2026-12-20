@@ -1090,3 +1090,69 @@ fn the_foundation_and_the_desk_never_name_the_http_client() {
     let manifest = std::fs::read_to_string(root.join("domains/foundation/Cargo.toml")).unwrap();
     assert!(!manifest.contains("ureq"));
 }
+
+// ---------------------------------------------------------------------------------- Slice 7h
+
+/// Work #328 (R5, G11): the token preflight reads and judges the token file, opens no socket,
+/// and shows only a fixed code; the target's `ready()` reports it as the port's fault.
+#[test]
+fn r5_the_token_preflight_judges_the_file_and_never_connects() {
+    use endora_foundation::application::ports::StateTransitionTarget as _;
+    let dir = scratch("preflight");
+    let uid = my_uid(&dir);
+    let path = dir.join("token");
+    let p = policy();
+    let client = |token: &Path, owner: u32, url: &str| {
+        Arc::new(HaClient::new(
+            LocalHostUrl::parse(url, &["ha.example.com"]).unwrap(),
+            TokenFile::new(token, owner),
+        ))
+    };
+    let http = "http://127.0.0.1:8123";
+    let ready = |c: &Arc<HaClient>| {
+        EntityServiceTarget::new(c.clone(), &p, THERMO, "climate", "set_temperature", None)
+            .unwrap()
+            .ready()
+            .err()
+            .map(|f| f.0)
+    };
+    write_mode(&path, format!("{}\n", fake_token()).as_bytes(), 0o600);
+    let good = client(&path, uid, http);
+    assert_eq!(
+        good.check_token()
+            .map(|()| "OK")
+            .unwrap_or_else(HaError::code),
+        "OK"
+    );
+    assert_eq!(ready(&good), None);
+    // Another user's file.
+    let other = client(&path, uid.wrapping_add(1), http);
+    assert_eq!(code(other.check_token()), "TOKEN_WRONG_OWNER");
+    assert_eq!(ready(&other), Some("TOKEN_WRONG_OWNER"));
+    // A loose mode.
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert_eq!(code(good.check_token()), "TOKEN_MODE_REFUSED");
+    assert_eq!(ready(&good), Some("TOKEN_MODE_REFUSED"));
+    // A link in the token's place.
+    std::fs::remove_file(&path).unwrap();
+    let real = dir.join("real");
+    write_mode(&real, format!("{}\n", fake_token()).as_bytes(), 0o600);
+    symlink(&real, &path).unwrap();
+    assert_eq!(code(good.check_token()), "TOKEN_SYMLINK_REFUSED");
+    // A named pipe, refused without blocking.
+    std::fs::remove_file(&path).unwrap();
+    if make_fifo(&path) {
+        let c = good.clone();
+        let judged = within_five_seconds(move || code(c.check_token()));
+        assert_eq!(judged, Some("TOKEN_NOT_REGULAR"));
+    }
+    // An https base URL is refused before the file is even read.
+    std::fs::remove_file(&path).unwrap();
+    write_mode(&path, format!("{}\n", fake_token()).as_bytes(), 0o600);
+    let tls = client(&path, uid, "https://ha.example.com:8123");
+    assert_eq!(code(tls.check_token()), "HTTP_TLS_NOT_MODELLED");
+    assert_eq!(ready(&tls), Some("HTTP_TLS_NOT_MODELLED"));
+    for c in [&good, &other, &tls] {
+        assert_eq!(c.connects(), 0, "a preflight never opens a socket");
+    }
+}

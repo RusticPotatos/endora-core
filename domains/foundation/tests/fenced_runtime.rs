@@ -52,7 +52,8 @@ fn the_console_refuses_a_bad_ack_and_takes_one_of_64_ascii_characters() {
     let rig = generic_rig("ack", DAY);
     let p = request(&rig, 1);
     let console = rig.console();
-    for bad in ["", "   ", "\u{e9}", &"a".repeat(65)] {
+    // Slice 7h: 64 hex characters are the shape of a minted token, refused like any secret.
+    for bad in ["", "   ", "\u{e9}", &"o".repeat(65), &"a".repeat(64)] {
         assert_eq!(
             console.authorize(&p[0], bad).unwrap_err().code(),
             "BAD_OWNER_ACK",
@@ -60,7 +61,7 @@ fn the_console_refuses_a_bad_ack_and_takes_one_of_64_ascii_characters() {
         );
     }
     assert_eq!(rig.count("SELECT COUNT(*) FROM fenced_authorizations"), 0);
-    let token = console.authorize(&p[0], &"a".repeat(64)).unwrap();
+    let token = console.authorize(&p[0], &"o".repeat(64)).unwrap();
     assert_eq!(token.len(), 64);
     assert_eq!(
         console.authorize(&p[0], "again").unwrap_err().code(),

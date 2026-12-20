@@ -166,6 +166,37 @@ fn spent(c: &Connection, rid: &str, since: i64) -> rusqlite::Result<i64> {
     )
 }
 
+/// One open handoff (`closure IS NULL`), as recovery reads it (Slice 7h, review R6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenTierJob {
+    /// The handoff's job id.
+    pub job_id: String,
+    /// The incident that claimed it.
+    pub incident_id: String,
+    /// When it was claimed.
+    pub intent_ms: i64,
+}
+
+fn incident_has_job(c: &Connection, incident_id: &str) -> rusqlite::Result<bool> {
+    c.query_row(
+        "SELECT 1 FROM tier_fenced_jobs WHERE incident_id = ?1",
+        [incident_id],
+        |_| Ok(()),
+    )
+    .optional()
+    .map(|o| o.is_some())
+}
+
+fn outcome_exists(c: &Connection, incident_id: &str) -> rusqlite::Result<bool> {
+    c.query_row(
+        "SELECT 1 FROM tier_outcomes WHERE incident_id = ?1",
+        [incident_id],
+        |_| Ok(()),
+    )
+    .optional()
+    .map(|o| o.is_some())
+}
+
 /// One `BEGIN IMMEDIATE` transaction of the tiered runtime.
 pub struct TieredTx<'c> {
     c: &'c Connection,
@@ -373,6 +404,25 @@ impl TieredTx<'_> {
             .map_err(written)
     }
 
+    /// Whether an outcome for `incident_id` is stored (read inside the claim, Slice 7h F4).
+    ///
+    /// # Errors
+    /// [`FencedStoreError::Backend`].
+    pub fn tier_outcome_exists(&self, incident_id: &str) -> Result<bool, FencedStoreError> {
+        outcome_exists(self.c, incident_id).map_err(read)
+    }
+
+    /// Whether a handoff row, open or closed, names `incident_id` (Slice 7h F4, review R6).
+    ///
+    /// # Errors
+    /// [`FencedStoreError::Backend`].
+    pub fn tier_fenced_job_incident_exists(
+        &self,
+        incident_id: &str,
+    ) -> Result<bool, FencedStoreError> {
+        incident_has_job(self.c, incident_id).map_err(read)
+    }
+
     /// Writes one handoff's intent (born open).
     ///
     /// # Errors
@@ -447,14 +497,38 @@ impl Store {
     /// [`RepositoryError`](endora_kernel::RepositoryError).
     pub fn tier_outcome_exists(&self, incident_id: &str) -> Res<bool> {
         let c = self.db.lock()?;
-        c.query_row(
-            "SELECT 1 FROM tier_outcomes WHERE incident_id = ?1",
-            [incident_id],
-            |_| Ok(()),
+        outcome_exists(&c, incident_id).map_err(backend)
+    }
+
+    /// Whether a handoff row, open or closed, names `incident_id`: an open row makes its
+    /// incident known to every handle (Slice 7h F4, review R6). Read only.
+    ///
+    /// # Errors
+    /// [`RepositoryError`](endora_kernel::RepositoryError).
+    pub fn tier_fenced_job_incident_exists(&self, incident_id: &str) -> Res<bool> {
+        let c = self.db.lock()?;
+        incident_has_job(&c, incident_id).map_err(backend)
+    }
+
+    /// The open handoffs of `rid`, in claim (`rowid`) order: what recovery settles (Slice 7h,
+    /// review R6). Read only.
+    ///
+    /// # Errors
+    /// [`RepositoryError`](endora_kernel::RepositoryError).
+    pub fn open_tier_fenced_jobs(&self, rid: &str) -> Res<Vec<OpenTierJob>> {
+        let c = self.db.lock()?;
+        col(
+            &c,
+            "SELECT job_id, incident_id, intent_ms FROM tier_fenced_jobs WHERE responsibility_id = ?1 AND closure IS NULL ORDER BY rowid",
+            [rid],
+            |r| {
+                Ok(OpenTierJob {
+                    job_id: r.get(0)?,
+                    incident_id: r.get(1)?,
+                    intent_ms: r.get(2)?,
+                })
+            },
         )
-        .optional()
-        .map(|o| o.is_some())
-        .map_err(backend)
     }
 
     /// The active guards of one class, in registration order.

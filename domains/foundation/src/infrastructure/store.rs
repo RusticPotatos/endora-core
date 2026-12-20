@@ -39,8 +39,8 @@ pub use fenced::{FencedAuthorization, FencedPreview, FencedStoreError, FencedTx}
 // tables, step 17.
 mod tiered;
 pub use tiered::{
-    NewTierCall, NewTierGuard, NewTierOutcome, StoredGuard, TierAuthorization, TierOutcomeRow,
-    TieredTx,
+    NewTierCall, NewTierGuard, NewTierOutcome, OpenTierJob, StoredGuard, TierAuthorization,
+    TierOutcomeRow, TieredTx,
 };
 
 type Res<T> = Result<T, RepositoryError>;

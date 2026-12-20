@@ -116,6 +116,18 @@ pub enum Reply {
     Truncated,
     Drop,
     Reset,
+    /// The normal answer of a POST, each item carrying one more key `echo` with this text (a
+    /// server that echoes anything back, Slice 7h scenario `a06`).
+    Echo(String),
+}
+
+/// How every unplanned GET is answered (Slice 7h): normally, refused with a 500, or with a
+/// `last_updated` stamped this many milliseconds after the mock's clock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GetMode {
+    Normal,
+    Fail,
+    Future(i64),
 }
 
 #[derive(Debug, Clone)]
@@ -183,6 +195,7 @@ struct MockState {
     other_applied: u32,
     forbidden_posts: u32,
     on_post: Option<OnPost>,
+    get_mode: GetMode,
 }
 
 impl MockState {
@@ -234,6 +247,7 @@ impl MockHa {
             other_applied: 0,
             forbidden_posts: 0,
             on_post: None,
+            get_mode: GetMode::Normal,
         }));
         let stop = Arc::new(AtomicBool::new(false));
         let mock = Self {
@@ -279,6 +293,19 @@ impl MockHa {
     }
     pub fn set_on_post(&self, f: OnPost) {
         self.lock().on_post = Some(f);
+    }
+    /// How every unplanned GET is answered from now on.
+    pub fn set_get_mode(&self, mode: GetMode) {
+        self.lock().get_mode = mode;
+    }
+    /// Moves an entity's `last_updated` to `ms` (its value, marker and `last_changed` stay).
+    pub fn set_updated_ms(&self, id: &str, ms: i64) {
+        self.lock().entities.get_mut(id).unwrap().updated_ms = ms;
+    }
+    /// How many POSTs changed an entity (with the wanted value or another one).
+    pub fn applied_count(&self) -> u32 {
+        let s = self.lock();
+        s.applied + s.other_applied
     }
 
     /// `age_ms` is the age of `last_updated`; `changed_age_ms` (default the same) of `last_changed`.
@@ -503,7 +530,11 @@ fn handle(mut sock: TcpStream, state: &Arc<Mutex<MockState>>) {
         };
         (plan, auth_ok, s.token.is_none(), index)
     };
-    let plan = plan.unwrap_or_else(|| Plan::of(Reply::Normal));
+    let mode = state.lock().unwrap().get_mode;
+    let plan = plan.unwrap_or_else(|| match (req.method.as_str(), mode) {
+        ("GET", GetMode::Fail) => Plan::of(Reply::Status(500)),
+        _ => Plan::of(Reply::Normal),
+    });
     if matches!(plan.reply, Reply::Reset) && auth_ok {
         // Apply (when told) and drop the connection with the request still unread: a reset.
         if req.method == "POST" {
@@ -611,7 +642,13 @@ fn reply(
             let id = req.path.trim_start_matches("/api/states/");
             let doc = {
                 let s = state.lock().unwrap();
-                s.entities.contains_key(id).then(|| s.doc(id))
+                s.entities.contains_key(id).then(|| {
+                    let mut d = s.doc(id);
+                    if let GetMode::Future(ahead) = s.get_mode {
+                        d["last_updated"] = json!(iso_from_ms(now_of(&s.clock) + ahead));
+                    }
+                    d
+                })
             };
             match doc {
                 Some(d) => send(sock, 200, &json_body(&d), "application/json"),
@@ -619,6 +656,18 @@ fn reply(
             }
         }
         Reply::Json(v) => send(sock, 200, &json_body(v), "application/json"),
+        Reply::Echo(text) => {
+            let mut items = items.unwrap_or_default();
+            for item in &mut items {
+                item["echo"] = json!(text);
+            }
+            send(
+                sock,
+                200,
+                &json_body(&Value::Array(items)),
+                "application/json",
+            );
+        }
         Reply::RawBody(b) => send(sock, 200, b, "application/json"),
         Reply::Status(code) => send(sock, *code, br#"{"message":"sim"}"#, "application/json"),
         Reply::ContentType(t) => send(sock, 200, b"{}", t),
