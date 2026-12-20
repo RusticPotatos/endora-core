@@ -268,6 +268,9 @@ fn t11_unknown_and_repeated_options_and_argv_tokens_are_refused() {
 struct Live {
     lab: Lab,
     mock: MockHa,
+    /// The mock's clock, the source of every `last_updated` stamp it writes. It starts at the
+    /// time the mock started and stands still until a test moves it.
+    mock_clock: Arc<ManualClock>,
     cfg: PathBuf,
     owner: PathBuf,
 }
@@ -286,8 +289,8 @@ fn live_with(name: &str, edit: impl FnOnce(&mut serde_json::Value)) -> Live {
     );
     let token = lab.dir.join("bearer");
     write_0600(&token, format!("{bearer}\n").as_bytes());
-    let clock = Arc::new(ManualClock::new(now_ms()));
-    let mock = MockHa::start(Some(bearer), clock);
+    let mock_clock = Arc::new(ManualClock::new(now_ms()));
+    let mock = MockHa::start(Some(bearer), mock_clock.clone());
     let url = format!("http://127.0.0.1:{}", mock.port);
     let policy = lab.dir.join("policy.json");
     let mut doc = policy_json(&url);
@@ -303,6 +306,7 @@ fn live_with(name: &str, edit: impl FnOnce(&mut serde_json::Value)) -> Live {
     Live {
         lab,
         mock,
+        mock_clock,
         cfg,
         owner,
     }
@@ -544,12 +548,20 @@ fn crash_after_send(l: &Live, pv: &str, token_path: &Path, incident: &str) -> St
     let payloads = DirPayloads(PathBuf::from(format!("{}.ha-payloads", l.lab.db.display())));
     let core = Core::open(l.lab.db.to_str().unwrap(), Arc::new(SystemClock)).unwrap();
     let preview = core.store().fenced_preview_by_id(pv).unwrap().unwrap();
-    let hook = |p: CrashPoint| {
-        if p == CrashPoint::AfterSend {
-            Err(Halt)
-        } else {
+    let hook = |p: CrashPoint| match p {
+        // The arm stamps the intent with the real clock, floored to a whole second, and a read
+        // counts as the send's own only when its `last_updated` is not before that stamp. The
+        // mock's clock is frozen where the test began, so a whole second turning anywhere
+        // between that start and the intent (a slow runner, or plain bad luck) left the stamp
+        // after the mock's and recovery closed `started_unconfirmed`. Once the intent is
+        // written, move the mock to now: the POST that follows is stamped at or after the
+        // intent whatever the speed of the machine, and no sleep or margin is involved.
+        CrashPoint::AfterIntent => {
+            l.mock_clock.set(now_ms());
             Ok(())
         }
+        CrashPoint::AfterSend => Err(Halt),
+        _ => Ok(()),
     };
     let rt = TransitionRuntime::new(
         core.store(),
