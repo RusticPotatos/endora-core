@@ -13,6 +13,12 @@ From the repository root:
 
     docker build -f deploy/desk/Dockerfile -t endora-desk:local .
 
+## Native install
+
+`endora-foundation onboard` writes a `desk.conf` for a native install under `$ENDORA_HOME/desk` (the Desk's
+keyword is `snapshot`; Core's is `snapshot-file`), and `endora-foundation doctor` checks it with the installed
+Desk's own parser (`endora-desk --check-config FILE --json`, which binds nothing and opens no database).
+
 ## Run (hardened)
 
 The Desk is read-only toward Core: it reads Core's `desk-v1` snapshot file and writes only its own

@@ -91,6 +91,10 @@ is schema version N, newer than this program understands ... nothing was changed
 
 Stop every running endora-foundation process (serve, git-task, cron runs) before the first run of the new binary: a newer binary upgrades the database in place and a live process of the older build would have its item recovered as dead. (Why: since schema 8 a running item names a lock file its process holds; a process of an older build holds none, so a newer binary cannot tell it is alive. See [TRUST-BOUNDARY.md D4b](foundation/TRUST-BOUNDARY.md#d4b-several-processes-on-one-database).) So:
 
+Run `endora-foundation doctor` before every upgrade and after every restore: it reads the database
+header against the schema the binary writes (`DB_NEWER`, `DB_OLDER`), checks modes and the holder lease's
+local file system, and changes nothing.
+
 1. stop `serve`; make a backup; copy it somewhere the new binary will not touch;
 2. install the new binary and start it on the live file (it migrates once, in one transaction);
 3. to roll back, restore that untouched copy with the old binary.

@@ -21,6 +21,7 @@
 
 pub mod advisor;
 pub mod api;
+pub mod check_config;
 pub mod config;
 pub mod desk;
 pub mod entropy_urandom;

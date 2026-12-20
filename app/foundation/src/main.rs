@@ -12,8 +12,13 @@ mod adapters;
 #[allow(dead_code)]
 mod delivery_http;
 mod diagnosis;
+mod doctor;
+mod home;
+mod models;
+mod onboard;
 mod pairing_http;
 mod probes;
+mod units;
 
 /// Set when a write to stdout failed (a closed pipe, a full disk): the exit code then says so.
 static OUT_FAILED: AtomicBool = AtomicBool::new(false);
@@ -682,10 +687,48 @@ const SPECS: &[Spec] = &[
     },
     spec("pair bind-slot", &[], &[], &["SLOT", "TARGET"]),
     spec("join", &[("--label", 1)], &[], &["ENDPOINT"]),
+    // Slice 9a (work #311): answered before any database is opened; they take --home, never --db.
+    spec("onboard", &[("--home", 1)], &[], &[]),
+    spec(
+        "doctor",
+        &[
+            ("--home", 1),
+            ("--json", 0),
+            ("--check-models", 0),
+            ("--strict", 0),
+        ],
+        &[],
+        &[],
+    ),
+    Spec {
+        repeat: &["--target"],
+        ..spec(
+            "models discover",
+            &[("--target", 1), ("--json", 0)],
+            &[],
+            &[],
+        )
+    },
+    Spec {
+        repeat: &["--option"],
+        ..spec(
+            "models add",
+            &[
+                ("--home", 1),
+                ("--target", 1),
+                ("--model-id", 1),
+                ("--label", 1),
+                ("--option", 1),
+                ("--yes", 0),
+            ],
+            &["--target", "--model-id"],
+            &[],
+        )
+    },
 ];
 
 /// The one-line usage an unknown command is answered with.
-const USAGE_LINE: &str = "usage: endora-foundation [--db F] [--config F] [--token-file F] goal add|routine add|routine pause|routine resume|routine retire|repair add|notices|notices ack|git-task|publish|run-due|serve|status|init|accept|decline|confirm-criterion|stop|resume|resume-goal|overall-cap|evidence|verify-evidence|backup|capabilities|responsibilities|responsibility show|responsibility tick|responsibility audit|pair start|pair list|pair revoke|pair grant|pair bind-slot|join (amounts are micro-USD: 1 USD = 1,000,000; --cap and overall-cap take them; see --help)";
+const USAGE_LINE: &str = "usage: endora-foundation [--db F] [--config F] [--token-file F] goal add|routine add|routine pause|routine resume|routine retire|repair add|notices|notices ack|git-task|publish|run-due|serve|status|init|accept|decline|confirm-criterion|stop|resume|resume-goal|overall-cap|evidence|verify-evidence|backup|capabilities|responsibilities|responsibility show|responsibility tick|responsibility audit|pair start|pair list|pair revoke|pair grant|pair bind-slot|join|onboard|doctor|models discover|models add (amounts are micro-USD: 1 USD = 1,000,000; --cap and overall-cap take them; see --help)";
 
 /// What `--help`, `-h` and `help` print (to stdout, exit 0, no database opened).
 const HELP: &str = "endora-foundation: the foundation's command line (plain text over one SQLite file)
@@ -761,6 +804,20 @@ commands (OWNER = needs the owner token file; without it, or with a wrong one: e
   pair bind-slot SLOT this-machine|PEER_ID   OWNER: say which machine is node-primary or
                       node-watchdog (needs the line `pairing on`; works offline)
 
+setup (no database is opened; these take --home DIR, else ENDORA_HOME, else the platform default:
+macOS $HOME/Library/Endora, Linux $XDG_DATA_HOME/endora or $HOME/.local/share/endora):
+  onboard [--home DIR]   make the layout (0700), foundation.conf and desk.conf (0600) and two DISABLED
+                      service units; no token, no model line, nothing contacted or started; never
+                      overwrites (exit 2, error: IO_EXISTS)
+  doctor [--home DIR] [--json] [--check-models] [--strict]   read-only checks of the home: exit 0
+                      pass or warn, 1 on a failure (or a warning with --strict); never prints a
+                      token, a path or a file's text, never opens the token
+  models discover [--target KIND=127.0.0.1:PORT ...] [--json]   list local models (read only:
+                      127.0.0.1 only, one GET, no redirect, no credential, bounded); KIND is ollama,
+                      llama-or-mlx, lm-studio or openai-compat; writes nothing
+  models add --target KIND=127.0.0.1:PORT --model-id ID [--label L] [--option reasoning-none|no-thinking]
+           [--home DIR] --yes   asks that server again and adds one validated model line to desk.conf
+
 amounts are micro-USD: 1 USD = 1,000,000.
 
 environment:
@@ -830,7 +887,7 @@ fn wants_help(w: &[String]) -> bool {
         // `goal --help` and `routine -h`: the first word of a two-word command.
         return matches!(
             w.first().map(String::as_str),
-            Some("goal" | "routine" | "notices" | "responsibility" | "pair")
+            Some("goal" | "routine" | "notices" | "responsibility" | "pair" | "models")
         ) && w.len() == 2
             && is_help(&w[1]);
     };
@@ -861,7 +918,7 @@ fn check_words(w: &[String]) -> Result<(), Fail> {
                     .take(
                         if matches!(
                             w[0].as_str(),
-                            "goal" | "routine" | "notices" | "responsibility" | "pair"
+                            "goal" | "routine" | "notices" | "responsibility" | "pair" | "models"
                         ) && !w[1..].is_empty()
                             && !w[1].starts_with('-')
                         {
@@ -2763,6 +2820,19 @@ fn run() -> Out {
     if wants_help(&a.words) {
         print!("{HELP}");
         return Ok(());
+    }
+    // Slice 9a (work #311): the setup verbs are answered here, before the database option is
+    // required and before `Core::open` (which would create the file and its `.holders`).
+    if onboard::is_setup_verb(&a.words) {
+        if let Some(problem) = a.problem {
+            return Err(Fail::Error(problem));
+        }
+        check_words(&a.words)?;
+        let global =
+            a.db.is_some() || a.config.is_some() || a.token_file.is_some() || a.token_out.is_some();
+        let (out, result) = onboard::run_setup(&a.words, global);
+        print!("{out}");
+        return result;
     }
     if let Some(problem) = a.problem {
         return Err(Fail::Error(problem));

@@ -106,6 +106,8 @@ Stop at the first yes.
 2. **One module.** A small capability (a call or a few, little state, no heavy dependencies) is one Rust
    module implementing `Capability`, in your own crate or binary. No `domain` / `application` /
    `infrastructure` folders are required: responsibility, not a template, determines structure.
+   A read-only diagnostic over files Core already owns (`doctor`, work #311) is one module in
+   `app/foundation`, as are onboarding and loopback model discovery.
 3. **An adapter on the existing contract.** You expose an existing tool, service or agent runtime: write
    an adapter (a module or a small crate) that implements `Capability` and keeps every IO detail inside
    it. The tool can be in any language if the adapter owns the process, file or network boundary to it.

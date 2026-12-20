@@ -94,8 +94,18 @@ fn a_listening_socket_lives_in_the_pairing_adapter_only() {
         users(&src, &["TcpListener"]),
         [
             "app/foundation/src/delivery_http.rs",
+            "app/foundation/src/models.rs",
             "app/foundation/src/pairing_http.rs"
         ]
+    );
+    // `models.rs` (Slice 9a) does the same: its fake model servers are test-only listeners.
+    let models = std::fs::read_to_string(src.join("models.rs")).unwrap();
+    let models_tests = models
+        .find("#[cfg(test)]")
+        .expect("models.rs keeps its loopback fake servers in a cfg(test) module");
+    assert!(
+        hits(&models[..models_tests], &["TcpListener"]).is_empty(),
+        "models.rs names TcpListener outside its cfg(test) module"
     );
     let delivery = std::fs::read_to_string(src.join("delivery_http.rs")).unwrap();
     let test_module = delivery
@@ -105,11 +115,13 @@ fn a_listening_socket_lives_in_the_pairing_adapter_only() {
         hits(&delivery[..test_module], &["TcpListener"]).is_empty(),
         "delivery_http.rs names TcpListener outside its cfg(test) module"
     );
-    // The older loopback model client keeps its stream; no other file gains one.
+    // The loopback model clients keep their streams (`diagnosis.rs`, and `models.rs` of Slice 9a,
+    // 127.0.0.1 only, pinned by `setup_boundaries.rs`); no other file gains one.
     assert_eq!(
         users(&src, &["TcpStream", "ToSocketAddrs"]),
         [
             "app/foundation/src/diagnosis.rs",
+            "app/foundation/src/models.rs",
             "app/foundation/src/pairing_http.rs"
         ]
     );
