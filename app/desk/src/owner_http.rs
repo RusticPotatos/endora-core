@@ -44,11 +44,11 @@ pub fn length_mismatch() -> Response {
     response_of(&error_reply(bad("length_mismatch")))
 }
 
-fn page() -> Response {
+fn page(profiles: &[String], step_up_required: bool) -> Response {
     Response {
         status: 200,
         content_type: "text/html; charset=utf-8",
-        body: owner_page::page().into_bytes(),
+        body: owner_page::page(profiles, step_up_required).into_bytes(),
         extra: vec![("Content-Security-Policy", owner_page::csp())],
     }
 }
@@ -75,7 +75,8 @@ pub fn before_body(desk: &Desk, head: &Head, peer_loopback: bool) -> OwnerStep {
         return OwnerStep::NotOwner;
     }
     if head.target == PATH_PAGE && (head.method == "GET" || head.method == "HEAD") {
-        return OwnerStep::Answer(page());
+        let policy = owner.policy();
+        return OwnerStep::Answer(page(&policy.profiles, policy.step_up_sha256.is_some()));
     }
     if !is_owner_path(&head.target) {
         return OwnerStep::NotOwner;

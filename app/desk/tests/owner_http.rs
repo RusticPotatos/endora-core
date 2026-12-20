@@ -302,6 +302,52 @@ fn the_page_runs_only_its_own_script_and_every_other_route_keeps_the_global_poli
 }
 
 #[test]
+fn the_page_over_the_wire_lists_the_configured_profile_and_says_no_step_up_is_needed() {
+    let (u, _) = on();
+    let page = raw(
+        &u.addr,
+        format!("GET /owner HTTP/1.1\r\nHost: {HOST}\r\nTailscale-User-Login: {OWNER}\r\n\r\n")
+            .as_bytes(),
+    );
+    assert_eq!(status(&page), 200);
+    let html = body(&page);
+    assert!(
+        html.contains(&format!("data-phrase=\"repair {PROFILE}\"")),
+        "{html}"
+    );
+    assert!(html.contains("width=device-width, initial-scale=1"));
+    assert!(html.contains("No step-up secret is needed"));
+    assert!(!html.contains("id=\"stepup\""));
+}
+
+#[test]
+fn the_page_over_the_wire_asks_for_the_step_up_secret_when_the_desk_requires_one() {
+    let dir = scratch("stepup-page");
+    let mut p = policy();
+    p.step_up_sha256 = Some("ab".repeat(32));
+    p.validate().unwrap();
+    let u = up(
+        with_owner(base_desk(&[OWNER, OTHER]), p, &dir),
+        ServerLimits {
+            read_timeout: Duration::from_millis(600),
+            ..ServerLimits::default()
+        },
+    );
+    let page = raw(
+        &u.addr,
+        format!("GET /owner HTTP/1.1\r\nHost: {HOST}\r\nTailscale-User-Login: {OWNER}\r\n\r\n")
+            .as_bytes(),
+    );
+    let html = body(&page);
+    assert!(html.contains("A step-up secret is required"), "{html}");
+    assert!(html.contains("id=\"stepup\""));
+    assert!(
+        !html.contains(&"ab".repeat(32)),
+        "the digest is never on the page"
+    );
+}
+
+#[test]
 fn preview_then_confirm_end_to_end_lands_one_file_in_the_inbox() {
     let (u, dir) = on();
     let r = raw(
