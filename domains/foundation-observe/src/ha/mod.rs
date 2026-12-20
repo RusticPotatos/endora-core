@@ -1,7 +1,8 @@
 //! The home-automation REST adapter (Slice 7e, work #305; ADR 0158): three ports over one
 //! owner-configured, local REST endpoint. Owner-reserved: this module is compiled and tested
-//! against an ephemeral loopback mock only; nothing in the product constructs it, so it reaches
-//! no real host until the owner wires it.
+//! against an ephemeral loopback mock only. The product constructs it only behind the `ha`
+//! commands (Slice 7h, work #328), which stay off until the owner adds the three
+//! `home-automation-*` config lines, so it reaches no real host until the owner wires it.
 //!
 //! * [`EntityStateSource`] reads one entity per source for the informational tick
 //!   (`SourceFetcher`): a fresh clear state is an empty list, a fresh alert state is one event

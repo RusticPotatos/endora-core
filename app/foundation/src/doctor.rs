@@ -495,6 +495,10 @@ fn read_core_view(text: &str) -> Result<CoreView, (&'static str, usize)> {
                 t.len() == 2 && matches!(t[1], "node-primary" | "node-watchdog")
             }
             "responsibility-source" => t.len() == 4,
+            // Slice 7h: the three home-automation lines, one value each, opaque here.
+            "home-automation-url" | "home-automation-token-file" | "home-automation-policy" => {
+                t.len() == 2
+            }
             "notice-file" if t.len() == 2 => {
                 v.notice_file = Some(t[1].to_owned());
                 true
@@ -1497,6 +1501,15 @@ mod tests {
             ("pairing-listen", "pairing-listen 127.0.0.1:1"),
             ("responsibility-node", "responsibility-node node-primary"),
             ("responsibility-source", "responsibility-source a b 1"),
+            (
+                "home-automation-url",
+                "home-automation-url http://127.0.0.1:1",
+            ),
+            (
+                "home-automation-token-file",
+                "home-automation-token-file /x",
+            ),
+            ("home-automation-policy", "home-automation-policy /x"),
         ]
         .into_iter()
         .collect();

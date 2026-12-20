@@ -469,6 +469,33 @@ pub fn redact_text(text: &str, max_in: usize, max_out: usize) -> String {
         .collect()
 }
 
+/// Whether `text` holds a run of 32 or more hex characters anywhere (inside a longer word too):
+/// the shape of a minted owner token or a digest, which the kernel's classifier does not flag
+/// (review R326 R1).
+#[must_use]
+pub fn has_hex_run(text: &str) -> bool {
+    let mut run = 0usize;
+    for b in text.bytes() {
+        run = if b.is_ascii_hexdigit() { run + 1 } else { 0 };
+        if run >= 32 {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether `value` may be stored in clear (an owner acknowledgement, a preview document): clean
+/// under a scrubber with no denylist and no exempt path, and no run of 32 or more hex characters
+/// in its canonical bytes (Slice 7h, work #328). A value with no canonical form is not storable.
+#[must_use]
+pub fn storable_clean(value: &Raw) -> bool {
+    if !EgressScrubber::new(&[], &[]).is_clean(value) {
+        return false;
+    }
+    crate::domain::fenced_policy::canonical_bytes(value)
+        .is_ok_and(|b| !has_hex_run(&String::from_utf8_lossy(&b)))
+}
+
 fn hide_hex_runs(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut run = String::new();

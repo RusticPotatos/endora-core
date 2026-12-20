@@ -278,6 +278,24 @@ impl Store {
         .map_err(backend)
     }
 
+    /// The preview of `rid` whose job a handoff row names: `tier_fenced_jobs.job_id =
+    /// replace(job_identity, '.', '-')` (Slice 7h F5, review R6). Read only.
+    ///
+    /// # Errors
+    /// [`RepositoryError`].
+    pub fn fenced_preview_by_job_id(&self, rid: &str, job_id: &str) -> Res<Option<FencedPreview>> {
+        let c = self.db.lock()?;
+        c.query_row(
+            &format!(
+                "{PREVIEW_SELECT} WHERE responsibility_id = ?1 AND replace(job_identity, '.', '-') = ?2"
+            ),
+            [rid, job_id],
+            preview_row,
+        )
+        .optional()
+        .map_err(backend)
+    }
+
     /// Every preview of `rid`, by slot, then creation, then id.
     ///
     /// # Errors

@@ -50,6 +50,7 @@ macro_rules! eprintln {
     }};
 }
 
+mod home_automation;
 mod pairing_commands;
 
 use std::cell::{Cell, RefCell};
@@ -175,6 +176,12 @@ struct Settings {
     /// `responsibility-source NAME SCHEMA MAX_AGE_SECONDS` (repeatable, at most 8): a source the
     /// runtime may read, from the local file `DB.sources/NAME.json` (never the network).
     responsibility_sources: BTreeMap<String, SourceConfig>,
+    /// `home-automation-url URL`, `home-automation-token-file PATH` and
+    /// `home-automation-policy PATH` (each once, all three or none): enable the `ha` commands
+    /// (Slice 7h, owner-reserved). Absent: off, and every `ha` command is refused.
+    home_automation: home_automation::Lines,
+    /// The loaded home-automation configuration (set after the config is read).
+    home_automation_cfg: Option<home_automation::Config>,
     /// The database path (set after the config is read): the runtime's spool and sources sit
     /// beside it.
     db_path: String,
@@ -429,9 +436,20 @@ fn read_config(path: &Path) -> Result<Settings, String> {
                     },
                 );
             }
+            Some("home-automation-url") if t.len() == 2 => {
+                s.home_automation.set(t[0], t[1]).map_err(|m| at(&m))?;
+            }
+            Some("home-automation-token-file") if t.len() == 2 => {
+                s.home_automation.set(t[0], t[1]).map_err(|m| at(&m))?;
+            }
+            Some("home-automation-policy") if t.len() == 2 => {
+                s.home_automation.set(t[0], t[1]).map_err(|m| at(&m))?;
+            }
             Some(other) => return Err(at(&format!("cannot read `{other}`"))),
         }
     }
+    // The home-automation lines are judged here, before any database is opened.
+    s.home_automation_cfg = s.home_automation.load()?;
     if s.pairing_listen.is_some() && !s.pairing {
         return Err("pairing-listen needs pairing on".into());
     }
@@ -725,10 +743,47 @@ const SPECS: &[Spec] = &[
             &[],
         )
     },
+    // Slice 7h (work #328): owner-reserved, off without the three home-automation lines.
+    spec(
+        "ha preview",
+        &[("--responsibility", 1), ("--action", 1), ("--param", 1)],
+        &["--responsibility", "--action"],
+        &[],
+    ),
+    spec(
+        "ha authorize",
+        &[("--preview", 1), ("--ack", 1)],
+        &["--preview", "--ack"],
+        &[],
+    ),
+    spec(
+        "ha handoff",
+        &[
+            ("--responsibility", 1),
+            ("--incident", 1),
+            ("--preview", 1),
+            ("--owner-token-file", 1),
+            ("--facts-age-ms", 1),
+        ],
+        &[
+            "--responsibility",
+            "--incident",
+            "--preview",
+            "--owner-token-file",
+            "--facts-age-ms",
+        ],
+        &[],
+    ),
+    spec(
+        "ha recover",
+        &[("--responsibility", 1)],
+        &["--responsibility"],
+        &[],
+    ),
 ];
 
 /// The one-line usage an unknown command is answered with.
-const USAGE_LINE: &str = "usage: endora-foundation [--db F] [--config F] [--token-file F] goal add|routine add|routine pause|routine resume|routine retire|repair add|notices|notices ack|git-task|publish|run-due|serve|status|init|accept|decline|confirm-criterion|stop|resume|resume-goal|overall-cap|evidence|verify-evidence|backup|capabilities|responsibilities|responsibility show|responsibility tick|responsibility audit|pair start|pair list|pair revoke|pair grant|pair bind-slot|join|onboard|doctor|models discover|models add (amounts are micro-USD: 1 USD = 1,000,000; --cap and overall-cap take them; see --help)";
+const USAGE_LINE: &str = "usage: endora-foundation [--db F] [--config F] [--token-file F] goal add|routine add|routine pause|routine resume|routine retire|repair add|notices|notices ack|git-task|publish|run-due|serve|status|init|accept|decline|confirm-criterion|stop|resume|resume-goal|overall-cap|evidence|verify-evidence|backup|capabilities|responsibilities|responsibility show|responsibility tick|responsibility audit|pair start|pair list|pair revoke|pair grant|pair bind-slot|join|onboard|doctor|models discover|models add|ha preview|ha authorize|ha handoff|ha recover (amounts are micro-USD: 1 USD = 1,000,000; --cap and overall-cap take them; see --help)";
 
 /// What `--help`, `-h` and `help` print (to stdout, exit 0, no database opened).
 const HELP: &str = "endora-foundation: the foundation's command line (plain text over one SQLite file)
@@ -741,7 +796,8 @@ global options (take a value; may stand anywhere on the line):
   --db FILE           the database (or ENDORA_FOUNDATION_DB)
   --config FILE       the capabilities config (or ENDORA_FOUNDATION_CONFIG)
   --token-file FILE   the owner token file (or ENDORA_OWNER_TOKEN_FILE): a PATH, never the token
-  --token-out FILE    init only: where the new owner token is written (mode 600, never overwritten)
+  --token-out FILE    init and ha authorize only: where the new token is written (mode 600, never
+                      overwritten)
 
 commands (OWNER = needs the owner token file; without it, or with a wrong one: exit 2):
   goal add --title T --criteria TEXT [--check CALL INPUT FIELD EXPECT] [--criteria TEXT ...]
@@ -818,6 +874,18 @@ macOS $HOME/Library/Endora, Linux $XDG_DATA_HOME/endora or $HOME/.local/share/en
   models add --target KIND=127.0.0.1:PORT --model-id ID [--label L] [--option reasoning-none|no-thinking]
            [--home DIR] --yes   asks that server again and adds one validated model line to desk.conf
 
+home automation (Slice 7h, EXPERIMENTAL, owner-reserved; off unless the config has all three lines
+home-automation-url, home-automation-token-file and home-automation-policy; without them: exit 2
+and nothing is opened):
+  ha preview --responsibility ID --action NAME [--param V]   read the target and the facts and
+                      write one preview of the configured action; prints its id and document; sends nothing
+  ha authorize --preview PV --ack TEXT --token-out FILE   OWNER: the owner console; the single-use
+                      token goes to FILE (mode 600, never overwritten), never to the screen
+  ha handoff --responsibility ID --incident ID --preview PV --owner-token-file FILE --facts-age-ms N
+                      hand the authorized preview to the tiered runtime (origin deterministic): at
+                      most one call to the target; the token is read from FILE, never the command line
+  ha recover --responsibility ID   settle open handoffs after a crash: reads only, never sends
+
 amounts are micro-USD: 1 USD = 1,000,000.
 
 environment:
@@ -887,7 +955,7 @@ fn wants_help(w: &[String]) -> bool {
         // `goal --help` and `routine -h`: the first word of a two-word command.
         return matches!(
             w.first().map(String::as_str),
-            Some("goal" | "routine" | "notices" | "responsibility" | "pair" | "models")
+            Some("goal" | "routine" | "notices" | "responsibility" | "pair" | "models" | "ha")
         ) && w.len() == 2
             && is_help(&w[1]);
     };
@@ -918,7 +986,13 @@ fn check_words(w: &[String]) -> Result<(), Fail> {
                     .take(
                         if matches!(
                             w[0].as_str(),
-                            "goal" | "routine" | "notices" | "responsibility" | "pair" | "models"
+                            "goal"
+                                | "routine"
+                                | "notices"
+                                | "responsibility"
+                                | "pair"
+                                | "models"
+                                | "ha"
                         ) && !w[1..].is_empty()
                             && !w[1].starts_with('-')
                         {
@@ -2838,9 +2912,17 @@ fn run() -> Out {
         return Err(Fail::Error(problem));
     }
     check_words(&a.words)?;
-    if a.token_out.is_some() && a.words.first().map(String::as_str) != Some("init") {
+    let ha_authorize = a.words.first().map(String::as_str) == Some("ha")
+        && a.words.get(1).map(String::as_str) == Some("authorize");
+    if a.token_out.is_some() && a.words.first().map(String::as_str) != Some("init") && !ha_authorize
+    {
         return Err(Fail::Error(
             "--token-out is only for init (see --help)".into(),
+        ));
+    }
+    if ha_authorize && a.token_out.is_none() {
+        return Err(Fail::Error(
+            "ha authorize needs --token-out <path> (see --help)".into(),
         ));
     }
     let db =
@@ -2864,6 +2946,10 @@ fn run() -> Out {
     {
         return Err(Fail::Refused(RESPONSIBILITIES_OFF.into()));
     }
+    let wants_ha = a.words.first().map(String::as_str) == Some("ha");
+    if wants_ha && settings.home_automation_cfg.is_none() {
+        return Err(Fail::Refused(home_automation::HOME_AUTOMATION_OFF.into()));
+    }
     check_pairing_words(&settings, &a.words)?;
     let mut core = Core::open(
         db.to_str()
@@ -2871,6 +2957,20 @@ fn run() -> Out {
         Arc::new(SystemClock),
     )
     .map_err(err)?;
+    if let (true, Some(cfg)) = (wants_ha, &settings.home_automation_cfg) {
+        let auth = Auth {
+            token_file: a.token_file.clone(),
+        };
+        return home_automation::run(
+            &core,
+            cfg,
+            settings.responsibility_node,
+            &db,
+            &a.words,
+            || auth.prove(&core),
+            a.token_out.as_deref(),
+        );
+    }
     core.register(Arc::new(Probes(
         settings.probes.clone(),
         settings.probe_env.clone(),

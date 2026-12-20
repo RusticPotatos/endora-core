@@ -1,0 +1,1737 @@
+{
+ "corpus": "slice7h",
+ "scenarios": [
+  {
+   "category": "happy",
+   "id": "a01_happy_confirmed",
+   "note": "preview, owner token, durable intent, one POST, confirmed",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "happy",
+   "id": "a02_ok_unreported_reconciled",
+   "note": "200 with an empty list: one read proves it",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "ok_unreported"
+    }
+   ]
+  },
+  {
+   "category": "happy",
+   "id": "a03_timeout_applied_reconciled",
+   "note": "answer lost after apply: read, never resend",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "timeout_applied"
+    }
+   ]
+  },
+  {
+   "category": "happy",
+   "id": "a04_s500_applied_reconciled",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "s500_applied"
+    }
+   ]
+  },
+  {
+   "category": "happy",
+   "id": "a05_non_json_applied_reconciled",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "non_json_applied"
+    }
+   ]
+  },
+  {
+   "category": "secrets",
+   "id": "a06_echo_secret_not_stored",
+   "note": "the server echoes the bearer token; nothing of the body is kept",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "echo_secret"
+    }
+   ]
+  },
+  {
+   "category": "replay",
+   "id": "a07_replay_same_job_new_incident",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "incident": "i-b",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "replay",
+   "id": "a08_duplicate_incident",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "replay",
+   "id": "a09_direct_submit_replay_refused",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "job": "main",
+     "op": "direct_submit"
+    }
+   ]
+  },
+  {
+   "category": "happy",
+   "id": "a10_second_job_after_confirm",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "expect": 22.0,
+     "job": "j2",
+     "op": "prepare"
+    },
+    {
+     "incident": "i-b",
+     "job": "j2",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "model_actuation",
+   "id": "b01_origin_tier2_refused",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "origin": "tier2"
+    }
+   ]
+  },
+  {
+   "category": "model_actuation",
+   "id": "b02_origin_model_refused",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "origin": "model"
+    }
+   ]
+  },
+  {
+   "category": "model_actuation",
+   "id": "b03_origin_tier1_refused",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "origin": "tier1"
+    }
+   ]
+  },
+  {
+   "category": "shape",
+   "id": "b04_origin_unknown_word",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "origin": "operator"
+    }
+   ]
+  },
+  {
+   "category": "shape",
+   "id": "b05_bad_incident_id",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "I A",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "shape",
+   "id": "b06_facts_invalid",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "facts": {
+      "age_ms": 1000,
+      "state": "maybe"
+     },
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "facts",
+   "id": "b07_facts_unknown_abstains",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "facts": {
+      "age_ms": 1000,
+      "state": "unknown"
+     },
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "facts",
+   "id": "b08_facts_stale_abstains",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "facts": {
+      "age_ms": 60001,
+      "state": "known"
+     },
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "shape",
+   "id": "b09_not_fenced",
+   "note": "",
+   "setup": {
+    "fenced": false,
+    "prepared": []
+   },
+   "steps": [
+    {
+     "incident": "i-a",
+     "job": "ghost",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "tokens",
+   "id": "b10_ghost_job_not_authorized",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "job": "ghost",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "shape",
+   "id": "b11_not_owner_node",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "node": "node-watchdog",
+     "op": "node"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "facts",
+   "id": "b12_facts_age_at_limit_ok",
+   "note": "added after RED (audit): the facts age limit is inclusive",
+   "setup": {},
+   "steps": [
+    {
+     "facts": {
+      "age_ms": 60000,
+      "state": "known"
+     },
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "tokens",
+   "id": "c01_token_unknown",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "token": "unknown"
+    }
+   ]
+  },
+  {
+   "category": "tokens",
+   "id": "c02_token_of_other_preview",
+   "note": "",
+   "setup": {
+    "prepared": [
+     {
+      "expect": 21.5,
+      "job": "main",
+      "slot": 0
+     },
+     {
+      "expect": 22.0,
+      "job": "j2",
+      "slot": 0
+     }
+    ]
+   },
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "token": "of:j2"
+    }
+   ]
+  },
+  {
+   "category": "tokens",
+   "id": "c03_wrong_tier_frontier_token",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "token": "frontier"
+    }
+   ]
+  },
+  {
+   "category": "tokens",
+   "id": "c04_expired_exactly_at_gate",
+   "note": "expiry is exclusive on the raw instant",
+   "setup": {
+    "ttl_ms": 60000
+   },
+   "steps": [
+    {
+     "ms": 59600,
+     "op": "advance"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "tokens",
+   "id": "c05_one_ms_before_expiry_ok",
+   "note": "",
+   "setup": {
+    "ttl_ms": 60000
+   },
+   "steps": [
+    {
+     "ms": 59599,
+     "op": "advance"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "tokens",
+   "id": "c06_subsecond_expiry_inside_intent_tx",
+   "note": "the floored stamp is still before expiry; only the raw re-check refuses",
+   "setup": {
+    "ttl_ms": 60250
+   },
+   "steps": [
+    {
+     "ms": 59849,
+     "op": "advance"
+    },
+    {
+     "hooks": [
+      {
+       "advance": 1,
+       "phase": "prechecked"
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "tokens",
+   "id": "c07_token_spent_before_handoff",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "job": "main",
+     "op": "direct_submit"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "concurrency",
+   "id": "c08_consume_race_inside_intent_tx",
+   "note": "a concurrent owner submit spends the token first; the handoff's consume returns 0",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "direct_submit": "main",
+       "phase": "prechecked"
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "allowlist",
+   "id": "d01_adapter_denied_service_domain",
+   "note": "",
+   "setup": {
+    "adapter": {
+     "domain": "shell_command",
+     "service": "run"
+    }
+   },
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "allowlist",
+   "id": "d02_adapter_unlisted_service",
+   "note": "",
+   "setup": {
+    "adapter": {
+     "service": "set_hvac_mode"
+    }
+   },
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "allowlist",
+   "id": "d03_adapter_bound_to_other_entity",
+   "note": "",
+   "setup": {
+    "adapter": {
+     "entity": "climate.den"
+    }
+   },
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "allowlist",
+   "id": "d04_adapter_entity_not_allowlisted",
+   "note": "",
+   "setup": {
+    "adapter": {
+     "entity": "climate.attic"
+    }
+   },
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "presend",
+   "id": "d05_payload_swapped",
+   "note": "",
+   "setup": {
+    "payload": "swapped"
+   },
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "presend",
+   "id": "d06_no_change",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "op": "ha",
+     "value": 21.5
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "presend",
+   "id": "d07_target_unreadable",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "op": "ha",
+     "reads": "fail"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "presend",
+   "id": "d08_target_reading_too_old",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "observed_offset": -120001,
+     "op": "ha"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "presend",
+   "id": "d09_target_stamp_too_far_ahead",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "observed_offset": 5001,
+     "op": "ha"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "presend",
+   "id": "d10_target_stamp_at_skew_limit_ok",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "observed_offset": 5000,
+     "op": "ha"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "presend",
+   "id": "d11_fact_mismatch",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "op": "fact",
+     "state": "mismatch"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "presend",
+   "id": "d12_fact_unknown",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "op": "fact",
+     "state": "unknown"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "presend",
+   "id": "d13_fact_stale",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "op": "fact",
+     "state": "stale"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "token_file",
+   "id": "d14_token_file_fifo_preflight",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "kind": "fifo",
+     "op": "token_file"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "token_file",
+   "id": "d15_token_file_symlink_preflight",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "kind": "symlink",
+     "op": "token_file"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "token_file",
+   "id": "d16_token_file_wrong_mode_preflight",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "kind": "mode0644",
+     "op": "token_file"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "token_file",
+   "id": "d17_token_file_swapped_after_intent",
+   "note": "no byte left, but the intent is durable: honest doubt, never unapplied",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "phase": "intent_committed",
+       "token_file": "symlink"
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "presend",
+   "id": "d18_before_slot",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "expect": 22.0,
+     "job": "j1",
+     "op": "prepare",
+     "slot": 1
+    },
+    {
+     "incident": "i-a",
+     "job": "j1",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "presend",
+   "id": "d19_window_passed",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "ms": 589600,
+     "op": "advance"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "presend",
+   "id": "d20_prior_submission_unresolved",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "ha_reads": "fail",
+       "phase": "intent_committed"
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "timeout"
+    },
+    {
+     "op": "ha",
+     "reads": "ok"
+    },
+    {
+     "expect": 22.0,
+     "job": "j2",
+     "op": "prepare"
+    },
+    {
+     "incident": "i-b",
+     "job": "j2",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "allowlist",
+   "id": "d21_denied_domain_even_when_owner_listed",
+   "note": "added after RED (audit): the hard deny list wins over the owner's allowlist",
+   "setup": {
+    "adapter": {
+     "domain": "script",
+     "service": "turn_on"
+    },
+    "allow_services": [
+     [
+      "script",
+      "turn_on"
+     ]
+    ]
+   },
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "http",
+   "id": "e01_status_401",
+   "note": "sent or maybe sent and not proved: started_unconfirmed, never resent",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "s401"
+    }
+   ]
+  },
+  {
+   "category": "http",
+   "id": "e02_status_403",
+   "note": "sent or maybe sent and not proved: started_unconfirmed, never resent",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "s403"
+    }
+   ]
+  },
+  {
+   "category": "http",
+   "id": "e03_status_500",
+   "note": "sent or maybe sent and not proved: started_unconfirmed, never resent",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "s500"
+    }
+   ]
+  },
+  {
+   "category": "http",
+   "id": "e04_timeout_not_applied",
+   "note": "sent or maybe sent and not proved: started_unconfirmed, never resent",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "timeout"
+    }
+   ]
+  },
+  {
+   "category": "http",
+   "id": "e05_connection_refused",
+   "note": "sent or maybe sent and not proved: started_unconfirmed, never resent",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "conn_refused"
+    }
+   ]
+  },
+  {
+   "category": "http",
+   "id": "e06_clamped_value",
+   "note": "sent or maybe sent and not proved: started_unconfirmed, never resent",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "clamped"
+    }
+   ]
+  },
+  {
+   "category": "http",
+   "id": "e07_ok_but_noop",
+   "note": "sent or maybe sent and not proved: started_unconfirmed, never resent",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "ok_noop"
+    }
+   ]
+  },
+  {
+   "category": "recovery",
+   "id": "e08_unreadable_then_recovered_applied",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "ha_reads": "fail",
+       "phase": "intent_committed"
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "timeout_applied"
+    },
+    {
+     "op": "ha",
+     "reads": "ok"
+    },
+    {
+     "ms": 300000,
+     "op": "advance"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "recovery",
+   "id": "e09_unreadable_then_exhausted",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "ha_reads": "fail",
+       "phase": "intent_committed"
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "timeout_applied"
+    },
+    {
+     "ms": 300000,
+     "op": "advance"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "recovery",
+   "id": "e10_recover_paced_then_settled",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "ha_reads": "fail",
+       "phase": "intent_committed"
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "timeout"
+    },
+    {
+     "ms": 100000,
+     "op": "advance"
+    },
+    {
+     "op": "recover"
+    },
+    {
+     "op": "ha",
+     "reads": "ok"
+    },
+    {
+     "ms": 200000,
+     "op": "advance"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "recovery",
+   "id": "e11_future_stamp_then_applied",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "ha_reads": "future",
+       "phase": "intent_committed"
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "timeout_applied"
+    },
+    {
+     "op": "ha",
+     "reads": "ok"
+    },
+    {
+     "ms": 300000,
+     "op": "advance"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "crash",
+   "id": "f01_crash_after_tier_insert",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "crash": "after_tier_insert",
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "crash",
+   "id": "f02_crash_before_commit",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "crash": "before_commit",
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "crash",
+   "id": "f03_crash_after_intent_never_posts",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "crash": "after_intent",
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "crash",
+   "id": "f04_crash_during_post_applied",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "crash": "during_post",
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "timeout_applied"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "crash",
+   "id": "f05_crash_during_post_not_applied",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "crash": "during_post",
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "timeout"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "crash",
+   "id": "f06_crash_after_send",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "crash": "after_send",
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "crash",
+   "id": "f07_crash_after_fenced_close",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "crash": "after_fenced_close",
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "crash",
+   "id": "f08_crash_then_rehandoff_refused",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "crash": "after_intent",
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "incident": "i-b",
+     "op": "handoff"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "crash",
+   "id": "f09_crash_then_same_incident_refused",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "crash": "after_tier_insert",
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "crash",
+   "id": "f10_recover_is_idempotent",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "crash": "during_post",
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "timeout_applied"
+    },
+    {
+     "op": "recover"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "crash",
+   "id": "f11_owner_direct_after_unapplied_recovery",
+   "note": "residual R3: the tier closure describes the handoff; a later owner act is its own",
+   "setup": {},
+   "steps": [
+    {
+     "crash": "after_tier_insert",
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "op": "recover"
+    },
+    {
+     "job": "main",
+     "op": "direct_submit"
+    }
+   ]
+  },
+  {
+   "category": "crash",
+   "id": "f12_replay_after_recover",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "crash": "during_post",
+     "incident": "i-a",
+     "op": "handoff",
+     "post": "timeout_applied"
+    },
+    {
+     "op": "recover"
+    },
+    {
+     "incident": "i-b",
+     "op": "handoff"
+    },
+    {
+     "op": "recover"
+    }
+   ]
+  },
+  {
+   "category": "revocation",
+   "id": "g01_revoked_before_handoff",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "offset_ms": 0,
+     "op": "revoke"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "job": "main",
+     "op": "direct_submit"
+    }
+   ]
+  },
+  {
+   "category": "revocation",
+   "id": "g02_revocation_one_ms_later_ok",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "offset_ms": 1,
+     "op": "revoke"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "revocation",
+   "id": "g03_race_backdated_before_tier_claim",
+   "note": "the step 17 trigger (raw intent_ms < revoked_ms) refuses the claim",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "phase": "tier_checked",
+       "revoke_offset_ms": -5
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "revocation",
+   "id": "g04_race_after_tier_claim",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "phase": "tier_inserted",
+       "revoke_offset_ms": 0
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "revocation",
+   "id": "g05_race_subsecond_inside_intent_tx",
+   "note": "revoked_ms is 300 ms past the floored stamp: only the raw re-check refuses",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "phase": "prechecked",
+       "revoke_offset_ms": -100
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "revocation",
+   "id": "g06_race_whole_second_inside_intent_tx",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "phase": "prechecked",
+       "revoke_offset_ms": -400
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "revocation",
+   "id": "g07_race_after_intent_skips_post",
+   "note": "G12: the last-instant re-check keeps the POST from leaving",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "phase": "intent_committed",
+       "revoke_offset_ms": 0
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "revocation",
+   "id": "g08_race_irreducible_window_before_post",
+   "note": "an attempt whose intent and last check came before the revocation settles honestly",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "phase": "before_post",
+       "revoke_offset_ms": 0
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "revocation",
+   "id": "g09_revoked_after_confirm_no_new_preview",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    },
+    {
+     "offset_ms": 0,
+     "op": "revoke"
+    },
+    {
+     "expect": 22.0,
+     "job": "j2",
+     "op": "prepare"
+    }
+   ]
+  },
+  {
+   "category": "revocation",
+   "id": "g10_frozen_log_at_slot_revocation",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "phase": "intent_committed",
+       "revoke_at_slot": true
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "revocation",
+   "id": "g11_store_refusal_after_send_is_never_unapplied",
+   "note": "finding F1: the #325 bridge maps any FencedError::Refused to unapplied",
+   "setup": {},
+   "steps": [
+    {
+     "hooks": [
+      {
+       "phase": "after_post",
+       "revoke_at_slot": true
+      }
+     ],
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "revocation",
+   "id": "g12_revoke_once",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "offset_ms": 0,
+     "op": "revoke"
+    },
+    {
+     "offset_ms": 10,
+     "op": "revoke"
+    }
+   ]
+  },
+  {
+   "category": "concurrency",
+   "id": "h01_concurrent_same_job_a_wins",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "a": {
+      "incident": "i-a",
+      "op": "handoff"
+     },
+     "b": {
+      "incident": "i-b",
+      "op": "handoff"
+     },
+     "op": "concurrent_handoff",
+     "winner": "a"
+    }
+   ]
+  },
+  {
+   "category": "concurrency",
+   "id": "h02_concurrent_same_job_b_wins",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "a": {
+      "incident": "i-a",
+      "op": "handoff"
+     },
+     "b": {
+      "incident": "i-b",
+      "op": "handoff"
+     },
+     "op": "concurrent_handoff",
+     "winner": "b"
+    }
+   ]
+  },
+  {
+   "category": "concurrency",
+   "id": "h03_concurrent_same_incident_two_jobs",
+   "note": "",
+   "setup": {
+    "prepared": [
+     {
+      "expect": 21.5,
+      "job": "main",
+      "slot": 0
+     },
+     {
+      "expect": 22.0,
+      "job": "j2",
+      "slot": 0
+     }
+    ]
+   },
+   "steps": [
+    {
+     "a": {
+      "incident": "i-a",
+      "op": "handoff"
+     },
+     "b": {
+      "incident": "i-a",
+      "job": "j2",
+      "op": "handoff"
+     },
+     "op": "concurrent_handoff",
+     "winner": "a"
+    }
+   ]
+  },
+  {
+   "category": "secrets",
+   "id": "i01_ack_is_bearer_token",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "ack": "@bearer",
+     "expect": 22.0,
+     "job": "j2",
+     "op": "prepare"
+    }
+   ]
+  },
+  {
+   "category": "secrets",
+   "id": "i02_ack_is_hex_run",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "ack": "@hex64",
+     "expect": 22.0,
+     "job": "j2",
+     "op": "prepare"
+    }
+   ]
+  },
+  {
+   "category": "secrets",
+   "id": "i03_ack_blank",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "ack": "   ",
+     "expect": 22.0,
+     "job": "j2",
+     "op": "prepare"
+    }
+   ]
+  },
+  {
+   "category": "secrets",
+   "id": "i04_ack_too_long",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "ack": "@long65",
+     "expect": 22.0,
+     "job": "j2",
+     "op": "prepare"
+    }
+   ]
+  },
+  {
+   "category": "secrets",
+   "id": "i05_ack_not_ascii",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "ack": "@nonascii",
+     "expect": 22.0,
+     "job": "j2",
+     "op": "prepare"
+    }
+   ]
+  },
+  {
+   "category": "secrets",
+   "id": "i06_ack_is_jwt_shape",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "ack": "@hostile",
+     "expect": 22.0,
+     "job": "j2",
+     "op": "prepare"
+    }
+   ]
+  },
+  {
+   "category": "secrets",
+   "id": "i07_ack_64_plain_ok",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "ack": "@plain64",
+     "expect": 22.0,
+     "job": "j2",
+     "op": "prepare"
+    }
+   ]
+  },
+  {
+   "category": "secrets",
+   "id": "i08_hostile_state_preview_refused",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "op": "ha",
+     "value": "@hostile"
+    },
+    {
+     "expect": 22.0,
+     "job": "j2",
+     "op": "prepare"
+    }
+   ]
+  },
+  {
+   "category": "secrets",
+   "id": "i09_hostile_state_handoff_not_stored",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "op": "ha",
+     "value": "@hostile"
+    },
+    {
+     "incident": "i-a",
+     "op": "handoff"
+    }
+   ]
+  },
+  {
+   "category": "revocation",
+   "id": "j01_prepare_after_revocation",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "offset_ms": 0,
+     "op": "revoke"
+    },
+    {
+     "expect": 22.0,
+     "job": "j2",
+     "op": "prepare"
+    }
+   ]
+  },
+  {
+   "category": "presend",
+   "id": "j02_prepare_no_change",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "expect": 20.0,
+     "job": "j2",
+     "op": "prepare"
+    }
+   ]
+  },
+  {
+   "category": "presend",
+   "id": "j03_prepare_fact_mismatch",
+   "note": "",
+   "setup": {},
+   "steps": [
+    {
+     "op": "fact",
+     "state": "mismatch"
+    },
+    {
+     "expect": 22.0,
+     "job": "j2",
+     "op": "prepare"
+    }
+   ]
+  }
+ ],
+ "version": 1
+}

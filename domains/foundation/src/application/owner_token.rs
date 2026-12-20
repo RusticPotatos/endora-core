@@ -4,6 +4,8 @@
 //! effect's console uses them today; any later single-use owner authorization reuses them
 //! rather than writing its own.
 
+use crate::domain::egress_scrub::storable_clean;
+use crate::domain::responsibility::Raw;
 use crate::infrastructure::{hex, os_random, sha256_hex};
 
 /// The longest owner acknowledgement, in characters (all ASCII).
@@ -29,10 +31,14 @@ impl TokenSource for OsTokenSource {
 }
 
 /// Whether `ack` is an acceptable owner acknowledgement: 1 to [`OWNER_ACK_MAX`] ASCII
-/// characters, not all blank.
+/// characters, not all blank, and storable in clear (it is kept forever): no run of 32 or more
+/// hex characters, no JWT shape, no `Bearer` value, no key block, no known secret (Slice 7h).
 #[must_use]
 pub fn ack_ok(ack: &str) -> bool {
-    ack.is_ascii() && ack.len() <= OWNER_ACK_MAX && !ack.trim().is_empty()
+    ack.is_ascii()
+        && ack.len() <= OWNER_ACK_MAX
+        && !ack.trim().is_empty()
+        && storable_clean(&Raw::text(ack))
 }
 
 /// A fresh token from `source`: printable ASCII with no blank, or `None`.

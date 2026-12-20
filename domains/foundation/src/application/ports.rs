@@ -506,8 +506,17 @@ pub struct TransitionFault(pub &'static str);
 
 /// A fenced target that stores a value, not a job ledger (Slice 7e, work #305 section 7.1). It
 /// can show a change (a new marker and the wanted value) but can never prove a call unapplied,
-/// so the runtime never closes `rejected_unapplied` for it. Three methods and no more.
+/// so the runtime never closes `rejected_unapplied` for it. Three required methods and no more;
+/// `ready` (Slice 7h, gate G11) is a provided preflight that sends nothing.
 pub trait StateTransitionTarget {
+    /// A preflight before the owner's token is spent: whatever the send path needs (a readable
+    /// credential file, say) is checked here, without a socket. The default is ready.
+    ///
+    /// # Errors
+    /// [`TransitionFault`]: the send path is not usable; nothing was spent or sent.
+    fn ready(&self) -> Result<(), TransitionFault> {
+        Ok(())
+    }
     /// Issues a lease above `floor` and above every lease it issued before.
     ///
     /// # Errors
@@ -690,6 +699,36 @@ pub enum HandoffJobState {
     Unapplied,
     /// Not known.
     Unknown,
+    /// Not settled yet: the job may still be proved either way by a later read (a paced or
+    /// unreadable reconcile). The tier row stays open; `recover_handoffs` settles it later.
+    Pending,
+}
+
+/// Why the fenced side will not take a job: no authorization, or the adapter's binding (gate
+/// G8 of Slice 7h). Each refusal is checked before anything is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HandoffRefusal {
+    /// No grant, an unknown or spent token, another preview, or an expired authorization.
+    NotAuthorized,
+    /// The adapter's service is denied or not allowlisted.
+    ServiceNotAllowlisted,
+    /// The adapter's entity is not allowlisted.
+    EntityNotAllowlisted,
+    /// The adapter is bound to another target than the preview's.
+    WrongTarget,
+}
+
+impl HandoffRefusal {
+    /// The refusal's code.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::NotAuthorized => "FENCED_NOT_AUTHORIZED",
+            Self::ServiceNotAllowlisted => "SERVICE_NOT_ALLOWLISTED",
+            Self::EntityNotAllowlisted => "ENTITY_NOT_ALLOWLISTED",
+            Self::WrongTarget => "WRONG_TARGET",
+        }
+    }
 }
 
 /// The fenced handoff: a deterministic action handed to the fenced runtime of Slice 7c (the
@@ -707,4 +746,29 @@ pub trait FencedHandoffPort {
     /// # Errors
     /// [`HandoffUncertain`] when the query itself failed.
     fn query(&self, job_id: &str) -> Result<HandoffJobState, HandoffUncertain>;
+    /// Whether the fenced side takes `job_id`, with the reason when it does not (gates G7 and
+    /// G8). The default reads [`FencedHandoffPort::authorized`].
+    ///
+    /// # Errors
+    /// The [`HandoffRefusal`].
+    fn check(&self, job_id: &str) -> Result<(), HandoffRefusal> {
+        if self.authorized(job_id) {
+            Ok(())
+        } else {
+            Err(HandoffRefusal::NotAuthorized)
+        }
+    }
+    /// The fixed code the fenced side gave for the last submit of `job_id` (a refusal, a store
+    /// refusal after the send, `REVOKED_IN_FLIGHT`), if any. The default has none.
+    fn last_code(&self, _job_id: &str) -> Option<&'static str> {
+        None
+    }
+    /// What became of `job_id` after a crash, from durable state only: reads, never sends,
+    /// needs no grant. The default is [`FencedHandoffPort::query`].
+    ///
+    /// # Errors
+    /// [`HandoffUncertain`] when the query itself failed.
+    fn recover(&self, job_id: &str) -> Result<HandoffJobState, HandoffUncertain> {
+        self.query(job_id)
+    }
 }

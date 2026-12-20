@@ -19,9 +19,10 @@ use super::super::ports::{
 };
 use super::{
     CrashPoint, FUTURE_SKEW_MS, FencedError, FencedRefusal, FencedRuntime, Halt, Hook, JobStatus,
-    LogLine, PreviewView, Res, TARGET_MAX_AGE_MS, detail, make_job_identity, make_preview_id,
-    make_submission_id, raw_of, refused, sec,
+    LogLine, PreviewView, REVOKED_BEFORE_SEND, REVOKED_IN_FLIGHT, Res, TARGET_MAX_AGE_MS, detail,
+    make_job_identity, make_preview_id, make_submission_id, raw_of, refused, sec,
 };
+use crate::domain::egress_scrub::storable_clean;
 use crate::domain::fenced_policy::{
     FactCheck, PolicyCode, RequiredFact, canonical_bytes, classify_facts,
 };
@@ -134,6 +135,20 @@ impl TransitionOutcome {
             reply: None,
         }
     }
+}
+
+/// What the log durably says about one job: the inputs of the tier closure rule (Slice 7h,
+/// design #326 section 5.4). Read only.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct DurableJob {
+    /// Its strongest closure (`state/reason`), if closed.
+    pub closure: Option<String>,
+    /// Whether its intent was written (it is written before any byte is sent).
+    pub has_intent: bool,
+    /// Whether a `revoked_before_send` note proves the send was skipped (gate G12).
+    pub revoked_note: bool,
+    /// Whether its slot is at or after the revocation (no row can be written for it any more).
+    pub frozen: bool,
 }
 
 /// What a read during reconcile came to.
@@ -387,7 +402,8 @@ impl<'a> TransitionRuntime<'a> {
         refused(code)
     }
 
-    fn preview_doc(&self, job: &TransitionJob, was: &Raw, facts: &FactCheck) -> Res<String> {
+    /// The preview document: what the owner sees and what is stored in clear.
+    fn preview_doc(job: &TransitionJob, was: &Raw, facts: &FactCheck) -> Raw {
         let snapshot = facts
             .snapshot
             .iter()
@@ -412,7 +428,7 @@ impl<'a> TransitionRuntime<'a> {
                 ])
             })
             .collect();
-        let doc = Raw::map(vec![
+        Raw::map(vec![
             ("action", Raw::text(&job.action)),
             ("estimates", Raw::Map(Vec::new())),
             ("expect", job.expect.clone()),
@@ -424,8 +440,11 @@ impl<'a> TransitionRuntime<'a> {
             ("requires", Raw::List(requires)),
             ("risks", Raw::List(Vec::new())),
             ("was", was.clone()),
-        ]);
-        let bytes = canonical_bytes(&doc).map_err(|_| FencedError::Setup("CANONICAL_REFUSED"))?;
+        ])
+    }
+
+    fn canonical_text(doc: &Raw) -> Res<String> {
+        let bytes = canonical_bytes(doc).map_err(|_| FencedError::Setup("CANONICAL_REFUSED"))?;
         String::from_utf8(bytes).map_err(|_| FencedError::Setup("CANONICAL_REFUSED"))
     }
 
@@ -498,6 +517,12 @@ impl<'a> TransitionRuntime<'a> {
         let attempt_no =
             u32::try_from(attempts).map_err(|_| FencedError::Setup("TOO_MANY_ATTEMPTS"))?;
         let submission_id = make_submission_id(&self.rid, &occurrence_id, attempt_no);
+        // Slice 7h (review R1): the document is stored in clear and shows the target's own value,
+        // so a hostile value is refused before the payload is cached or the preview written.
+        let doc = Self::preview_doc(job, &state.value, &facts);
+        if !storable_clean(&doc) {
+            return refused(FencedRefusal::PreviewNotClean);
+        }
         let created = sec(self.now());
         let pv = FencedPreview {
             preview_id: make_preview_id(&self.rid, &occurrence_id, &submission_id),
@@ -508,7 +533,7 @@ impl<'a> TransitionRuntime<'a> {
             submission_id,
             target_id: self.target_id.clone(),
             payload_sha256: job.payload_sha256.clone(),
-            preview: self.preview_doc(job, &state.value, &facts)?,
+            preview: Self::canonical_text(&doc)?,
             created_ms: created,
             expires_ms: created + self.settings.authorization_ttl_ms,
         };
@@ -580,11 +605,21 @@ impl<'a> TransitionRuntime<'a> {
         if before.value == expect {
             return self.refuse(&pv, FencedRefusal::NoChange);
         }
+        // G11 (Slice 7h): the send path's preflight (its credential file), before the token.
+        if self.ports.target.ready().is_err() {
+            return self.refuse(&pv, FencedRefusal::TargetUnreachable);
+        }
         let Ok(lease) = self.ports.target.acquire(self.top_fence()?) else {
             return self.refuse(&pv, FencedRefusal::TargetUnreachable);
         };
         self.write_intent(&pv, &auth, lease, &before.marker)?;
         self.fire(CrashPoint::AfterIntent)?;
+        if self.revoked_in_flight(&pv)? {
+            return Ok(TransitionOutcome::of(
+                JobStatus::Settled,
+                Some(REVOKED_IN_FLIGHT),
+            ));
+        }
         let reply = self
             .ports
             .target
@@ -603,6 +638,40 @@ impl<'a> TransitionRuntime<'a> {
         out.posts = 1;
         out.reply = reply.ok().map(StepReply::Transition);
         Ok(out)
+    }
+
+    /// G12 (Slice 7h): after the intent commits and before any byte leaves, `revoked_ms` is read
+    /// again and judged on the raw instant, the floored stamp and the slot. When it is crossed,
+    /// the "not sent" proof is written (a `revoked_before_send` note and the
+    /// `revoked_in_flight` closure, one transaction) and nothing is sent. A frozen log (the slot
+    /// at or after the revocation) refuses those rows: the send is skipped all the same.
+    fn revoked_in_flight(&self, pv: &FencedPreview) -> Res<bool> {
+        let raw = self.now();
+        let crossed = self
+            .revoked_ms()?
+            .is_some_and(|r| raw >= r || sec(raw) >= r || pv.scheduled_ms >= r);
+        if !crossed {
+            return Ok(false);
+        }
+        let note = detail(&[
+            ("n", json!(1)),
+            ("note", json!(REVOKED_BEFORE_SEND)),
+            ("target", json!(pv.target_id)),
+        ]);
+        let rows = [
+            (RecordKind::ReconcileNote, None, None, None, note),
+            (
+                RecordKind::OccurrenceClosed,
+                Some(ClosureState::PendingOrUnknown),
+                Some(Reason::RevokedInFlight),
+                None,
+                "{}".to_owned(),
+            ),
+        ];
+        match self.append_all(pv, &rows) {
+            Ok(()) | Err(FencedError::Refused(FencedRefusal::StoreRefused)) => Ok(true),
+            Err(e) => Err(e),
+        }
     }
 
     /// The one transaction before a send: re-checks the clock, the expiry, the revocation and
@@ -829,6 +898,27 @@ impl<'a> TransitionRuntime<'a> {
             JobStatus::Exhausted,
             Some(UNCONFIRMED),
         ))
+    }
+
+    /// What the log durably says about the job of `pv` (Slice 7h). Read only.
+    pub(crate) fn durable(&self, pv: &FencedPreview) -> Res<DurableJob> {
+        let job = &pv.job_identity;
+        let has_intent = !self.job_rows(job, RecordKind::IntentWritten)?.is_empty();
+        let revoked_note = self
+            .job_rows(job, RecordKind::ReconcileNote)?
+            .iter()
+            .any(|row| {
+                serde_json::from_str::<Value>(&row.detail)
+                    .ok()
+                    .and_then(|d| d.get("note").and_then(Value::as_str).map(str::to_owned))
+                    .is_some_and(|n| n == REVOKED_BEFORE_SEND)
+            });
+        Ok(DurableJob {
+            closure: self.closure(job)?,
+            has_intent,
+            revoked_note,
+            frozen: self.revoked_ms()?.is_some_and(|r| pv.scheduled_ms >= r),
+        })
     }
 
     /// Reconciles one job now (paced: not sooner than the interval after the last read).

@@ -45,6 +45,11 @@ use crate::infrastructure::{
 pub const OWNER_UNOBSERVED: &str = "pending_or_unknown/owner_unobserved";
 /// The closure of a job proved never applied (the only one a re-authorization may follow).
 pub const REJECTED_UNAPPLIED: &str = "pending_or_unknown/rejected_unapplied";
+/// The closure of a state-transition job whose send was skipped because the responsibility was
+/// revoked after its intent committed (Slice 7h, gate G12). With its note it proves "not sent".
+pub const REVOKED_IN_FLIGHT: &str = "pending_or_unknown/revoked_in_flight";
+/// The note of the reconcile row that goes with [`REVOKED_IN_FLIGHT`] (Slice 7h, gate G12).
+pub const REVOKED_BEFORE_SEND: &str = "revoked_before_send";
 /// The longest fault text read from a target before it is hidden and bounded.
 pub const SCAN_TEXT_MAX: usize = 512;
 /// The longest fault text kept, in ASCII characters.
@@ -55,6 +60,7 @@ pub const FUTURE_SKEW_MS: i64 = 5000;
 pub const TARGET_MAX_AGE_MS: i64 = 120_000;
 
 mod transition;
+pub(crate) use transition::DurableJob;
 pub use transition::{
     TransitionJob, TransitionOutcome, TransitionPorts, TransitionRuntime, TransitionSettings,
 };
@@ -113,6 +119,8 @@ pub enum FencedRefusal {
     /// Recovery found no intent for the job: it was never started, so there is nothing to
     /// reconcile.
     NoIntent,
+    /// The preview document would store secret-shaped text (Slice 7h): nothing was written.
+    PreviewNotClean,
 }
 
 impl FencedRefusal {
@@ -144,6 +152,7 @@ impl FencedRefusal {
             Self::NoChange => "NO_CHANGE",
             Self::TargetStateUnknown => "TARGET_STATE_UNKNOWN",
             Self::NoIntent => "NO_INTENT",
+            Self::PreviewNotClean => "PREVIEW_NOT_CLEAN",
         }
     }
 

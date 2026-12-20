@@ -94,6 +94,14 @@ impl EntityServiceTarget {
 }
 
 impl StateTransitionTarget for EntityServiceTarget {
+    /// The send path's preflight (Slice 7h, gate G11, review N1): the bearer token file is read
+    /// and judged before the owner's token is spent. No socket.
+    fn ready(&self) -> Result<(), TransitionFault> {
+        self.client
+            .check_token()
+            .map_err(|e| TransitionFault(e.code()))
+    }
+
     fn acquire(&self, floor: i64) -> Result<Lease, TransitionFault> {
         let mut issued = 0;
         self.last
