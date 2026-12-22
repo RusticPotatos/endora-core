@@ -131,6 +131,15 @@ pub enum OwnerOverride {
     Revoke,
 }
 
+/// How a run's result was verified (read-only watch recovery, work #382).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum VerificationMode {
+    /// A real, live, read-only measurement was taken and read back.
+    LiveReadonlyMeasured,
+    /// A simulated dry run: never counts as live.
+    SimulatedDryRun,
+}
+
 /// What an approval card shows: a user-specific title, the goal in a sentence, and the exact
 /// action about to run. Built only through [`ApprovalPreview::new`], which refuses boilerplate.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -269,6 +278,14 @@ pub struct OutcomeEvent {
     pub self_tool_digest: Option<String>,
     /// The receipt text (also screened for claims of side effects).
     pub receipt_summary: String,
+    /// The effect tags the run declared. `None` (an older caller that never said) is unproven and
+    /// fails closed: it can never earn read-only watch recovery. `Some(empty)` is a declared
+    /// no-effect run.
+    pub declared_effects: Option<Vec<String>>,
+    /// How the result was verified. `None` (never said) fails closed like `declared_effects`.
+    pub verification_mode: Option<VerificationMode>,
+    /// A canary or drift check failed during the run (default false).
+    pub canary_failed: bool,
 }
 
 /// One responsibility's trust record. The fields are public so a caller can reload a stored
@@ -1384,6 +1401,28 @@ fn failure_reason(class: ActionClass, event: &OutcomeEvent) -> Option<DemotionRe
     }
 }
 
+/// The one effect tag a recovering watch tick may declare.
+const WATCH_RECOVERY_EFFECT: &str = "local_metric_read";
+
+/// Whether an unapproved run may still count toward promotion: a pure read-only watch recovering
+/// from a demotion (work #382). Every condition must hold; anything unproven, missing or unknown
+/// fails closed, so the older callers (which send none of the new fields) never recover and an
+/// unapproved run keeps clearing the streak exactly as before. The caller has already checked
+/// the executed, read-back, boundary, rollback and side-effect-claim gates ([`failure_reason`]).
+fn earns_watch_recovery(class: ActionClass, tier: TrustTier, event: &OutcomeEvent) -> bool {
+    class == ActionClass::ReadOnlyDiagnose
+        && tier == TrustTier::AskFirst
+        && event.readiness == Readiness::LiveReadOnly
+        && event.verification_mode == Some(VerificationMode::LiveReadonlyMeasured)
+        && event.executed_ok
+        && event.read_back_passed
+        && !event.canary_failed
+        && event
+            .declared_effects
+            .as_ref()
+            .is_some_and(|effects| effects.iter().all(|e| e == WATCH_RECOVERY_EFFECT))
+}
+
 impl TrustRecord {
     /// A new record: always asking, no streak. A hard red line takes no threshold (`None`); any
     /// other class takes its class minimum (`None`) or a stricter owner threshold. A self-authored
@@ -1564,7 +1603,8 @@ impl TrustRecord {
 
     /// Record one finished run and move the tier.
     ///
-    /// A clean approved run grows the streak; at the threshold the record is silently promoted
+    /// A clean approved run grows the streak (so does a proven pure read-only watch tick while
+    /// asking, see [`earns_watch_recovery`]); at the threshold the record is silently promoted
     /// (no popup). A hard red line records the run and never moves. Anything else (a failed run,
     /// a failed read-back, a broken boundary, no rollback, no connector, a false "already done"
     /// claim, an unverified sandbox, a declined proposal) clears the streak and drops autonomy at
@@ -1620,7 +1660,9 @@ impl TrustRecord {
             self.bump_streak();
             return Ok(OutcomeResult::AutonomousRunRecorded);
         }
-        if !event.owner_approved {
+        // An unapproved run clears the streak, unless it is a proven pure read-only watch tick
+        // while asking: that earns the way back to autonomy with no owner popup (work #382).
+        if !event.owner_approved && !earns_watch_recovery(self.action_class, self.tier, event) {
             self.fall_back_to_asking();
             return Ok(OutcomeResult::StreakReset(DemotionReason::OwnerDeclined));
         }
@@ -1751,6 +1793,9 @@ mod tests {
             sandbox_verified: false,
             self_tool_digest: None,
             receipt_summary: "Checked disk health: 62 percent used, no errors.".to_owned(),
+            declared_effects: None,
+            verification_mode: None,
+            canary_failed: false,
         }
     }
 
@@ -3594,5 +3639,244 @@ mod tests {
                 );
             }
         }
+    }
+
+    // ---------- #382: read-only watch auto-recovery ----------
+
+    /// A pure read-only watch tick the owner did not approve (a scheduled watch).
+    fn watch_ev(id: &str, ts: u64) -> OutcomeEvent {
+        OutcomeEvent {
+            owner_approved: false,
+            declared_effects: Some(vec!["local_metric_read".to_owned()]),
+            verification_mode: Some(VerificationMode::LiveReadonlyMeasured),
+            ..ev(id, ts)
+        }
+    }
+
+    /// A demoted read-only watch: asking again, no streak.
+    fn demoted_watch() -> TrustRecord {
+        let mut r = rec(ReadOnlyDiagnose);
+        promote(&mut r, "p");
+        let mut bad = ev("bad", 2_000);
+        bad.read_back_passed = false;
+        assert_eq!(
+            r.record_outcome(&bad),
+            Ok(OutcomeResult::Demoted(DemotionReason::ReadBackFailed))
+        );
+        assert_eq!((r.tier, r.clean_streak), (TrustTier::AskFirst, 0));
+        r
+    }
+
+    #[test]
+    fn w382_two_clean_unapproved_pure_watch_ticks_recover_autonomy() {
+        let mut r = demoted_watch();
+        assert_eq!(
+            r.record_outcome(&watch_ev("w1", 2_001)),
+            Ok(OutcomeResult::StreakAdvanced)
+        );
+        assert_eq!((r.tier, r.clean_streak), (TrustTier::AskFirst, 1));
+        assert_eq!(
+            r.record_outcome(&watch_ev("w2", 2_002)),
+            Ok(OutcomeResult::SilentlyPromoted)
+        );
+        assert_eq!(r.tier, TrustTier::AutonomousWithReceipt);
+        assert_eq!((r.clean_streak, r.verified_receipt_count), (2, 2));
+        assert_eq!(r.validate_invariants(), Ok(()));
+    }
+
+    #[test]
+    fn w382_an_empty_declared_effect_list_is_a_pure_watch() {
+        let mut r = demoted_watch();
+        for n in 0..2 {
+            let mut e = watch_ev(&format!("w{n}"), 2_001 + n);
+            e.declared_effects = Some(vec![]);
+            r.record_outcome(&e).unwrap();
+        }
+        assert_eq!(r.tier, TrustTier::AutonomousWithReceipt);
+    }
+
+    /// Every way an unapproved watch tick may not count; each must reset the streak and stay asking.
+    #[test]
+    fn w382_every_non_pure_tick_stays_blocked_and_resets() {
+        type Tweak = fn(&mut OutcomeEvent);
+        let cases: [(&str, Tweak); 12] = [
+            ("older caller: no declared effects", |e| {
+                e.declared_effects = None
+            }),
+            ("older caller: no verification mode", |e| {
+                e.verification_mode = None
+            }),
+            ("write effect", |e| {
+                e.declared_effects = Some(vec!["local_receipt_write".to_owned()])
+            }),
+            ("external write effect", |e| {
+                e.declared_effects = Some(vec!["external_http_write".to_owned()])
+            }),
+            ("mixed effects", |e| {
+                e.declared_effects = Some(vec![
+                    "local_metric_read".to_owned(),
+                    "local_cache_clean".to_owned(),
+                ]);
+            }),
+            ("other read tag is not proven pure here", |e| {
+                e.declared_effects = Some(vec!["local_log_read".to_owned()]);
+            }),
+            ("red line effect", |e| {
+                e.declared_effects = Some(vec!["mail_smtp".to_owned()])
+            }),
+            ("simulated dry run mode", |e| {
+                e.verification_mode = Some(VerificationMode::SimulatedDryRun)
+            }),
+            ("simulated dry run readiness", |e| {
+                e.readiness = SimulatedDryRun
+            }),
+            ("needs connector", |e| e.readiness = NeedsConnector),
+            ("draft readiness", |e| e.readiness = DraftLocalAi),
+            ("canary failed", |e| e.canary_failed = true),
+        ];
+        for (name, tweak) in cases {
+            let mut r = demoted_watch();
+            let mut e = watch_ev("x", 2_001);
+            tweak(&mut e);
+            let out = r.record_outcome(&e).unwrap();
+            assert!(
+                matches!(
+                    out,
+                    OutcomeResult::StreakReset(_) | OutcomeResult::Demoted(_)
+                ),
+                "{name}: {out:?}"
+            );
+            assert_eq!((r.tier, r.clean_streak), (TrustTier::AskFirst, 0), "{name}");
+        }
+    }
+
+    #[test]
+    fn w382_failed_execution_or_readback_never_counts_and_demotes_autonomy() {
+        for which in 0..2 {
+            let mut r = rec(ReadOnlyDiagnose);
+            promote(&mut r, "p");
+            let mut e = watch_ev("f", 3_000);
+            if which == 0 {
+                e.executed_ok = false;
+            } else {
+                e.read_back_passed = false;
+            }
+            assert!(matches!(
+                r.record_outcome(&e),
+                Ok(OutcomeResult::Demoted(_))
+            ));
+            assert_eq!(
+                (r.tier, r.clean_streak, r.demotion_count),
+                (TrustTier::AskFirst, 0, 1)
+            );
+            // and while asking, a failed watch tick only resets
+            let mut again = watch_ev("g", 3_001);
+            again.executed_ok = which != 0;
+            again.read_back_passed = which == 0;
+            assert!(matches!(
+                r.record_outcome(&again),
+                Ok(OutcomeResult::StreakReset(_))
+            ));
+            assert_eq!(r.clean_streak, 0);
+        }
+    }
+
+    #[test]
+    fn w382_a_streak_broken_by_a_blocked_tick_must_restart() {
+        let mut r = demoted_watch();
+        r.record_outcome(&watch_ev("w1", 2_001)).unwrap();
+        let mut bad = watch_ev("w2", 2_002);
+        bad.declared_effects = None;
+        r.record_outcome(&bad).unwrap();
+        assert_eq!(r.clean_streak, 0);
+        r.record_outcome(&watch_ev("w3", 2_003)).unwrap();
+        assert_eq!(r.tier, TrustTier::AskFirst);
+    }
+
+    #[test]
+    fn w382_other_classes_never_recover_without_the_owner() {
+        for class in [
+            DraftLocalPlan,
+            BoundedLocalRepair,
+            BoundedHostMaintenance,
+            SandboxVerifiedSelfTool,
+        ] {
+            let mut r = if class == SandboxVerifiedSelfTool {
+                self_rec()
+            } else {
+                rec(class)
+            };
+            for n in 0..6 {
+                let mut e = watch_ev(&format!("o{n}"), 2_001 + n);
+                if class == SandboxVerifiedSelfTool {
+                    e.self_tool_digest = Some(digest('a'));
+                    e.sandbox_verified = true;
+                }
+                let _ = r.record_outcome(&e);
+                assert_eq!(
+                    (r.tier, r.clean_streak),
+                    (TrustTier::AskFirst, 0),
+                    "{class:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn w382_red_lines_never_move_or_count() {
+        for line in [ExternalCommsSend, FinancialSpend, PersonalDataMutate] {
+            let mut r = rec(RedLine(line));
+            for n in 0..6 {
+                r.record_outcome(&watch_ev(&format!("r{n}"), 2_001 + n))
+                    .unwrap();
+                assert_eq!(
+                    (r.tier, r.clean_streak, r.verified_receipt_count),
+                    (TrustTier::AskFirst, 0, 0)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn w382_paused_and_revoked_stay_put() {
+        for command in [OwnerOverride::Pause, OwnerOverride::Revoke] {
+            let mut r = rec(ReadOnlyDiagnose);
+            r.apply_override(command, 1_500, "ov").unwrap();
+            let tier = r.tier;
+            for n in 0..4 {
+                assert_eq!(
+                    r.record_outcome(&watch_ev(&format!("p{n}"), 2_001 + n)),
+                    Ok(OutcomeResult::IgnoredPausedOrRevoked)
+                );
+            }
+            assert_eq!((r.tier, r.clean_streak), (tier, 0));
+        }
+    }
+
+    #[test]
+    fn w382_approved_runs_ignore_the_new_fields() {
+        // The pre-#382 path: an approved run with no new fields still counts.
+        let mut r = rec(ReadOnlyDiagnose);
+        assert_eq!(
+            r.record_outcome(&ev("a1", 1_001)),
+            Ok(OutcomeResult::StreakAdvanced)
+        );
+        assert_eq!(
+            r.record_outcome(&ev("a2", 1_002)),
+            Ok(OutcomeResult::SilentlyPromoted)
+        );
+    }
+
+    #[test]
+    fn w382_a_legacy_unapproved_run_still_resets() {
+        let mut r = rec(ReadOnlyDiagnose);
+        r.record_outcome(&ev("a1", 1_001)).unwrap();
+        let mut e = ev("a2", 1_002);
+        e.owner_approved = false;
+        assert_eq!(
+            r.record_outcome(&e),
+            Ok(OutcomeResult::StreakReset(DemotionReason::OwnerDeclined))
+        );
+        assert_eq!(r.clean_streak, 0);
     }
 }

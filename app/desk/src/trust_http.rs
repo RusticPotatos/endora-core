@@ -31,7 +31,7 @@
 use endora_foundation::domain::trust_progression::{
     ActionClass, ApprovalPreview, DemotionReason, HardRedLine, InitiationSource, OutcomeEvent,
     OutcomeResult, OwnerOverride, Readiness, RunDecision, TrustError, TrustRecord, TrustTier,
-    classify_effects, evaluate_run,
+    VerificationMode, classify_effects, evaluate_run,
 };
 
 use crate::http::Response;
@@ -419,6 +419,13 @@ const READINESS: [(&str, Readiness); 5] = [
     ("simulated_dry_run", Readiness::SimulatedDryRun),
     ("live_approved_execution", Readiness::LiveApprovedExecution),
 ];
+const VERIFICATION_MODES: [(&str, VerificationMode); 2] = [
+    (
+        "live_readonly_measured",
+        VerificationMode::LiveReadonlyMeasured,
+    ),
+    ("simulated_dry_run", VerificationMode::SimulatedDryRun),
+];
 const SOURCES: [(&str, InitiationSource); 2] = [
     ("explicit_owner_chat", InitiationSource::ExplicitOwnerChat),
     (
@@ -572,8 +579,25 @@ fn event_from(v: &Json) -> Result<OutcomeEvent, Refusal> {
             "sandbox_verified",
             "self_tool_digest",
             "receipt_summary",
+            "declared_effects",
+            "verification_mode",
+            "canary_failed",
         ],
     )?;
+    // The three recovery fields are optional; omitted (or null) means "never said" and fails
+    // closed in the domain (work #382).
+    let declared_effects = match f.opt("declared_effects") {
+        None | Some(Json::Null) => None,
+        Some(v) => Some(strings(v)?),
+    };
+    let verification_mode = match f.opt("verification_mode") {
+        None | Some(Json::Null) => None,
+        Some(v) => Some(word(&VERIFICATION_MODES, text(v)?)?),
+    };
+    let canary_failed = match f.opt("canary_failed") {
+        None | Some(Json::Null) => false,
+        Some(v) => boolean(v)?,
+    };
     Ok(OutcomeEvent {
         event_id: text(f.req("event_id")?)?.to_owned(),
         timestamp_utc: unsigned(f.req("timestamp_utc")?)?,
@@ -586,6 +610,9 @@ fn event_from(v: &Json) -> Result<OutcomeEvent, Refusal> {
         sandbox_verified: boolean(f.req("sandbox_verified")?)?,
         self_tool_digest: text_or_null(f.req("self_tool_digest")?)?,
         receipt_summary: text(f.req("receipt_summary")?)?.to_owned(),
+        declared_effects,
+        verification_mode,
+        canary_failed,
     })
 }
 

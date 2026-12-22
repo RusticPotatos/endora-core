@@ -1221,3 +1221,152 @@ fn an_override_never_takes_a_red_line_past_asking_and_refuses_replays() {
         (400, "UNKNOWN_KEY".to_owned())
     );
 }
+
+// ---------------------------------------------------------------------------------------------
+// #382: read-only watch auto-recovery over the wire
+// ---------------------------------------------------------------------------------------------
+
+/// A scheduled, unapproved, pure read-only watch tick.
+fn watch_event(id: &str, ts: u64) -> Value {
+    let mut e = event(id, ts);
+    e["owner_approved"] = json!(false);
+    e["declared_effects"] = json!(["local_metric_read"]);
+    e["verification_mode"] = json!("live_readonly_measured");
+    e
+}
+
+#[test]
+fn watch_recovery_two_clean_unapproved_ticks_promote_over_http() {
+    let u = up(base_desk(&[]));
+    let first = record_ok(&u, &read_only(), &watch_event("w-1", 1001));
+    assert_eq!(first["outcome"], json!("streak_advanced"));
+    assert_eq!(first["record"]["clean_streak"], json!(1));
+    let second = record_ok(&u, &first["record"], &watch_event("w-2", 1002));
+    assert_eq!(second["outcome"], json!("silently_promoted"));
+    assert_eq!(second["record"]["tier"], json!("autonomous_with_receipt"));
+    assert_eq!(second["record"]["clean_streak"], json!(2));
+}
+
+#[test]
+fn watch_recovery_fails_closed_when_optional_fields_are_omitted_or_null() {
+    let u = up(base_desk(&[]));
+    for drop in [
+        vec!["declared_effects"],
+        vec!["verification_mode"],
+        vec!["declared_effects", "verification_mode"],
+    ] {
+        let mut e = watch_event("w-1", 1001);
+        for k in &drop {
+            e.as_object_mut().unwrap().remove(*k);
+        }
+        let v = record_ok(&u, &read_only(), &e);
+        assert_eq!(v["outcome"], json!("streak_reset"), "{drop:?}");
+        assert_eq!(v["record"]["clean_streak"], json!(0));
+    }
+    let mut e = watch_event("w-1", 1001);
+    e["declared_effects"] = Value::Null;
+    assert_eq!(
+        record_ok(&u, &read_only(), &e)["outcome"],
+        json!("streak_reset")
+    );
+}
+
+#[test]
+fn watch_recovery_stays_blocked_for_every_unsafe_shape_over_http() {
+    let u = up(base_desk(&[]));
+    let mut cases: Vec<(&str, Value, Value)> = Vec::new();
+    for class in [
+        "draft_local_plan",
+        "bounded_local_repair",
+        "bounded_host_maintenance",
+    ] {
+        cases.push((class, record(class, Value::Null, 3), watch_event("x", 1001)));
+    }
+    for cat in [
+        "financial_spend",
+        "personal_data_mutate",
+        "external_comms_send",
+    ] {
+        cases.push((cat, red_line(cat), watch_event("x", 1001)));
+    }
+    let tweaks: [(&str, &str, Value); 8] = [
+        (
+            "effects",
+            "declared_effects",
+            json!(["local_receipt_write"]),
+        ),
+        (
+            "effects",
+            "declared_effects",
+            json!(["external_http_write"]),
+        ),
+        (
+            "effects",
+            "declared_effects",
+            json!(["local_metric_read", "local_cache_clean"]),
+        ),
+        ("mode", "verification_mode", json!("simulated_dry_run")),
+        ("readiness", "readiness", json!("simulated_dry_run")),
+        ("readiness", "readiness", json!("needs_connector")),
+        ("canary", "canary_failed", json!(true)),
+        ("exec", "executed_ok", json!(false)),
+    ];
+    for (name, key, val) in tweaks {
+        let mut e = watch_event("x", 1001);
+        e[key] = val;
+        cases.push((name, read_only(), e));
+    }
+    let mut e = watch_event("x", 1001);
+    e["read_back_passed"] = json!(false);
+    cases.push(("readback", read_only(), e));
+    for (name, rec, ev) in cases {
+        let v = record_ok(&u, &rec, &ev);
+        assert_ne!(v["outcome"], json!("streak_advanced"), "{name}");
+        assert_ne!(v["outcome"], json!("silently_promoted"), "{name}");
+        assert_eq!(v["record"]["clean_streak"], json!(0), "{name}");
+        assert_eq!(v["record"]["tier"], json!("ask_first"), "{name}");
+    }
+}
+
+#[test]
+fn watch_recovery_failed_readback_still_demotes_autonomy_and_paused_stays_paused() {
+    let u = up(base_desk(&[]));
+    let mut auto = read_only();
+    auto["tier"] = json!("autonomous_with_receipt");
+    auto["clean_streak"] = json!(2);
+    auto["verified_receipt_count"] = json!(2);
+    let mut bad = watch_event("w-1", 1001);
+    bad["read_back_passed"] = json!(false);
+    let v = record_ok(&u, &auto, &bad);
+    assert_eq!(v["outcome"], json!("demoted"));
+    assert_eq!(v["demotion_reason"], json!("read_back_failed"));
+    assert_eq!(v["record"]["tier"], json!("ask_first"));
+    assert_eq!(v["record"]["clean_streak"], json!(0));
+
+    let mut paused = read_only();
+    paused["tier"] = json!("paused");
+    let v = record_ok(&u, &paused, &watch_event("w-2", 1002));
+    assert_eq!(v["outcome"], json!("ignored_paused_or_revoked"));
+    assert_eq!(v["record"]["tier"], json!("paused"));
+}
+
+#[test]
+fn watch_recovery_wire_refuses_malformed_optional_fields() {
+    let u = up(base_desk(&[]));
+    for (key, val) in [
+        ("declared_effects", json!("local_metric_read")),
+        ("declared_effects", json!([1])),
+        ("verification_mode", json!("bogus")),
+        ("verification_mode", json!(7)),
+        ("canary_failed", json!("no")),
+    ] {
+        let mut e = watch_event("w-1", 1001);
+        e[key] = val;
+        let r = post(&u, OUTCOME, &outcome_req(&read_only(), &e));
+        assert!(
+            status(&r) >= 400 && status(&r) < 500,
+            "{key}: {}",
+            body_text(&r)
+        );
+    }
+}

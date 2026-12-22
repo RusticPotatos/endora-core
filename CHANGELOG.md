@@ -7,6 +7,17 @@ tagged release.
 
 ## [Unreleased]
 
+### Added (trust: read-only watch auto-recovery, work #382, additive)
+
+- `POST /api/v1/trust/record-outcome` events take three OPTIONAL keys: `declared_effects` (array of
+  effect tags), `verification_mode` (`live_readonly_measured` or `simulated_dry_run`) and `canary_failed`
+  (bool, default false). Omitted or null `declared_effects` / `verification_mode` mean "never said" and
+  fail closed. Only a `read_only_diagnose` record that is asking (not paused, revoked or autonomous) may
+  count an UNAPPROVED run toward promotion, and only when every condition holds: `live_read_only`
+  readiness, `live_readonly_measured`, effects empty or exactly `local_metric_read`, executed and read
+  back, no canary failure. Any other unapproved run still clears the streak as before; red lines and
+  every other class never recover without the owner. Existing callers and payloads are unchanged.
+
 ### Added (foundation: onboarding, doctor and loopback model discovery, work #311, EXPERIMENTAL, additive)
 
 - `endora-foundation onboard`, `doctor`, `models discover` and `models add`, answered before any database is
