@@ -66,6 +66,16 @@ cargo test --workspace --all-features               # everything (the full pre-h
 Then do it by hand, one command at a time, with every flag explained: [docs/start.md](docs/start.md).
 `target/debug/endora-foundation --help` lists every command, option, environment variable and exit code (it opens no database); `--version` prints the version and schema.
 
+## 5-Minute Reproducible Demo
+
+What does Core stop that a guardrail prompt does not? Read the one-page [public threat model](docs/THREAT-MODEL-PUBLIC.md), then see it happen: a prompt-injected spend is still sent to the owner, smuggled JSON and replays are refused, and a read-only watch recovers only on measured evidence.
+
+```sh
+cargo build --release -p endora-desk && python3 -B scripts/demo_deterministic_boundary.py
+```
+
+Python standard library only, loopback only, no model and no network; it exits `0` only if every check passes.
+
 ## Where to go
 
 | You want to | Go to | Audience |
