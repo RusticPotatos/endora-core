@@ -2,14 +2,6 @@ Status: CURRENT · how to contribute to the foundation (Core, its capabilities a
 
 # Contributing to Endora
 
-<!-- INTERIM-NOTICE:BEGIN delete this whole block, and every line marked INTERIM-NOTICE, once the foundation is merged into main -->
-> **Interim notice (15 Nov 2026).** The foundation (Core, its capabilities, the `endora-foundation`
-> command and these pages) currently lives on the branch `docs/developer-docs-v1`. The default branch
-> `main` still holds the earlier HQ product until the foundation is merged, so a clone of `main` does
-> not contain the code these pages describe. **Until then, check out `docs/developer-docs-v1` and
-> branch from it, not from `main`.**
-<!-- INTERIM-NOTICE:END -->
-
 Thank you for your interest in Endora. This document explains how to contribute
 during the project's **foundation stage** and the standards contributions are
 held to. By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -55,16 +47,12 @@ The foundation (Core and its capabilities) is the current system; the HQ product
 ## Branching and workflow
 
 ```text
-main                    → the default branch; today it still holds the earlier HQ product
-docs/developer-docs-v1  → carries the foundation and these pages; contributors branch from it
+main                    → the default branch; carries the foundation and these pages; contributors branch from it
 ```
-<!-- INTERIM-NOTICE: the two lines above are interim; after the merge only `main` remains -->
 
 `main` is not protected (no branch protection is set), and there is no `develop` branch on the remote.
 
-1. Branch from **`docs/developer-docs-v1`** until the foundation is merged into `main` (see the interim
-   notice at the top; after the merge, branch from `main`). <!-- INTERIM-NOTICE --> Use a descriptive prefix, e.g.
-   `feat/…`, `fix/…`, `docs/…`.
+1. Branch from **`main`**. Use a descriptive prefix, e.g. `feat/…`, `fix/…`, `docs/…`.
 2. Keep changes focused. Prefer a **complete vertical slice** over a broad but
    shallow change.
 3. **Do not open a pull request unless it has been explicitly requested / agreed**

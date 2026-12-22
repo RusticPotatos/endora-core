@@ -298,7 +298,7 @@ tagged release.
 
 ### Added (the foundation, EXPERIMENTAL)
 
-This entry describes the branch `docs/developer-docs-v1` and the review fixes stacked on it in this branch (listed below); `main` does not carry any of it until it is merged. <!-- INTERIM-NOTICE -->
+This entry describes the foundation as first merged into `main`, and the review fixes stacked on it (listed below).
 There is **no release of the foundation**: the workspace version label is inherited from the HQ product.
 
 - **The foundation: a local-first core for autonomous work.** `endora-foundation` (Core) holds goals,

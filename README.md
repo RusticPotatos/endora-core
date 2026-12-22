@@ -1,14 +1,6 @@
-Status: CURRENT · the foundation; its interfaces are rated in docs/foundation/STABILITY.md (6 FROZEN, 27 EXPERIMENTAL)
+Status: CURRENT · the foundation on `main`; its interfaces are rated in docs/foundation/STABILITY.md (6 FROZEN, 27 EXPERIMENTAL)
 
 # Endora
-
-<!-- INTERIM-NOTICE:BEGIN delete this whole block, and every line marked INTERIM-NOTICE, once the foundation is merged into main -->
-> **Interim notice (15 Nov 2026).** The foundation (Core, its capabilities, the `endora-foundation`
-> command and these pages) currently lives on the branch `docs/developer-docs-v1`. The default branch
-> `main` still holds the earlier HQ product until the foundation is merged, so a clone of `main` does
-> not contain the code these pages describe. **Until then, check out `docs/developer-docs-v1` and
-> branch from it, not from `main`.**
-<!-- INTERIM-NOTICE:END -->
 
 **Endora is a local-first foundation for autonomous work. It holds goals, authorizes execution,
 records evidence, and coordinates replaceable capabilities without tying the system to a particular
@@ -35,6 +27,7 @@ work or not to be relied on), `PLANNED` (not built; never described as if it wer
 | Authority: bands, tiers, default deny, stop switch, spend caps in micro-USD | CURRENT (owner decision commands EXPERIMENTAL) | [trust and spend](docs/trust-and-spend.md) |
 | Evidence: an intent before each call and a result after, append-only through the engine | CURRENT; the hash chain on top is EXPERIMENTAL | detects edits; not proof of whole-database integrity |
 | Crash recovery: items a dead process left running are settled from the database file; an item a live process is running is left alone | EXPERIMENTAL (a new rating on 15 Nov 2026: this page said CURRENT and STABILITY had no row; stays EXPERIMENTAL until a new independent review of the fixes) | a second `run-due`, a `serve` tick or a `git-task` on one database file leaves a live item alone; an item interrupted once whose re-run met its criteria waits for you however many passes follow; one host and one local file system, tested on macOS (the earlier lease tests also in one Linux container); limits below the table |
+| Trust progression: per-class trust records, promotion and demotion rules, served as a stateless loopback-only `POST /api/v1/trust/...` seam by `endora-desk` (loopback only, see its crate docs in `app/desk/src/trust_http.rs`) | EXPERIMENTAL | a pure rule run on the record in the request; nothing is stored. Since work #382, an unapproved run counts toward promotion only for a `read_only_diagnose` record that is asking and only when it is a proven live read-only measurement; the three new optional event fields fail closed when omitted ([CHANGELOG](CHANGELOG.md)) |
 | Observe capability: tcp, http and command probes you write in a config file | CURRENT | no code needed |
 | Git capability: a code change by a configured agent, verified on a clean copy, then waits for you | EXPERIMENTAL | `git.publish` is always refused: nothing here publishes |
 | Claude Code CLI as the agent of the git capability | EXPERIMENTAL | macOS only; costs real money; the dollar cap is unverified |
@@ -53,13 +46,21 @@ compiled into a binary ([the contract, exactly](docs/architecture.md#what-an-int
 
 ## Run it
 
-Needs Rust 1.87 or newer, `sh`, and `python3` or `perl` (for a throwaway local listener). No model,
+Needs Rust 1.87 or newer (`rust-toolchain.toml` pins 1.87.0), `sh`, and `python3` or `perl` (for a throwaway local listener). No model,
 no network beyond `127.0.0.1`, no account.
 
 ```sh
 cargo build -p endora-foundation-cli                          # builds target/debug/endora-foundation
 sh examples/a-observe/run.sh                                  # runs example A in a temp directory; prints "run.sh OK"
 sh scripts/foundation-smoke.sh target/debug/endora-foundation # an end-to-end smoke test; prints "smoke OK"
+```
+
+Tests, from the repository root:
+
+```sh
+cargo test -p endora-foundation trust_progression   # the trust rules, including the #382 read-only recovery policy
+cargo test -p endora-desk --test trust_http         # the loopback trust seam
+cargo test --workspace --all-features               # everything (the full pre-handoff gate is in AGENTS.md)
 ```
 
 Then do it by hand, one command at a time, with every flag explained: [docs/start.md](docs/start.md).
@@ -74,6 +75,16 @@ Then do it by hand, one command at a time, with every flag explained: [docs/star
 | **Contribute**: change Core, add docs, review | [CONTRIBUTING.md](CONTRIBUTING.md), [docs/architecture.md](docs/architecture.md) | a contributor |
 
 All pages by audience: [docs/README.md](docs/README.md).
+
+## Workspace layout
+
+| Path | What lives there |
+|---|---|
+| `shared/` | cross-cutting crates: `kernel`, `persistence`, `protocol` |
+| `domains/` | `foundation` (Core), `foundation-observe`, `foundation-git`, plus the earlier HQ contexts (`platform`, `capabilities`, `team`, `sound`, `mail`) |
+| `crates/` | `endora-application`, `endora-infrastructure` (cross-context use cases and adapters, HQ era) |
+| `app/` | composition roots, one binary each: `foundation` (`endora-foundation`), `desk` (`endora-desk`), `cli` (`endora`), `node`, `hq`, `worker`, `runner`, `sound` |
+| `clients/terminal` | the handheld terminal client (HTTP only) |
 
 ## Architecture
 
@@ -97,6 +108,7 @@ flowchart BT
   observe["endora-foundation-observe<br/>probe.run"]
   git["endora-foundation-git<br/>git.prepare, change, verify, publish (refused)"]
   cli["endora-foundation-cli<br/>the endora-foundation binary"]
+  desk["endora-desk<br/>read-only window and loopback trust seam"]
   persistence --> kernel
   domain --> kernel
   infra --> domain
@@ -113,6 +125,8 @@ flowchart BT
   cli --> observe
   cli --> persistence
   cli --> kernel
+  desk --> corebox
+  desk --> kernel
   linkStyle 5 stroke:#d00,stroke-width:2px,stroke-dasharray:4 3
 ```
 
@@ -133,7 +147,6 @@ foundation: [docs/legacy/](docs/legacy/README.md). The former front page is
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md) and
 [SECURITY.md](SECURITY.md). **AI-assisted contributions must be flagged as such** in the PR.
-Branch from `docs/developer-docs-v1` for now (see the interim notice at the top; `main` after the merge). <!-- INTERIM-NOTICE -->
-The public history holds the foundation as one squashed commit.
+Branch from `main`.
 
 Licensed under [Apache-2.0](LICENSE). Copyright 2026 Endora contributors. See [NOTICE](NOTICE).
